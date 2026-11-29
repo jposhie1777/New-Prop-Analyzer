@@ -411,11 +411,7 @@ const MapView = {
     const pick = o.type === 'res' || o.type === 'chest' || o.type === 'artifact';
     const visit = ['mine', 'shrine', 'well', 'stable', 'tower', 'tree', 'refugees', 'rep', 'keytent', 'vault', 'caravan'].includes(o.type);
     const D = k => (pick || visit) ? Art.outlined('d:' + k) || Art.get('d:' + k) : Art.get('d:' + k);
-    if (pick || visit) {
-      const g = ctx.createRadialGradient(cx, by - s * 0.15, 1, cx, by - s * 0.15, s * (pick ? 0.62 : 0.8));
-      g.addColorStop(0, pick ? 'rgba(255,226,140,0.62)' : 'rgba(255,240,205,0.32)'); g.addColorStop(1, 'rgba(255,226,140,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, by - s * 0.15, s * (pick ? 0.62 : 0.8), s * (pick ? 0.45 : 0.5), 0, 0, 7); ctx.fill();
-    }
+    if (pick) drawShadow(ctx, cx, by - s * 0.02, s * 0.34, s * 0.09); // a small contact shadow grounds loose items
     const flag = this.ownerColor(o.owner) || NEUTRAL_COLOR;
     switch (o.type) {
       case 'town': {
@@ -444,8 +440,8 @@ const MapView = {
       case 'res':
         if (o.res === 'gold') drawImg(ctx, D('gold'), cx, by - s * 0.02, s * 0.98, s * 0.72);
         else if (o.res === 'ore') { drawImg(ctx, D('ore'), cx - s * 0.14, by - s * 0.03, s * 0.66, s * 0.58); drawImg(ctx, D('ore'), cx + s * 0.18, by - s * 0.1, s * 0.52, s * 0.46); }
-        else if (o.res === 'wood') { ctx.save(); ctx.shadowColor = 'rgba(255,244,214,0.95)'; ctx.shadowBlur = s * 0.12; drawLogs(ctx, cx, by - s * 0.06, s * 1.35); ctx.restore(); }
-        else { ctx.save(); ctx.shadowColor = 'rgba(200,235,255,0.95)'; ctx.shadowBlur = s * 0.14; drawCrystals(ctx, cx, by - s * 0.06, s * 1.3); ctx.restore(); }
+        else if (o.res === 'wood') drawLogs(ctx, cx, by - s * 0.06, s * 1.35);
+        else drawCrystals(ctx, cx, by - s * 0.06, s * 1.3);
         this.badge(ctx, cx + s * 0.36, cy - s * 0.34, RES_ICON[o.res], s);
         break;
       case 'chest': drawImg(ctx, D('chest'), cx, by - s * 0.03, s * 0.92, s * 0.78); break;
@@ -457,9 +453,7 @@ const MapView = {
         break;
       }
       case 'artifact': {
-        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.5); g.addColorStop(0, 'rgba(255,225,130,0.7)'); g.addColorStop(1, 'rgba(255,225,130,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, s * 0.5, 0, 7); ctx.fill();
-        drawImg(ctx, D('art_' + o.art), cx, by - s * 0.1, s * 0.6, s * 0.6); break;
+        drawImg(ctx, D('art_' + o.art), cx, by - s * 0.04, s * 0.72, s * 0.72); break;
       }
       case 'shrine': drawImg(ctx, D('shrine'), cx, by, s * 0.8, s * 1.15); this.badge(ctx, cx + s * 0.3, cy - s * 0.3, STAT_ICON[o.stat], s); break;
       case 'well': drawImg(ctx, D('well'), cx, by, s * 1.0, s * 1.0); break;
