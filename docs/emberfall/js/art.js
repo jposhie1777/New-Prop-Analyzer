@@ -49,7 +49,9 @@ const Art = {
   pattern(ctx, t, scale = 0.7) {
     const im = this.imgs['g:' + t]; if (!im) return null;
     const p = ctx.createPattern(im, 'repeat');
-    if (p && p.setTransform && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix().scale(scale));
+    // larger texture images keep a similar on-screen detail size, with a slightly longer repeat
+    const k = scale * (im.naturalWidth > 500 ? 432 / im.naturalWidth * 1.35 : 1);
+    if (p && p.setTransform && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix().scale(k));
     return p;
   },
   portraitSrc(uid) { return `art/portraits/${uid}.webp`; },
