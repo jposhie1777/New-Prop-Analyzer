@@ -26,6 +26,17 @@ const Art = {
     return this.ok;
   },
   get(k) { return this.imgs[k] || null; },
+  outlined(k) {
+    const key = 'ol|' + k; if (this.cache.has(key)) return this.cache.get(key);
+    const im = this.imgs[k]; if (!im) return null;
+    const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, p = Math.round(Math.max(w, h) * 0.035) + 2;
+    const c = document.createElement('canvas'); c.width = w + p * 2; c.height = h + p * 2; const x = c.getContext('2d');
+    const ring = (r, col) => { const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const tx = t.getContext('2d');
+      for (let a = 0; a < 16; a++) tx.drawImage(im, p + Math.cos(a / 16 * Math.PI * 2) * r, p + Math.sin(a / 16 * Math.PI * 2) * r);
+      tx.globalCompositeOperation = 'source-in'; tx.fillStyle = col; tx.fillRect(0, 0, t.width, t.height); x.drawImage(t, 0, 0); t.width = t.height = 0; };
+    ring(p, 'rgba(15,10,4,0.55)'); ring(p * 0.55, 'rgba(255,244,214,0.95)');
+    x.drawImage(im, p, p); this.cache.set(key, c); return c;
+  },
   enlarge(im, k) { const c = document.createElement('canvas'); c.width = im.naturalWidth * k; c.height = im.naturalHeight * k; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return c; },
   // Recolour the magenta "team colour" areas of a sprite
   tinted(k, color) {

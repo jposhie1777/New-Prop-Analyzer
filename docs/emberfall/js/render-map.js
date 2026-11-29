@@ -264,9 +264,9 @@ const MapView = {
     // ground details
     const embs = { grass: ['emb_grass1', 'emb_grass2', 'emb_grass3'], dirt: ['emb_dirt1', 'emb_dirt2'], snow: ['emb_snow1', 'emb_snow2'], dead: ['emb_dead1', 'emb_dead2'], waste: ['emb_waste1', 'emb_waste2'], sand: ['emb_waste1', 'emb_waste2'] };
     for (let i = 0; i < W * H; i++) {
-      if (G.obs[i] || G.road[i] || rng() > 0.14) continue; const t = G.terr[i];
+      if (G.obs[i] || G.road[i] || rng() > 0.07) continue; const t = G.terr[i];
       const im = Art.get('d:' + U.pick.call(null, embs[t])); if (!im) continue;
-      drawImg(x, im, (i % W + 0.2 + rng() * 0.6) * TS, (((i / W) | 0) + 0.45 + rng() * 0.5) * TS, TS * 0.7, TS * 0.55);
+      x.globalAlpha = 0.7; drawImg(x, im, (i % W + 0.2 + rng() * 0.6) * TS, (((i / W) | 0) + 0.45 + rng() * 0.5) * TS, TS * 0.6, TS * 0.48); x.globalAlpha = 1;
     }
     this.bakeShade(x, rng);
     // obstacles, row by row so they overlap naturally
@@ -407,7 +407,15 @@ const MapView = {
   drawObj(ctx, o) {
     if (!Art.ok) return this.drawObjLegacy(ctx, o);
     const cx = (o.x + 0.5) * TS, cy = (o.y + 0.5) * TS, s = TS, by = cy + s * 0.42;
-    const D = k => Art.get('d:' + k);
+    // things you can pick up or visit get a light outline and a glow so they read against detailed ground
+    const pick = o.type === 'res' || o.type === 'chest' || o.type === 'artifact';
+    const visit = ['mine', 'shrine', 'well', 'stable', 'tower', 'tree', 'refugees', 'rep', 'keytent', 'vault', 'caravan'].includes(o.type);
+    const D = k => (pick || visit) ? Art.outlined('d:' + k) || Art.get('d:' + k) : Art.get('d:' + k);
+    if (pick || visit) {
+      const g = ctx.createRadialGradient(cx, by - s * 0.15, 1, cx, by - s * 0.15, s * (pick ? 0.62 : 0.8));
+      g.addColorStop(0, pick ? 'rgba(255,226,140,0.62)' : 'rgba(255,240,205,0.32)'); g.addColorStop(1, 'rgba(255,226,140,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, by - s * 0.15, s * (pick ? 0.62 : 0.8), s * (pick ? 0.45 : 0.5), 0, 0, 7); ctx.fill();
+    }
     const flag = this.ownerColor(o.owner) || NEUTRAL_COLOR;
     switch (o.type) {
       case 'town': {
@@ -434,12 +442,13 @@ const MapView = {
         break;
       }
       case 'res':
-        if (o.res === 'gold') drawImg(ctx, D('gold'), cx, by - s * 0.05, s * 0.75, s * 0.55);
-        else if (o.res === 'ore') { drawImg(ctx, D('ore'), cx - s * 0.12, by - s * 0.05, s * 0.5, s * 0.45); drawImg(ctx, D('ore'), cx + s * 0.14, by - s * 0.1, s * 0.42, s * 0.38); }
-        else if (o.res === 'wood') drawLogs(ctx, cx, by - s * 0.08, s);
-        else drawCrystals(ctx, cx, by - s * 0.08, s);
+        if (o.res === 'gold') drawImg(ctx, D('gold'), cx, by - s * 0.02, s * 0.98, s * 0.72);
+        else if (o.res === 'ore') { drawImg(ctx, D('ore'), cx - s * 0.14, by - s * 0.03, s * 0.66, s * 0.58); drawImg(ctx, D('ore'), cx + s * 0.18, by - s * 0.1, s * 0.52, s * 0.46); }
+        else if (o.res === 'wood') { ctx.save(); ctx.shadowColor = 'rgba(255,244,214,0.95)'; ctx.shadowBlur = s * 0.12; drawLogs(ctx, cx, by - s * 0.06, s * 1.35); ctx.restore(); }
+        else { ctx.save(); ctx.shadowColor = 'rgba(200,235,255,0.95)'; ctx.shadowBlur = s * 0.14; drawCrystals(ctx, cx, by - s * 0.06, s * 1.3); ctx.restore(); }
+        this.badge(ctx, cx + s * 0.36, cy - s * 0.34, RES_ICON[o.res], s);
         break;
-      case 'chest': drawImg(ctx, D('chest'), cx, by - s * 0.05, s * 0.7, s * 0.6); break;
+      case 'chest': drawImg(ctx, D('chest'), cx, by - s * 0.03, s * 0.92, s * 0.78); break;
       case 'monster': {
         const u = UNITS[o.unit]; const hgt = s * (0.8 + u.tier * 0.12);
         drawShadow(ctx, cx, by - s * 0.05, s * 0.36, s * 0.1);
