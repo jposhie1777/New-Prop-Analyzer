@@ -40,7 +40,7 @@ const BattleView = {
     const dc = this.portrait ? BROWS : BCOLS, dr = this.portrait ? BCOLS : BROWS;
     // columns fill the width; rows may grow taller (up to 1.8x) to use the screen on tall phones
     this.cw = Math.floor(Math.min(r.width / (dc + 0.8), r.height / dr * 1.4));
-    this.ch = Math.floor(Math.min(r.height / (dr + 0.7), this.cw * 1.8)); // headroom above the top row for tall figures
+    this.ch = Math.floor(Math.min(r.height / (dr + 1.5), this.cw * 1.8)); // headroom above the top row for tall figures
     this.cell = Math.round(Math.min(this.cw * 1.3, this.ch));
     this.gw = this.cw * dc; this.gh = this.ch * dr;
     this.cv.style.width = r.width + 'px'; this.cv.style.height = r.height + 'px';
@@ -78,9 +78,15 @@ const BattleView = {
     // ground falls into shade towards the edges of the field
     { const g = x.createRadialGradient(this.ox + this.gw / 2, this.oy + this.gh * 0.45, this.gh * 0.2, this.ox + this.gw / 2, this.oy + this.gh * 0.45, Math.max(this.gw, this.gh) * 0.75);
       g.addColorStop(0, 'rgba(255,240,200,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0.28)'); x.fillStyle = g; x.fillRect(this.ox - 8, this.oy - 8, this.gw + 16, this.gh + 16); }
-    // faint checkerboard and a whisper-thin grid
-    for (let gy = 0; gy < BROWS; gy++) for (let gx = 0; gx < BCOLS; gx++) if ((gx + gy) % 2) { x.fillStyle = 'rgba(0,0,0,0.025)'; x.fillRect(this.ox + gx * this.cw, this.oy + gy * this.ch, this.cw, this.ch); }
-    for (const [col, off] of [['rgba(0,0,0,0.075)', 0], ['rgba(255,250,220,0.04)', 1]]) {
+    // patches of sun and shade across the ground
+    { const R = 6, mw = Math.ceil(this.w / R), mh = Math.ceil(this.h / R), nz = U.noise(rng, mw, mh, 9), nz2 = U.noise(rng, mw, mh, 4);
+      const pc = document.createElement('canvas'); pc.width = mw; pc.height = mh; const px = pc.getContext('2d'); const img = px.createImageData(mw, mh);
+      for (let yy = 0; yy < mh; yy++) for (let xx = 0; xx < mw; xx++) { const v = nz(xx, yy) * 0.75 + nz2(xx, yy) * 0.25, i = (yy * mw + xx) * 4;
+        if (v > 0.5) { img.data[i] = 255; img.data[i + 1] = 236; img.data[i + 2] = 180; img.data[i + 3] = Math.min(255, (v - 0.5) * 150); } else { img.data[i] = 10; img.data[i + 1] = 12; img.data[i + 2] = 20; img.data[i + 3] = Math.min(255, (0.5 - v) * 210); } }
+      px.putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(pc, 0, 0, this.w, this.h); pc.width = pc.height = 0; }
+    // only the faintest checkerboard keeps the cells readable
+    for (let gy = 0; gy < BROWS; gy++) for (let gx = 0; gx < BCOLS; gx++) if ((gx + gy) % 2) { x.fillStyle = 'rgba(0,0,0,0.04)'; x.fillRect(this.ox + gx * this.cw, this.oy + gy * this.ch, this.cw, this.ch); }
+    for (const [col, off] of []) {
       x.strokeStyle = col; x.lineWidth = 1;
       for (let gx = 0; gx <= BCOLS; gx++) { x.beginPath(); x.moveTo(this.ox + gx * this.cw + off, this.oy); x.lineTo(this.ox + gx * this.cw + off, this.oy + this.gh); x.stroke(); }
       for (let gy = 0; gy <= BROWS; gy++) { x.beginPath(); x.moveTo(this.ox, this.oy + gy * this.ch + off); x.lineTo(this.ox + this.gw, this.oy + gy * this.ch + off); x.stroke(); }
