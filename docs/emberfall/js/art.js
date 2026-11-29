@@ -90,7 +90,10 @@ Art.silhouette = function (uid, color) {
 function drawUnit(ctx, uid, color, frame, cx, by, maxW, maxH, flip, rot, sheetOverride) {
   const sheet = sheetOverride || Art.tinted('u:' + uid, color); if (!sheet) return 0;
   const m = unitMeta(uid);
-  if (!m) return drawImg(ctx, sheet, cx, by, maxW, maxH, flip);
+  if (!m) { // a single painted image: poses come from rotation and squash set by the caller
+    const iw = sheet.naturalWidth || sheet.width, ih = sheet.naturalHeight || sheet.height; const s = Math.min(maxW / iw, maxH / ih); const w = iw * s, h = ih * s;
+    ctx.save(); ctx.translate(cx, by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1); ctx.drawImage(sheet, -w / 2, -h, w, h); ctx.restore(); return h;
+  }
   const bb = m.bb, bw = bb[2] - bb[0], bh = bb[3] - bb[1];
   const s = Math.min(maxW / bw, maxH / bh); const f = U.clamp(frame | 0, 0, m.n - 1);
   ctx.save(); ctx.translate(cx, by); if (rot) ctx.rotate(rot); if (flip) ctx.scale(-1, 1);

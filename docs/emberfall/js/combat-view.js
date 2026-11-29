@@ -298,6 +298,12 @@ const BattleView = {
       { const m = unitMeta(st.u); let w = mw, h = hh; if (m) { const bw = m.bb[2] - m.bb[0], bh = m.bb[3] - m.bb[1], k = Math.min(mw / bw, hh / bh); w = bw * k; h = bh * k; }
         st._rect = [sx - w * 0.42, fy - h, w * 0.84, h]; st._head = fy - h; }
       const breathe = st.act ? 0 : Math.sin(now / 420 + st.id * 1.7) * c * 0.012;
+      // painted stills have no animation frames: lean into a strike, rock back when shooting
+      let pose = 0;
+      if (st.act && !unitMeta(st.u)) {
+        const t = U.clamp((now - st.act.t0) / st.act.dur, 0, 1), dir = flip ? -1 : 1, k = Math.sin(Math.PI * t);
+        pose = st.act.kind === 'melee' ? dir * 0.2 * k : st.act.kind === 'ranged' ? -dir * 0.09 * k : dir * -0.06 * k;
+      } else if (!unitMeta(st.u)) pose = Math.sin(now / 900 + st.id) * 0.012;
       if (!ghost) {
         const gy = fy + c * 0.04, rw = mw * 0.34, rh = c * 0.1;
         const sh = ctx.createRadialGradient(sx + c * 0.06, gy, 1, sx + c * 0.06, gy, rw * 1.25); sh.addColorStop(0, 'rgba(0,0,0,0.45)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
@@ -305,11 +311,11 @@ const BattleView = {
         const pulse = active ? 0.65 + 0.35 * Math.sin(now / 260) : 0.45;
         ctx.globalAlpha = pulse; ctx.strokeStyle = col; ctx.lineWidth = active ? 2.5 : 1.6; ctx.beginPath(); ctx.ellipse(sx, gy, rw, rh, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
       }
-      drawUnit(ctx, st.u, tc, frame, sx, fy + c * 0.04 + breathe, mw, hh, flip);
+      drawUnit(ctx, st.u, tc, frame, sx, fy + c * 0.04 + breathe, mw, hh, flip, pose);
       if (ghost) return;
       if (st.flash) {
         const t = (now - st.flash) / 260;
-        if (t >= 1) st.flash = 0; else { ctx.globalAlpha = 0.75 * (1 - t); drawUnit(ctx, st.u, tc, frame, sx, fy + c * 0.04, mw, hh, flip, 0, Art.silhouette(st.u, tc)); ctx.globalAlpha = 1; }
+        if (t >= 1) st.flash = 0; else { ctx.globalAlpha = 0.75 * (1 - t); drawUnit(ctx, st.u, tc, frame, sx, fy + c * 0.04, mw, hh, flip, pose, Art.silhouette(st.u, tc)); ctx.globalAlpha = 1; }
       }
       sx = bx0; sy = by0;
     } else {
@@ -428,7 +434,7 @@ const BattleView = {
         }
         case 'shot': {
           const t = this.b.byId(e.target); const now = performance.now(); const wind = this.fast ? 140 : 380;
-          const hasR = unitFrames(st.u, 'ranged').length; st.act = { kind: hasR ? 'ranged' : 'melee', t0: now, dur: wind * 1.5 }; this.lastAttacker = st;
+          const hasR = unitFrames(st.u, 'ranged').length || !unitMeta(st.u); st.act = { kind: hasR ? 'ranged' : 'melee', t0: now, dur: wind * 1.5 }; this.lastAttacker = st;
           await U.sleep(wind * 0.7); Sound.play('shoot');
           const [x0, y0] = this.toScreen(st.vx, st.vy), [x1, y1] = this.toScreen(t.vx, t.vy); const dur = this.fast ? 150 : 360;
           const magic = has(st, 'undead') || st.u === 'shaman' || st.u === 'spider';
