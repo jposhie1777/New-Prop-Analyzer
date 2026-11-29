@@ -7,9 +7,10 @@ const Art = {
   async load(onProgress) {
     try { const r = await fetch('art/meta.json'); this.meta = await r.json(); } catch (e) { return false; }
     const list = [];
-    for (const k in this.meta.units) list.push(['u:' + k, `art/units/${k}.png`]);
-    for (const k in this.meta.heroes) list.push(['h:' + k, `art/heroes/${k.replace(':', '_')}.png`]);
-    for (const k in this.meta.decals) list.push(['d:' + k, `art/decals/${k}.png`]);
+    const ext = this.meta.hd ? 'webp' : 'png'; // sharp neural-upscaled art when available
+    for (const k in this.meta.units) list.push(['u:' + k, `art/units/${k}.${ext}`]);
+    for (const k in this.meta.heroes) list.push(['h:' + k, `art/heroes/${k.replace(':', '_')}.${ext}`]);
+    for (const k in this.meta.decals) list.push(['d:' + k, `art/decals/${k}.${ext}`]);
     for (const t of ['grass', 'dirt', 'waste', 'snow', 'dead', 'road', 'water', 'sand']) list.push(['g:' + t, `art/ground/${t}.jpg`]);
     let done = 0;
     await Promise.all(list.map(([k, src]) => new Promise(res => {
