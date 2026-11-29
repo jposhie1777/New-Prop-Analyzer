@@ -364,7 +364,7 @@ const MapView = {
     if (!this.dirty && !this.anim && !this.floats.length) { if (!(G && G.hasPortals && now - (this._pt || 0) > 90)) return; }
     this._pt = now;
     this.dirty = false;
-    const ctx = this.ctx, z = this.cam.z, d = this.dpr;
+    const ctx = this.ctx, z = this.cam.z, d = this.dpr; ctx.imageSmoothingQuality = 'high';
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0d0a07'; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
     if (!this.terr || !this.fog) {
       // the map picture is missing (a failed build): try again every couple of seconds

@@ -166,7 +166,7 @@ const BattleView = {
   // ---------- drawing
   draw() {
     if (!this.bg) return;
-    const ctx = this.ctx, d = this.dpr, now = performance.now();
+    const ctx = this.ctx, d = this.dpr, now = performance.now(); ctx.imageSmoothingQuality = 'high';
     let shx = 0, shy = 0;
     if (this.shake) { const t = (now - this.shake.t0) / 350; if (t >= 1) this.shake = null; else { const m = this.shake.mag * (1 - t); shx = (Math.random() - 0.5) * m; shy = (Math.random() - 0.5) * m; } }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this.bg, shx * d, shy * d); ctx.setTransform(d, 0, 0, d, shx * d, shy * d);

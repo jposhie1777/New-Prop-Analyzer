@@ -16,7 +16,7 @@
 <title>Crowns of Emberfall</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Alegreya+Sans:wght@400;500;700;800&family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: full-screen canvas game, HUD bands pinned to the safe-area edges, modal sheets on top. Single dark "candlelit war table" look. */
 :root {
@@ -377,6 +377,44 @@ button.token { cursor: pointer; padding: 0; }
 .obj-list li.failed span { text-decoration: line-through; opacity: .6; }
 .modal-actions .btn small { display: block; font-size: 11px; opacity: .8; }
 .title { padding-top: 40px !important; padding-bottom: 70px !important; text-shadow: 0 2px 12px rgba(0,0,0,.7); }
+
+/* ===== Modern skin: clean type, flat glassy surfaces, softer edges (overrides the older styles above) ===== */
+:root { --f-head: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #0f0d0b; --panel: #1a1714; --panel-2: #221e1a; --line: rgba(255,255,255,.08); --line-2: rgba(255,255,255,.14); --gold: #e8b65a; --gold-2: #f5d48e;
+  --ink: #f3ede3; --muted: #a39a8c; --radius: 14px; --glass: rgba(22,19,16,.72); }
+body { font-size: 15px; letter-spacing: -0.005em; -webkit-font-smoothing: antialiased; }
+h2, h3 { font-family: var(--f-head); letter-spacing: -0.01em; font-weight: 700; }
+.btn { background: rgba(255,255,255,.06); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: none; font-weight: 600; letter-spacing: -0.005em; transition: background .15s, transform .08s, border-color .15s; }
+.btn:hover:not(:disabled) { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.22); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn.primary { background: linear-gradient(180deg, #f0c46c, #d99b3c); border: none; color: #1b1206; box-shadow: 0 6px 18px rgba(232,170,80,.28), inset 0 1px 0 rgba(255,255,255,.35); }
+.btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #f6cf7e, #e2a646); }
+.btn.danger { background: rgba(214,80,64,.18); border: 1px solid rgba(214,80,64,.5); color: #ffb3a8; }
+.btn.big { font-family: var(--f-head); font-weight: 700; font-size: 16px; border-radius: 14px; padding: 14px; }
+.btn.on { background: rgba(232,182,90,.16); border-color: rgba(232,182,90,.6); color: var(--gold-2); }
+#hud .top, #hud .bottom { background: var(--glass) !important; -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); border-color: var(--line) !important; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.modal-wrap { background: rgba(5,4,3,.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.modal { background: rgba(26,23,20,.94); border: 1px solid var(--line-2); border-radius: 20px; box-shadow: 0 24px 70px rgba(0,0,0,.55); padding: 20px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.modal h2 { font-family: var(--f-head); font-size: 19px; font-weight: 700; color: var(--ink); }
+.modal h3 { font-family: var(--f-head); font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .06em; }
+.modal.victory h2 { color: var(--gold-2); } .modal.defeat h2 { color: #ff9b8a; }
+.tab { font-family: var(--f-head); font-weight: 600; font-size: 14px; border-radius: 10px; border: none; }
+.tile { background: rgba(255,255,255,.035); border: 1px solid var(--line); border-radius: 16px; transition: transform .1s, background .15s, border-color .15s; }
+.tile:active { transform: scale(.97); }
+.tile.can { border-color: rgba(232,182,90,.55); background: rgba(232,182,90,.07); }
+.tile .t-ic .pimg { border-radius: 12px; border: none; }
+.menu-card { border-radius: 22px; border-color: var(--line-2); }
+.menu-card h3, .t-small { font-family: var(--f-head); letter-spacing: .08em; }
+.camp-tile, .fac, .mis, .slot-row, .chip, .obj-list li { border-radius: 14px !important; border-color: var(--line) !important; }
+.toast { border-radius: 14px !important; background: rgba(26,23,20,.92) !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--line-2) !important; font-family: var(--f-head); font-weight: 500; }
+.hbtn { border-radius: 14px; border: 2px solid var(--line-2); }
+.hbtn.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232,182,90,.25); }
+.tipcard { border-radius: 18px; border-color: rgba(232,182,90,.5); background: rgba(26,23,20,.94); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+canvas { image-rendering: auto; }
+:root { --f-display: var(--f-head); }
+.t-big { font-family: "Cinzel", Georgia, serif !important; }
+.title .t-small { font-family: var(--f-head); letter-spacing: .35em; font-weight: 500; }
+.tile { border-color: var(--line) !important; } .tile.can { border-color: rgba(232,182,90,.55) !important; }
 </style>
 <style>html,body{margin:0;height:100%;background:#120e0a;overscroll-behavior:none;}</style>
 </head>

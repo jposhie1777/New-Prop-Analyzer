@@ -117,3 +117,9 @@ const Diag = {
 };
 window.addEventListener('error', ev => Diag.report('script', ev.error || ev.message));
 window.addEventListener('unhandledrejection', ev => Diag.report('task', ev.reason));
+
+// Ask every 2D canvas for the browser's best image smoothing (Safari defaults to a blocky low quality)
+(function () {
+  const orig = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, opts) { const c = orig.call(this, type, opts); if (c && type === '2d' && 'imageSmoothingQuality' in c) c.imageSmoothingQuality = 'high'; return c; };
+})();
