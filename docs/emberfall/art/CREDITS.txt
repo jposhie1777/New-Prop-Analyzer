@@ -1,0 +1,8 @@
+Art credits
+===========
+Unit sprites, portraits, item, scenery and terrain images are taken (some cropped,
+resized, recoloured or combined into seamless textures) from Battle for Wesnoth
+(https://www.wesnoth.org), created by the Wesnoth artists and contributors.
+They are licensed under the GNU General Public License, version 2 or later
+(https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).
+Source: https://github.com/wesnoth/wesnoth (data/core/images)
