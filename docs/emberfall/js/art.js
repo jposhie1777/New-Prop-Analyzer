@@ -12,22 +12,26 @@ const Art = {
     for (const k in this.meta.heroes) list.push(['h:' + k, `art/heroes/${k.replace(':', '_')}.${ext}`]);
     for (const k in this.meta.decals) list.push(['d:' + k, `art/decals/${k}.${ext}`]);
     for (const t of ['grass', 'dirt', 'waste', 'snow', 'dead', 'road', 'water', 'sand']) list.push(['g:' + t, `art/ground/${t}.jpg`]);
-    let done = 0;
+    let done = 0; const hd = this.meta.hd || 1;
     await Promise.all(list.map(([k, src]) => new Promise(res => {
-      const im = new Image();
-      im.onload = () => { this.imgs[k] = im; done++; onProgress && onProgress(done / list.length); res(); };
-      im.onerror = () => { done++; res(); };
+      const im = new Image(); let fallback = false;
+      im.onload = () => {
+        // an original small image standing in for a sharp one is scaled up to the size the game expects
+        this.imgs[k] = fallback && hd > 1 ? this.enlarge(im, hd) : im; done++; onProgress && onProgress(done / list.length); res();
+      };
+      im.onerror = () => { if (!fallback && src.endsWith('.webp') && !src.includes('/portraits/')) { fallback = true; im.src = src.replace(/\.webp$/, '.png'); return; } done++; res(); };
       im.src = src;
     })));
     this.ok = Object.keys(this.imgs).length > list.length * 0.8;
     return this.ok;
   },
   get(k) { return this.imgs[k] || null; },
+  enlarge(im, k) { const c = document.createElement('canvas'); c.width = im.naturalWidth * k; c.height = im.naturalHeight * k; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return c; },
   // Recolour the magenta "team colour" areas of a sprite
   tinted(k, color) {
     const key = k + '|' + color; if (this.cache.has(key)) return this.cache.get(key);
     const im = this.imgs[k]; if (!im) return null;
-    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const c = document.createElement('canvas'); c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
     const x = c.getContext('2d'); x.drawImage(im, 0, 0);
     try {
       const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
