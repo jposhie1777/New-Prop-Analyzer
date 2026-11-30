@@ -1,0 +1,59 @@
+{
+ "date": "2026-11-30",
+ "updatedAt": "2026-11-30T22:36:40.767Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 21718219,
+   "matchup": "WAS @ CHA",
+   "status": "2026-12-01T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718220,
+   "matchup": "DEN @ DET",
+   "status": "2026-12-01T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718221,
+   "matchup": "OKC @ BKN",
+   "status": "2026-12-01T00:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718222,
+   "matchup": "LAL @ HOU",
+   "status": "2026-12-01T00:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718223,
+   "matchup": "BOS @ DAL",
+   "status": "2026-12-01T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718224,
+   "matchup": "SAS @ MIL",
+   "status": "2026-12-01T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718225,
+   "matchup": "NOP @ SAC",
+   "status": "2026-12-01T03:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-01T00:00:00.000Z"
+}
