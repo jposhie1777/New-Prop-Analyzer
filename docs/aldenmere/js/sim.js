@@ -1,0 +1,342 @@
+'use strict';
+// ===== Simulation: the game's rules. No drawing here, so a 3D renderer can replace the 2D one. =====
+const GCD = 1.5, MELEE = 1.6, LEASH = 26, CORPSE_TIME = 70;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+let NEXT_ID = 1, NEXT_ITEM = 1;
+
+const Sim = {
+  s: null, // { zone, player, ents, t, events }
+  emit(e) { this.s.events.push(e); },
+  float(x, y, text, color, big) { this.emit({ t: 'float', x, y, text, color, big }); },
+  msg(text, kind) { this.emit({ t: 'msg', text, kind }); },
+
+  // ---------- setup
+  newWorld() {
+    const zone = Zone.build();
+    this.s = { zone, player: null, ents: [], t: 0, events: [] };
+    for (const k in NPCS) this.s.ents.push({ id: NEXT_ID++, kind: 'npc', key: k, x: NPCS[k].x, y: NPCS[k].y, facing: 1 });
+    for (const k in AREAS) { const a = AREAS[k];
+      for (const [type, n, l0, l1] of a.spawns || []) for (let i = 0; i < n; i++) { const [x, y] = Zone.spotIn(zone, a, Math.random); this.spawnMob(type, Math.round(rnd(l0, l1 + 0.99) - 0.49), x, y); }
+      if (a.boss) this.spawnMob(a.boss[0], a.boss[1], a.boss[2], a.boss[3]);
+    }
+    // stolen supply crates in the bandit camp
+    for (let i = 0; i < 9; i++) { const [x, y] = Zone.spotIn(zone, AREAS.camp, Math.random); this.s.ents.push({ id: NEXT_ID++, kind: 'node', item: 'Temple Supply Crate', quest: 'q6', art: 'decals/chest.webp', x, y, ready: 0 }); }
+    return this.s;
+  },
+  spawnMob(type, level, x, y) {
+    const M = MOBS[type]; const hpMax = Math.round((M.hp + M.hpL * (level - 1)) * (M.elite ? 1 : 1));
+    const m = { id: NEXT_ID++, kind: 'mob', type, level, x, y, home: { x, y }, hp: hpMax, hpMax, state: 'idle', target: null, swingT: 0, buffs: [], facing: Math.random() < 0.5 ? -1 : 1, wanderT: rnd(1, 6), elite: !!M.elite };
+    this.s.ents.push(m); return m;
+  },
+  newPlayer(name, cls = 'warrior') {
+    const C = CLASSES[cls]; const sp = this.townSpawn();
+    const p = { id: NEXT_ID++, kind: 'player', name, cls, level: 1, xp: 0, x: sp[0], y: sp[1], facing: 1, gold: 0, res: 0, hp: 1, hpMax: 1,
+      known: [...C.start], bar: ['strike', 'charge', null, null, null, 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
+      gear: {}, bags: new Array(16).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0 };
+    p.gear.weapon = { id: NEXT_ITEM++, name: 'Worn Shortsword', slot: 'weapon', rarity: 1, ilvl: 1, stats: {}, dmg: [3, 6], speed: 2.2, value: 3 };
+    p.gear.shield = { id: NEXT_ITEM++, name: 'Battered Buckler', slot: 'shield', rarity: 1, ilvl: 1, stats: { armor: 18 }, value: 2 };
+    p.gear.chest = { id: NEXT_ITEM++, name: 'Recruit\'s Jerkin', slot: 'chest', rarity: 1, ilvl: 1, stats: { armor: 24, sta: 1 }, value: 2 };
+    this.addItem(p, { cons: 'potion', n: 3 }); this.addItem(p, { cons: 'bread', n: 4 });
+    this.s.player = p; this.recalc(p); p.hp = p.hpMax; return p;
+  },
+  townSpawn() { return [AREAS.town.x, AREAS.town.y + 2]; },
+  player() { return this.s.player; },
+  ent(id) { return this.s.ents.find(e => e.id === id) || (this.s.player && this.s.player.id === id ? this.s.player : null); },
+
+  // ---------- stats
+  recalc(p) {
+    const C = CLASSES[p.cls]; const st = { str: 0, agi: 0, sta: 0, armor: 0 };
+    for (const k in C.base) st[k] = C.base[k] + C.perLevel[k] * (p.level - 1);
+    for (const s of SLOTS) { const it = p.gear[s]; if (it) for (const k in it.stats) st[k] = (st[k] || 0) + it.stats[k]; }
+    if (this.buff(p, 'wellfed')) st.sta += BUFFS.wellfed.sta;
+    const frac = p.hpMax ? p.hp / p.hpMax : 1;
+    p.stats = st; p.hpMax = Math.round(30 + st.sta * 10); p.hp = Math.min(p.hpMax, Math.max(1, Math.round(p.hpMax * frac)));
+    p.ap = st.str * 2 * (1 + (this.buff(p, 'shout') ? BUFFS.shout.ap : 0)); p.crit = 0.05 + st.agi * 0.002;
+  },
+  weaponHit(p) { const w = p.gear.weapon || { dmg: [1, 2], speed: 2 }; return rnd(w.dmg[0], w.dmg[1]) + p.ap / 14 * w.speed; },
+  armorCut(armor, lvl) { return armor / (armor + 60 + 45 * lvl); },
+  buff(e, k) { return e.buffs.find(b => b.k === k); },
+  addBuff(e, k, extra = {}) { const B = BUFFS[k]; const old = this.buff(e, k); if (old) { old.left = B.dur; Object.assign(old, extra); return old; } const b = { k, left: B.dur, tickT: B.tick || 0, ...extra }; e.buffs.push(b); if (e.kind === 'player') this.recalc(e); return b; },
+  speedOf(e) { let s = e.kind === 'player' ? 5 : MOBS[e.type].speed * (e.state === 'evade' ? 1.8 : 1); for (const b of e.buffs) if (BUFFS[b.k].speed) s *= BUFFS[b.k].speed; return s; },
+  stunned(e) { return !!this.buff(e, 'stun'); },
+
+  // ---------- movement with sliding collision
+  move(e, dx, dy, dt) {
+    const L = Math.hypot(dx, dy); if (!L) return false; const sp = this.speedOf(e) * dt; const mx = dx / L * Math.min(sp, L), my = dy / L * Math.min(sp, L);
+    const z = this.s.zone, r = 0.3; let moved = false;
+    const ok = (x, y) => Zone.walk(z, x - r, y) && Zone.walk(z, x + r, y) && Zone.walk(z, x, y - r * 0.5) && Zone.walk(z, x, y + r * 0.3);
+    if (ok(e.x + mx, e.y)) { e.x += mx; moved = true; }
+    if (ok(e.x, e.y + my)) { e.y += my; moved = true; }
+    if (Math.abs(mx) > 0.001) e.facing = mx > 0 ? 1 : -1;
+    e.moving = moved; return moved;
+  },
+  // ---------- pathfinding: A* over the tile grid, used whenever the straight line is blocked
+  clearLine(a, bx, by) { const z = this.s.zone, d = Math.hypot(bx - a.x, by - a.y), n = Math.ceil(d / 0.35); for (let k = 1; k <= n; k++) { const x = a.x + (bx - a.x) * k / n, y = a.y + (by - a.y) * k / n; if (!Zone.walk(z, x, y)) return false; } return true; },
+  findPath(sx, sy, tx, ty, limit = 4000) {
+    const z = this.s.zone, W = z.W, H = z.H, s = Math.floor(sy) * W + Math.floor(sx); let t = Math.floor(ty) * W + Math.floor(tx);
+    const free = i => !z.obs[i];
+    if (!free(t)) { let best = -1, bd = 1e9; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = Math.floor(tx) + dx, y = Math.floor(ty) + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue; const i = y * W + x; if (free(i) && Math.hypot(dx, dy) < bd) { bd = Math.hypot(dx, dy); best = i; } } if (best < 0) return null; t = best; }
+    const g = new Map([[s, 0]]), prev = new Map(), open = [[0, s]], tX = t % W, tY = (t / W) | 0; let n = 0;
+    while (open.length && n++ < limit) {
+      let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [, cur] = open.splice(bi, 1)[0];
+      if (cur === t) { const out = []; let c = t; while (c !== s && c !== undefined) { out.push([(c % W) + 0.5, ((c / W) | 0) + 0.5]); c = prev.get(c); } return out.reverse(); }
+      const cx = cur % W, cy = (cur / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const ni = ny * W + nx; if (!free(ni)) continue;
+        if (dx && dy && (!free(cy * W + nx) || !free(ny * W + cx))) continue;
+        const ng = g.get(cur) + (dx && dy ? 1.414 : 1); if (ng < (g.has(ni) ? g.get(ni) : 1e9)) { g.set(ni, ng); prev.set(ni, cur); open.push([ng + Math.hypot(nx - tX, ny - tY), ni]); }
+      }
+    }
+    return null;
+  },
+  // walk toward a point, around obstacles when needed
+  seek(e, tx, ty, dt) {
+    if (this.clearLine(e, tx, ty)) { e.path = null; return this.move(e, tx - e.x, ty - e.y, dt); }
+    const goalMoved = !e.pathGoal || Math.hypot(e.pathGoal[0] - tx, e.pathGoal[1] - ty) > 1.5;
+    if (!e.path || goalMoved || (this.s.t - (e.pathT || 0)) > 1.2) { e.path = this.findPath(e.x, e.y, tx, ty); e.pathGoal = [tx, ty]; e.pathT = this.s.t; }
+    if (!e.path || !e.path.length) return this.move(e, tx - e.x, ty - e.y, dt);
+    let wp = e.path[0]; while (e.path.length > 1 && this.clearLine(e, e.path[1][0], e.path[1][1])) { e.path.shift(); wp = e.path[0]; } // skip waypoints we can see past
+    if (Math.hypot(wp[0] - e.x, wp[1] - e.y) < 0.35) { e.path.shift(); if (!e.path.length) return false; wp = e.path[0]; }
+    return this.move(e, wp[0] - e.x, wp[1] - e.y, dt);
+  },
+  // ---------- damage
+  hurt(src, dst, amount, opts = {}) {
+    if (dst.hp <= 0) return 0;
+    let dmg = amount;
+    if (dst.kind === 'player') { dmg *= 1 - this.armorCut(dst.stats.armor, src ? src.level : 1); if (this.buff(dst, 'block')) dmg *= BUFFS.block.dmgTaken; }
+    const crit = !opts.noCrit && Math.random() < (src && src.kind === 'player' ? src.crit : 0.05);
+    if (crit) dmg *= 2; dmg = Math.max(1, Math.round(dmg));
+    dst.hp = Math.max(0, dst.hp - dmg);
+    const p = this.player();
+    if (dst.kind === 'player') { p.combatT = 6; p.res = Math.min(100, p.res + dmg / Math.max(1, p.hpMax) * 60); this.float(dst.x, dst.y, `-${dmg}`, '#ff6b5a', crit); }
+    else { this.float(dst.x, dst.y, `${dmg}${crit ? '!' : ''}`, opts.color || (crit ? '#ffd76a' : '#ffffff'), crit); if (src === p) { p.combatT = 6; if (dst.state === 'idle') this.aggro(dst, p); } }
+    if (dst.hp <= 0) this.die(dst, src);
+    return dmg;
+  },
+  aggro(m, p) {
+    if (m.state === 'dead' || m.state === 'evade') return; m.state = 'chase'; m.target = p.id;
+    for (const o of this.s.ents) if (o.kind === 'mob' && o !== m && o.state === 'idle' && o.type === m.type && dist(o, m) < 4.5) { o.state = 'chase'; o.target = p.id; } // pack members join in
+  },
+  die(e, killer) {
+    if (e.kind === 'player') { e.dead = true; e.auto = false; e.target = null; this.msg('You have died. Release your spirit to return to Brightwater.', 'bad');
+      for (const m of this.s.ents) if (m.kind === 'mob' && m.target === e.id) this.evade(m); return; }
+    e.state = 'dead'; e.deadAt = this.s.t; e.buffs = [];
+    const p = this.player(); if (!p || killer !== p) { e.respawn = this.s.t + 45; return; }
+    p.kills++; p.victoryT = BUFFS.victory.dur;
+    const xp = this.mobXp(e, p); if (xp) { this.gainXp(p, xp); this.float(e.x, e.y - 1.6, `+${xp} XP`, '#b48cff'); }
+    e.loot = this.rollLoot(e, p); e.respawn = this.s.t + (e.elite ? 240 : 40);
+    this.questEvent('kill', e.type, e);
+    if (p.target === e.id) { p.auto = false; }
+  },
+  evade(m) { m.state = 'evade'; m.target = null; this.float(m.x, m.y, 'Evade', '#cfd8ff'); },
+  mobXp(m, p) { const diff = p.level - m.level; if (diff >= 6) return 0; const base = 45 + 5 * m.level; return Math.round(base * Math.max(0.15, 1 - diff * 0.15) * (diff < 0 ? 1 + -diff * 0.1 : 1) * (m.elite ? 2.5 : 1)); },
+  gainXp(p, n) {
+    if (p.level >= MAX_LEVEL) return; p.xp += n;
+    while (p.level < MAX_LEVEL && p.xp >= XP_NEXT[p.level]) {
+      p.xp -= XP_NEXT[p.level]; p.level++; this.recalc(p); p.hp = p.hpMax;
+      this.emit({ t: 'level', level: p.level }); const learn = Object.entries(ABILITIES).filter(([k, A]) => A.lvl === p.level && A.train).map(([, A]) => A.name);
+      this.msg(`You reached level ${p.level}!${learn.length ? ` New skills await at the trainer: ${learn.join(', ')}.` : ''}`, 'good');
+    }
+    if (p.level >= MAX_LEVEL) p.xp = 0;
+  },
+  // ---------- loot
+  rollLoot(m, p) {
+    const M = MOBS[m.type], L = { gold: Math.round(rnd(1, 3) * m.level * (m.elite ? 6 : 1)), items: [] };
+    if (Math.random() < 0.55) { const j = JUNK[M.loot][Math.floor(Math.random() * JUNK[M.loot].length)]; L.items.push({ name: j.n, junk: true, value: j.v + m.level, n: 1 }); }
+    const gearChance = m.elite ? 1 : 0.1;
+    if (Math.random() < gearChance) L.items.push(this.makeItem(SLOTS[Math.floor(Math.random() * SLOTS.length)], m.level, m.elite ? (Math.random() < 0.3 ? 3 : 2) : this.rollRarity()));
+    if (Math.random() < 0.08) L.items.push({ cons: 'potion', n: 1 });
+    for (const qk in p.quests) { const q = QUESTS[qk], st = p.quests[qk]; if (st.state === 'active' && q.kind === 'collect' && q.mob === m.type && st.count < q.n && Math.random() < q.chance) L.items.push({ quest: qk, name: q.item, n: 1 }); }
+    return L;
+  },
+  rollRarity() { const r = Math.random(); return r < 0.08 ? 3 : r < 0.4 ? 2 : r < 0.85 ? 1 : 0; },
+  makeItem(slot, ilvl, rarity) {
+    const R = RARITY[rarity], budget = (4 + ilvl * 2.2) * R.mult;
+    const main = ['str', 'sta', 'agi'][Math.floor(Math.random() * 3)], it = { id: NEXT_ITEM++, slot, rarity, ilvl, stats: {}, value: Math.round((3 + ilvl * 4) * R.mult * R.mult) };
+    const armorBase = { head: 14, chest: 26, legs: 20, hands: 10, feet: 12, shield: 30 }[slot];
+    if (armorBase) it.stats.armor = Math.round(armorBase * (1 + ilvl * 0.35) * (0.8 + R.mult * 0.2));
+    if (slot === 'weapon') { const sp = [1.8, 2.2, 2.6, 3.0][Math.floor(Math.random() * 4)]; const avg = (3 + ilvl * 1.6) * R.mult * sp / 2.2; it.dmg = [Math.max(1, Math.round(avg * 0.75)), Math.round(avg * 1.25)]; it.speed = sp; }
+    if (rarity >= 2) { it.stats[main] = Math.max(1, Math.round(budget * 0.35)); if (rarity >= 3) it.stats.sta = (it.stats.sta || 0) + Math.max(1, Math.round(budget * 0.2)); }
+    else if (rarity === 1 && Math.random() < 0.4) it.stats.sta = Math.max(1, Math.round(budget * 0.15));
+    const adj = ITEM_ADJ[rarity]; it.name = `${adj[Math.floor(Math.random() * adj.length)]} ${ITEM_NAMES[slot][Math.floor(Math.random() * ITEM_NAMES[slot].length)]}${rarity >= 2 ? ' ' + SUFFIX[main] : ''}`;
+    return it;
+  },
+  addItem(p, it) {
+    if (it.quest) { const st = p.quests[it.quest]; if (st && st.state === 'active') { st.count = Math.min(QUESTS[it.quest].n, st.count + it.n); this.msg(`${it.name}: ${st.count}/${QUESTS[it.quest].n}`, 'quest'); this.checkReady(p, it.quest); } return true; }
+    if (it.cons || it.junk) { const same = p.bags.find(b => b && ((it.cons && b.cons === it.cons) || (it.junk && b.junk && b.name === it.name))); if (same) { same.n += it.n || 1; return true; } }
+    const i = p.bags.findIndex(b => !b); if (i < 0) { this.msg('Your bags are full.', 'bad'); return false; }
+    p.bags[i] = it.cons ? { cons: it.cons, n: it.n || 1 } : it; return true;
+  },
+  lootCorpse(m) {
+    const p = this.player(); if (!m.loot || dist(p, m) > 2.6) return false;
+    if (m.loot.gold) { p.gold += m.loot.gold; this.float(m.x, m.y - 1, `+${m.loot.gold} 🪙`, '#ffd76a'); }
+    m.loot.items = m.loot.items.filter(it => { const ok = this.addItem(p, it); if (ok && !it.quest) this.msg(`You receive: ${it.cons ? CONSUMABLES[it.cons].name : it.name}${it.n > 1 ? ' ×' + it.n : ''}`, it.rarity >= 2 ? 'loot' + it.rarity : 'loot'); return !ok; });
+    m.loot.gold = 0; if (!m.loot.items.length) m.loot = null; this.emit({ t: 'loot' }); return true;
+  },
+  // ---------- equipment and bags
+  equip(p, bagIdx) {
+    const it = p.bags[bagIdx]; if (!it || !it.slot) return;
+    const old = p.gear[it.slot]; p.gear[it.slot] = it; p.bags[bagIdx] = old || null; this.recalc(p); this.emit({ t: 'equip' });
+  },
+  useItem(p, bagIdx) {
+    const it = p.bags[bagIdx]; if (!it) return;
+    if (it.slot) return this.equip(p, bagIdx);
+    if (it.cons === 'potion') return this.usePotion(p);
+    if (it.cons === 'bread') { if (p.combatT > 0) { this.msg('You cannot eat in combat.', 'bad'); return; } p.eat = 12; p.auto = false; it.n--; if (it.n <= 0) p.bags[bagIdx] = null; this.addBuff(p, 'wellfed'); this.msg('You sit down to eat.', 'info'); }
+  },
+  usePotion(p) {
+    if (p.potionCd > 0) { this.msg('The draught is not ready yet.', 'bad'); return; }
+    const i = p.bags.findIndex(b => b && b.cons === 'potion'); if (i < 0) { this.msg('You have no Healing Draughts.', 'bad'); return; }
+    const h = Math.round(p.hpMax * CONSUMABLES.potion.heal); p.hp = Math.min(p.hpMax, p.hp + h); p.potionCd = CONSUMABLES.potion.cd; this.float(p.x, p.y, `+${h}`, '#6fdc6a', true);
+    p.bags[i].n--; if (p.bags[i].n <= 0) p.bags[i] = null; this.emit({ t: 'sfx', k: 'heal' });
+  },
+  // ---------- abilities
+  canUse(p, key) {
+    if (key === 'potion') return p.potionCd <= 0 && p.bags.some(b => b && b.cons === 'potion');
+    const A = ABILITIES[key]; if (!A || !p.known.includes(key) || p.dead) return false;
+    if ((p.cds[key] || 0) > 0 || (!A.offGcd && p.gcd > 0) || p.res < A.cost || this.stunned(p)) return false;
+    if (A.kind === 'victory' && p.victoryT <= 0) return false;
+    return true;
+  },
+  use(key) {
+    const p = this.player(); if (!p || p.dead) return;
+    if (key === 'potion') return this.usePotion(p);
+    const A = ABILITIES[key]; if (!A || !p.known.includes(key)) return;
+    if ((p.cds[key] || 0) > 0 || (!A.offGcd && p.gcd > 0)) return;
+    if (p.res < A.cost) { this.msg('Not enough rage.', 'bad'); return; }
+    if (A.kind === 'victory' && p.victoryT <= 0) { this.msg('Victory Rush is only usable after a kill.', 'bad'); return; }
+    const needsTarget = ['melee', 'dot', 'charge', 'victory'].includes(A.kind);
+    let t = p.target ? this.ent(p.target) : null; if (t && (t.kind !== 'mob' || t.state === 'dead')) t = null;
+    if (needsTarget && !t) { t = this.nearestEnemy(p, A.kind === 'charge' ? A.range : 6); if (t) p.target = t.id; }
+    if (needsTarget && !t) { this.msg('You have no target.', 'bad'); return; }
+    if (A.kind === 'charge') {
+      const d = dist(p, t); if (d < A.minRange) { this.msg('Too close to charge.', 'bad'); return; } if (d > A.range) { this.msg('Out of range.', 'bad'); return; }
+      p.charging = { tx: t.id }; p.res = Math.min(100, p.res + A.gain); p.cds[key] = A.cd; p.auto = true; this.emit({ t: 'sfx', k: 'charge' }); return;
+    }
+    if (needsTarget && dist(p, t) > (A.range || MELEE)) { p.pending = key; p.chase = t.id; p.auto = true; return; } // walk into range first
+    p.res -= A.cost; if (A.cd) p.cds[key] = A.cd; if (!A.offGcd) p.gcd = GCD; p.combatT = 6;
+    switch (A.kind) {
+      case 'melee': this.hurt(p, t, this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
+      case 'dot': this.addBuff(t, 'rend', { src: p.id }); this.float(t.x, t.y - 0.6, 'Rend', '#ff9a9a'); if (t.state === 'idle') this.aggro(t, p); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
+      case 'victory': this.hurt(p, t, this.weaponHit(p) * A.mult); const h = Math.round(p.hpMax * A.heal); p.hp = Math.min(p.hpMax, p.hp + h); this.float(p.x, p.y, `+${h}`, '#6fdc6a'); p.victoryT = 0; this.emit({ t: 'swing', who: p.id }); break;
+      case 'buff': this.addBuff(p, A.buff); this.recalc(p); this.float(p.x, p.y - 1.2, A.name, '#ffe9a8'); this.emit({ t: 'sfx', k: 'buff' }); break;
+      case 'aoe': { let n = 0; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && dist(m, p) < A.radius) { this.hurt(p, m, this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level); if (m.hp > 0) this.addBuff(m, 'slow'); n++; }
+        this.emit({ t: 'aoe', x: p.x, y: p.y, r: A.radius }); if (!n) this.float(p.x, p.y - 1.2, 'Thunder Clap', '#cfe3ff'); break; }
+    }
+  },
+  nearestEnemy(p, range) { let best = null, bd = range; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && m.state !== 'evade') { const d = dist(m, p); if (d < bd) { bd = d; best = m; } } return best; },
+  // ---------- interaction: NPCs, corpses, quest objects
+  interact(e) {
+    const p = this.player(); if (!e || p.dead) return;
+    if (e.kind === 'mob' && e.state === 'dead') { if (e.loot) { if (dist(p, e) > 2.4) { p.goto = { id: e.id }; return; } this.lootCorpse(e); } return; }
+    if (e.kind === 'mob') { p.target = e.id; p.auto = true; p.chase = e.id; return; }
+    if (e.kind === 'npc' || e.kind === 'node') { if (dist(p, e) > 2.4) { p.goto = { id: e.id }; return; }
+      if (e.kind === 'npc') this.emit({ t: 'talk', npc: e.key }); else this.takeNode(e); }
+  },
+  takeNode(e) {
+    const p = this.player(); const st = p.quests[e.quest];
+    if (e.ready > this.s.t) return; if (!st || st.state !== 'active') { this.msg('A crate of temple supplies. You have no reason to take it yet.', 'info'); return; }
+    e.ready = this.s.t + 60; this.addItem(p, { quest: e.quest, name: e.item, n: 1 }); this.emit({ t: 'sfx', k: 'loot' });
+  },
+  // ---------- quests
+  questState(p, k) {
+    const q = QUESTS[k], st = p.quests[k]; if (st) return st.state;
+    if ((q.req || []).every(r => p.quests[r] && p.quests[r].state === 'done') && p.level >= q.lvl - 2) return 'available'; return 'locked';
+  },
+  accept(k) { const p = this.player(), q = QUESTS[k]; p.quests[k] = { state: 'active', count: 0 }; if (q.kind === 'talk') p.quests[k].state = 'ready'; if (q.kind === 'explore' && p.explored[q.area]) p.quests[k].state = 'ready'; this.msg(`Quest accepted: ${q.name}`, 'quest'); this.emit({ t: 'sfx', k: 'quest' }); },
+  checkReady(p, k) { const q = QUESTS[k], st = p.quests[k]; if (st.state === 'active' && st.count >= q.n) { st.state = 'ready'; this.msg(`${q.name}: complete! Return to ${NPCS[q.turnin].name}.`, 'quest'); this.emit({ t: 'sfx', k: 'quest' }); } },
+  questEvent(kind, what) {
+    const p = this.player(); for (const k in p.quests) { const q = QUESTS[k], st = p.quests[k]; if (st.state !== 'active') continue;
+      if (kind === 'kill' && q.kind === 'kill' && q.mob === what) { st.count++; this.msg(`${MOBS[what].name} slain: ${Math.min(st.count, q.n)}/${q.n}`, 'quest'); this.checkReady(p, k); }
+      if (kind === 'explore' && q.kind === 'explore' && q.area === what) { st.count = 1; st.state = 'ready'; this.msg(`${AREAS[what].name} discovered. Return to ${NPCS[q.turnin].name}.`, 'quest'); this.emit({ t: 'sfx', k: 'quest' }); } }
+  },
+  turnIn(k) {
+    const p = this.player(), q = QUESTS[k]; p.quests[k].state = 'done'; p.gold += q.gold; this.gainXp(p, q.xp);
+    let reward = null; if (q.reward) { reward = this.makeItem(q.reward, q.lvl + 1, q.rarity || 2); this.addItem(p, reward); }
+    this.msg(`Quest complete: ${q.name}. +${q.xp} XP${q.gold ? `, +${q.gold} gold` : ''}${reward ? `, ${reward.name}` : ''}`, 'quest'); this.emit({ t: 'sfx', k: 'complete' }); return reward;
+  },
+  // ---------- vendor, trainer, inn
+  buy(k) { const p = this.player(), C = CONSUMABLES[k]; if (p.gold < C.price) { this.msg('Not enough gold.', 'bad'); return false; } if (!this.addItem(p, { cons: k, n: 1 })) return false; p.gold -= C.price; return true; },
+  sell(i) { const p = this.player(), it = p.bags[i]; if (!it) return; const v = it.cons ? CONSUMABLES[it.cons].sell * it.n : (it.value || 1) * (it.n || 1); p.gold += v; p.bags[i] = null; this.emit({ t: 'sfx', k: 'coin' }); return v; },
+  sellJunk() { const p = this.player(); let v = 0; p.bags.forEach((it, i) => { if (it && (it.junk || it.rarity === 0)) v += this.sell(i); }); return v; },
+  learn(k) { const p = this.player(), A = ABILITIES[k]; if (p.level < A.lvl || p.gold < A.train || p.known.includes(k)) return false; p.gold -= A.train; p.known.push(k); const e = p.bar.indexOf(null); if (e >= 0 && e < 5) p.bar[e] = k; this.msg(`You have learned ${A.name}.`, 'good'); return true; },
+  rest() { const p = this.player(); p.hp = p.hpMax; p.res = 0; this.msg('You rest at the inn. Health restored and your progress is saved.', 'good'); },
+  release() { const p = this.player(); const [x, y] = this.townSpawn(); Object.assign(p, { dead: false, x, y, hp: Math.round(p.hpMax * 0.5), res: 0, target: null, auto: false, buffs: [] }); this.recalc(p); this.msg('You return to Brightwater, weakened but alive.', 'info'); },
+
+  // ---------- the tick
+  update(dt) {
+    const s = this.s, p = s.player; s.t += dt;
+    if (p && !p.dead) this.updatePlayer(p, dt);
+    for (const e of s.ents) if (e.kind === 'mob') this.updateMob(e, dt);
+    for (const e of [...s.ents, p]) if (e && e.buffs && e.buffs.length) this.tickBuffs(e, dt);
+  },
+  tickBuffs(e, dt) {
+    for (const b of e.buffs) { b.left -= dt; const B = BUFFS[b.k];
+      if (B.tick) { b.tickT -= dt; if (b.tickT <= 0) { b.tickT += B.tick; const src = this.ent(b.src); if (e.hp > 0) this.hurt(src, e, B.dmg(src ? src.level : 1), { noCrit: true, color: b.k === 'poison' ? '#9be37a' : '#ff9a9a' }); } } }
+    const before = e.buffs.length; e.buffs = e.buffs.filter(b => b.left > 0); if (e.kind === 'player' && e.buffs.length !== before) this.recalc(e);
+  },
+  updatePlayer(p, dt) {
+    for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt); p.gcd = Math.max(0, p.gcd - dt); p.potionCd = Math.max(0, p.potionCd - dt); p.victoryT = Math.max(0, p.victoryT - dt);
+    p.combatT = Math.max(0, p.combatT - dt);
+    if (p.combatT <= 0) { p.res = Math.max(0, p.res - 3 * dt); const rate = p.eat > 0 ? 0.08 : 0.012; p.hp = Math.min(p.hpMax, p.hp + p.hpMax * rate * dt); }
+    if (p.eat > 0) { p.eat -= dt; if (p.input && (p.input.x || p.input.y)) p.eat = 0; }
+    // exploration
+    const ak = Zone.areaAt(p.x, p.y); if (ak && !p.explored[ak]) { p.explored[ak] = true; this.emit({ t: 'area', name: AREAS[ak].name, first: true }); this.questEvent('explore', ak); }
+    if (ak !== p.area) { p.area = ak; if (ak) this.emit({ t: 'area', name: AREAS[ak].name }); }
+    if (this.stunned(p)) return;
+    // charge: a fast dash to the target
+    if (p.charging) { const t = this.ent(p.charging.tx); if (!t || t.hp <= 0) p.charging = null; else { const d = dist(p, t); if (d <= MELEE) { p.charging = null; this.addBuff(t, 'stun'); if (t.state === 'idle') this.aggro(t, p); this.float(t.x, t.y - 0.8, 'Stunned', '#ffe9a8'); }
+      else { const sp = 22 * dt, ang = Math.atan2(t.y - p.y, t.x - p.x); const nx = p.x + Math.cos(ang) * Math.min(sp, d - MELEE + 0.1), ny = p.y + Math.sin(ang) * Math.min(sp, d - MELEE + 0.1); if (Zone.walk(this.s.zone, nx, ny)) { p.x = nx; p.y = ny; p.facing = Math.cos(ang) >= 0 ? 1 : -1; } else p.charging = null; return; } } }
+    // manual movement cancels automatic walking
+    const inp = p.input || { x: 0, y: 0 };
+    if (inp.x || inp.y) { p.goto = null; p.chase = null; p.pending = null; this.move(p, inp.x, inp.y, dt); }
+    else if (p.goto) { const t = this.ent(p.goto.id); if (!t) p.goto = null; else if (dist(p, t) <= 2.2) { p.goto = null; p.moving = false; this.interact(t); } else this.seek(p, t.x, t.y, dt); }
+    else if (p.chase) { const t = this.ent(p.chase); const r = p.pending ? (ABILITIES[p.pending].range || MELEE) : MELEE * 0.9;
+      if (!t || t.hp <= 0 || t.state === 'dead') { p.chase = null; p.pending = null; p.moving = false; }
+      else if (dist(p, t) > r) this.seek(p, t.x, t.y, dt);
+      else { p.moving = false; p.chase = null; if (p.pending) { const k = p.pending; p.pending = null; this.use(k); } } }
+    else p.moving = false;
+    // auto-attack: swing whenever a living enemy target is in melee range
+    p.swingT = Math.max(0, p.swingT - dt);
+    const t = p.target ? this.ent(p.target) : null;
+    if (t && t.kind === 'mob' && t.hp > 0 && p.auto && dist(p, t) <= MELEE && p.swingT <= 0 && p.eat <= 0) {
+      const w = p.gear.weapon || { speed: 2 }; p.swingT = w.speed; p.facing = t.x >= p.x ? 1 : -1;
+      if (Math.random() < 0.06) this.float(t.x, t.y, 'Miss', '#cfd8ff'); else { const d = this.hurt(p, t, this.weaponHit(p)); p.res = Math.min(100, p.res + 4 + d * 0.35); }
+      this.emit({ t: 'swing', who: p.id });
+    }
+  },
+  updateMob(m, dt) {
+    const p = this.s.player, M = MOBS[m.type];
+    if (m.state === 'dead') { if (this.s.t > m.respawn) { const h = m.home; Object.assign(m, { state: 'idle', hp: m.hpMax, x: h.x, y: h.y, loot: null, buffs: [] }); } else if (m.loot && this.s.t - m.deadAt > CORPSE_TIME) m.loot = null; return; }
+    m.swingT = Math.max(0, m.swingT - dt);
+    if (this.stunned(m)) { m.moving = false; return; }
+    if (m.state === 'evade') { const d = dist(m, m.home); if (d < 0.4) { m.state = 'idle'; m.hp = m.hpMax; m.buffs = []; m.path = null; } else this.seek(m, m.home.x, m.home.y, dt); m.hp = Math.min(m.hpMax, m.hp + m.hpMax * dt); return; }
+    if (m.state === 'idle') {
+      if (p && !p.dead && Zone.areaAt(p.x, p.y) !== 'town') { const diff = m.level - p.level; const r = M.aggro * U3.clamp(1 + diff * 0.12, 0.4, 1.6); if (dist(m, p) < r) { this.aggro(m, p); return; } }
+      m.wanderT -= dt; if (m.wanderT <= 0) { m.wanderT = rnd(3, 8); const a = Math.random() * Math.PI * 2; m.wander = { x: m.home.x + Math.cos(a) * 2.5, y: m.home.y + Math.sin(a) * 2.5 }; }
+      if (m.wander) { if (dist(m, m.wander) < 0.3) { m.wander = null; m.moving = false; } else { const sp = m.buffs; m.buffs = [...sp, { k: 'slow', left: 1 }]; this.move(m, m.wander.x - m.x, m.wander.y - m.y, dt); m.buffs = sp; } }
+      return;
+    }
+    // chasing and fighting
+    const t = this.ent(m.target); if (!t || t.dead || t.hp <= 0) { this.evade(m); return; }
+    if (dist(m, m.home) > LEASH) { this.evade(m); return; }
+    const d = dist(m, t);
+    if (d > MELEE * 0.85) this.seek(m, t.x, t.y, dt);
+    else { m.moving = false; m.facing = t.x >= m.x ? 1 : -1;
+      if (m.swingT <= 0) { m.swingT = M.swing; let dmg = (M.dmg + M.dmgL * (m.level - 1)) * rnd(0.8, 1.2) * (m.elite && M.enrage && m.hp < m.hpMax * M.enrage ? 1.5 : 1);
+        if (Math.random() < 0.08) this.float(t.x, t.y, 'Dodge', '#cfd8ff'); else { this.hurt(m, t, dmg); if (M.poison && Math.random() < M.poison) this.addBuff(t, 'poison', { src: m.id }); }
+        if (M.webber && Math.random() < 0.15) { this.addBuff(t, 'web'); this.msg(`${M.name} spits a web!`, 'bad'); }
+        if (m.elite && M.enrage && m.hp < m.hpMax * M.enrage && !m.enraged) { m.enraged = true; this.msg(`${M.name} becomes enraged!`, 'bad'); }
+        this.emit({ t: 'swing', who: m.id }); } }
+  },
+  // ---------- saving
+  save() {
+    const p = this.player(); return JSON.stringify({ v: 1, p: { ...p, input: null, goto: null, chase: null, pending: null, charging: null, target: null, auto: false, moving: false }, nextItem: NEXT_ITEM, savedAt: Date.now() });
+  },
+  load(json) {
+    const d = JSON.parse(json); this.newWorld(); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]);
+    this.s.player = p; this.recalc(p); if (!Zone.walk(this.s.zone, p.x, p.y)) [p.x, p.y] = this.townSpawn(); return p;
+  },
+};
+const U3 = { clamp: (v, a, b) => Math.max(a, Math.min(b, v)) };
