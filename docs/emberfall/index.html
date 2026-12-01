@@ -415,6 +415,10 @@ canvas { image-rendering: auto; }
 .t-big { font-family: "Cinzel", Georgia, serif !important; }
 .title .t-small { font-family: var(--f-head); letter-spacing: .35em; font-weight: 500; }
 .tile { border-color: var(--line) !important; } .tile.can { border-color: rgba(232,182,90,.55) !important; }
+.cv-list { list-style: none; padding: 0 12px; margin: 4px 0; } .cv-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 0; }
+.cv-dest { display: flex; flex-wrap: wrap; gap: 6px; } .cv-dest .btn small { display: block; font-size: 11px; opacity: .75; font-weight: 500; }
+.cv-stacks { display: flex; flex-direction: column; gap: 8px; } .cv-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.cv-u { display: flex; align-items: center; gap: 6px; font-size: 14px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .cv-row input { width: 100%; accent-color: var(--gold); } .cv-n { min-width: 2.5em; text-align: right; }
 </style>
 <style>html,body{margin:0;height:100%;background:#120e0a;overscroll-behavior:none;}</style>
 </head>

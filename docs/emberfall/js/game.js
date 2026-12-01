@@ -537,6 +537,7 @@ const Game = {
       p.noTown = towns ? 0 : p.noTown + 1;
       if (p.noTown >= 7) this.eliminate(p.id, 'held no town for seven days');
     }
+    for (const n of Town.deliverCaravans()) if (isHuman(n.own)) { UI.toast(n.text, 4000); this.logEvent(n.text); }
     for (let pi = 0; pi < 2; pi++) this.revealAll(pi);
     if (week && !G.over) await this.weekReport(growth);
     if (!G.over && G.players[0].noTown > 0) UI.toast(`⚠️ You hold no town. Capture one within ${7 - G.players[0].noTown} days or lose.`, 4000);

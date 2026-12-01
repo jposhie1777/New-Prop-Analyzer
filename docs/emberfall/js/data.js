@@ -251,6 +251,7 @@ const BUILDINGS = {
   treasury: { name: 'Treasury', icon: '💰', desc: '+500 gold per day.', cost: { gold: 4000, ore: 5 }, req: ['hall2'] },
   tradeguild: { name: 'Trade Guild', icon: '🐪', desc: 'Much better prices at all your marketplaces.', cost: { gold: 2000, wood: 5 }, req: ['market'] },
   lookout: { name: 'Lookout Tower', icon: '🗼', desc: 'Reveals a wide area around the town. Defenders get +2 defense.', cost: { gold: 1200, wood: 5, ore: 5 }, req: [] },
+  waygate: { name: 'Waygate', icon: '🌀', desc: 'A ring of standing stones bound by old magic. Troops sent between two towns that both have a Waygate arrive instantly.', cost: { gold: 7500, ore: 10, crystal: 10 }, req: ['fort2', 'mage1'] },
   muster: { name: 'Mustering Hall', icon: '📯', desc: '+40% weekly growth for tier 1–3 creatures here.', cost: { gold: 3500, wood: 10, ore: 10 }, req: ['fort2'] },
   wonder: { name: 'Grand Monument', icon: '🗿', desc: 'A wonder of the age: +2,000 gold per day and +1 speed for all your creatures.', cost: { gold: 20000, wood: 20, ore: 20, crystal: 20 }, req: ['hall3', 'fort3', 'special'] },
   u1: { utier: 1, cost: { gold: 1000, wood: 5 }, req: ['d1'] },
@@ -259,7 +260,7 @@ const BUILDINGS = {
   u4: { utier: 4, cost: { gold: 5000, wood: 10, crystal: 5 }, req: ['d4'] },
   u5: { utier: 5, cost: { gold: 10000, ore: 15, crystal: 15 }, req: ['d5', 'fort2'] },
 };
-const BUILD_ORDER = ['hall1', 'hall2', 'hall3', 'fort1', 'fort2', 'fort3', 'd1', 'u1', 'd2', 'u2', 'd3', 'u3', 'd4', 'u4', 'd5', 'u5', 'tavern', 'market', 'tradeguild', 'silo', 'treasury', 'temple', 'lookout', 'mage1', 'mage2', 'mage3', 'forge', 'muster', 'academy', 'special', 'wonder'];
+const BUILD_ORDER = ['hall1', 'hall2', 'hall3', 'fort1', 'fort2', 'fort3', 'd1', 'u1', 'd2', 'u2', 'd3', 'u3', 'd4', 'u4', 'd5', 'u5', 'tavern', 'market', 'tradeguild', 'silo', 'treasury', 'temple', 'lookout', 'mage1', 'mage2', 'mage3', 'forge', 'muster', 'academy', 'waygate', 'special', 'wonder'];
 
 const HEROES = {
   dawn: [

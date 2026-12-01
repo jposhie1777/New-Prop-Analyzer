@@ -53,6 +53,39 @@ const Town = {
     if (t.built.academy && h.academyWeek !== wk) { h.academyWeek = wk; const r = gainXp(h, 1000); notes.push('trains at the War Academy (+1,000 XP)'); if (r.ups.length) announceLevel(h, r); }
     return notes;
   },
+  // ---- caravans: garrison troops sent between your own towns
+  linked(a, b) { return !!(a.built && a.built.waygate && b.built && b.built.waygate); },
+  caravanDays(a, b) { return this.linked(a, b) ? 0 : Math.max(1, Math.ceil(U.cheb(a.x, a.y, b.x, b.y) / 12)); },
+  sendCaravan(from, to, picks) { // picks: [{ i, n }] slots of from.garrison
+    const troops = [];
+    for (const { i, n } of picks) { const g = from.garrison[i]; if (!g || n <= 0) continue; const k = Math.min(n, g.n); troops.push({ u: g.u, n: k }); g.n -= k; if (g.n <= 0) from.garrison[i] = null; }
+    if (!troops.length) return null;
+    const c = { id: G.nextId++, owner: from.owner, from: from.id, to: to.id, troops, arrive: G.day + this.caravanDays(from, to) };
+    if (c.arrive === G.day) { // through the Waygate: the troops step out in the other town at once
+      c.troops = c.troops.filter(a => !addToArmy(to.garrison, a.u, a.n)); c.instant = true;
+      if (!c.troops.length) return c;
+      c.arrive = G.day + 1; c.waited = true; // whoever did not fit waits outside for room
+    }
+    (G.convoys = G.convoys || []).push(c); return c;
+  },
+  // called each new day: caravans that have arrived join the garrison (or turn back if the town was lost)
+  deliverCaravans() {
+    const notes = [];
+    for (const c of (G.convoys || [])) {
+      if (c.arrive > G.day) continue;
+      const to = G.objs[c.to], from = G.objs[c.from];
+      const desc = c.troops.map(a => `${U.fmt(a.n)} ${a.n === 1 ? UNITS[a.u].name : plural(a.u)}`).join(', ');
+      if (!to || to.owner !== c.owner) {
+        if (from && from.owner === c.owner && !c.returning) { c.returning = true; [c.from, c.to] = [c.to, c.from]; c.arrive = G.day + this.caravanDays(to || from, from); notes.push({ own: c.owner, text: `🐫 ${to ? to.name : 'The town'} has fallen: the caravan (${desc}) turns back to ${from.name}.` }); continue; }
+        c.done = true; notes.push({ own: c.owner, text: `💀 A caravan (${desc}) had nowhere left to go and was lost.` }); continue;
+      }
+      c.troops = c.troops.filter(a => !addToArmy(to.garrison, a.u, a.n));
+      if (c.troops.length) { c.arrive = G.day + 1; if (!c.waited) notes.push({ own: c.owner, text: `🐫 The garrison of ${to.name} is full: part of a caravan waits outside until there is room.` }); c.waited = true; }
+      else { c.done = true; notes.push({ own: c.owner, text: `🐫 A caravan reached ${to.name}: ${desc} join the garrison.` }); }
+    }
+    G.convoys = (G.convoys || []).filter(c => !c.done);
+    return notes;
+  },
   weekly(t) { for (let k = 1; k <= 5; k++) if (t.built['d' + k]) t.avail['d' + k] = (t.avail['d' + k] || 0) + Town.growth(t, k); },
   income(t) { return { gold: (t.built.hall3 ? 2000 : t.built.hall2 ? 1000 : 500) + (t.built.treasury ? 500 : 0) + (t.built.wonder ? 2000 : 0) + (t.built.special && t.faction === 'dune' ? 750 : 0), wood: t.built.silo ? 1 : 0, ore: t.built.silo ? 1 : 0, crystal: t.built.silo ? 1 : 0 }; },
   defBonus(t) { return t.type === 'town' ? (t.built.fort3 ? 6 : t.built.fort2 ? 3 : 0) + (t.built.lookout ? 2 : 0) : 2; },
@@ -274,9 +307,37 @@ const TownUI = {
           return `<button class="btn" data-up="${n}" data-to="${o}" ${U.canAfford(p.res, tot) ? '' : 'disabled'}>${pimg(o, 'tiny')} ${UNITS[o].name}<small class="cost-mini">${this.costMini(tot, p.res)}</small></button>`; }).join('')}</span></div>`; }).join('')}</div>`);
       body.querySelectorAll('[data-up]').forEach(btn => btn.onclick = () => { const x = ups[+btn.dataset.up]; const before = x.army[x.i]; if (Town.upgradeStack(t, x.army, x.i, btn.dataset.to)) { UI.toast(`${U.fmt(before.n)} ${plural(before.u)} became ${plural(btn.dataset.to)}.`); this.render(); } });
     }
+    this.caravanSection(body, t);
     if (!v) body.insertAdjacentHTML('beforeend', '<p class="muted pad">No hero is visiting. Move a hero into the town to swap troops.</p>');
     else body.insertAdjacentHTML('beforeend', `<div class="row-end"><button class="btn" data-hero>View ${v.name}</button></div>`);
     const hb = body.querySelector('[data-hero]'); if (hb) hb.onclick = async () => { await openHeroPanel(v); this.render(); };
+  },
+  caravanSection(body, t) {
+    const others = AI.townsOf(t.owner).filter(o => o.type === 'town' && o !== t);
+    const moving = (G.convoys || []).filter(c => c.owner === t.owner && (c.to === t.id || c.from === t.id));
+    const line = c => `${c.troops.map(a => `${pimg(a.u, 'tiny')} ${U.fmt(a.n)}`).join(' ')} <small class="muted">${c.to === t.id ? `from ${U.esc((G.objs[c.from] || {}).name || '?')}, arriving day ${c.arrive}` : `to ${U.esc((G.objs[c.to] || {}).name || '?')}, arriving day ${c.arrive}`}${c.returning ? ' (returning)' : ''}</small>`;
+    body.insertAdjacentHTML('beforeend', `<h3 class="sect-h">🐫 Send troops</h3>
+      ${moving.length ? `<ul class="cv-list">${moving.map(c => `<li>${line(c)}</li>`).join('')}</ul>` : ''}
+      ${others.length ? `<div class="row-end"><button class="btn primary" data-cv ${t.garrison.some(Boolean) ? '' : 'disabled'}>Send troops to another town</button></div>` : '<p class="muted pad">Capture another town to send troops between them by caravan.</p>'}
+      ${others.length && !t.built.waygate ? '<p class="muted pad">Build a 🌀 Waygate here and in another town to move troops between them instantly.</p>' : ''}`);
+    const b = body.querySelector('[data-cv]'); if (b) b.onclick = () => this.caravanDialog(t, others);
+  },
+  caravanDialog(t, others) {
+    const stacks = t.garrison.map((g, i) => g && { g, i }).filter(Boolean);
+    let dest = others.slice().sort((a, b) => Town.caravanDays(t, a) - Town.caravanDays(t, b))[0];
+    const pnl = UI.panel(`<h2>🐫 Send troops</h2><p class="muted">Troops leave ${U.esc(t.name)}'s garrison and join the garrison where they arrive. Towns that both have a Waygate send them instantly; otherwise they travel by caravan.</p>
+      <h3>Destination</h3><div class="cv-dest">${others.map(o => `<button class="btn${o === dest ? ' on' : ''}" data-to="${o.id}">${FACTIONS[o.faction].crest} ${U.esc(o.name)} <small>${Town.linked(t, o) ? '🌀 Instant' : `${Town.caravanDays(t, o)} day${Town.caravanDays(t, o) > 1 ? 's' : ''}`}</small></button>`).join('')}</div>
+      <h3>Troops</h3><div class="cv-stacks">${stacks.map(({ g, i }) => `<div class="cv-row"><span class="cv-u">${pimg(g.u, 'tiny')} ${UNITS[g.u].name}</span><input type="range" min="0" max="${g.n}" value="${g.n}" data-i="${i}"><b class="cv-n" data-n="${i}">${g.n}</b><small class="muted">/ ${g.n}</small></div>`).join('')}</div>
+      <div class="modal-actions"><button class="btn" data-x>Cancel</button><button class="btn primary" data-go>Send troops</button></div>`, 'wide');
+    pnl.el.querySelectorAll('input[type=range]').forEach(r => r.oninput = () => { pnl.el.querySelector(`[data-n="${r.dataset.i}"]`).textContent = r.value; });
+    pnl.el.querySelectorAll('[data-to]').forEach(btn => btn.onclick = () => { dest = G.objs[btn.dataset.to]; pnl.el.querySelectorAll('[data-to]').forEach(x => x.classList.toggle('on', x === btn)); });
+    pnl.el.querySelector('[data-x]').onclick = () => pnl.close();
+    pnl.el.querySelector('[data-go]').onclick = () => {
+      const picks = [...pnl.el.querySelectorAll('input[type=range]')].map(r => ({ i: +r.dataset.i, n: +r.value }));
+      const c = Town.sendCaravan(t, dest, picks); if (!c) { UI.toast('Choose some troops to send.'); return; }
+      pnl.close(); Sound.play(c.instant ? 'spell' : 'coin');
+      UI.toast(c.instant ? (c.troops.length ? `🌀 Through the Waygate to ${dest.name}. Its garrison is full, so some troops wait outside for room.` : `🌀 The troops step through the Waygate and join the garrison of ${dest.name}.`) : `🐫 Caravan on its way to ${dest.name}, arriving on day ${c.arrive}.`, 3500); Game.save(); this.render();
+    };
   },
   tab_market(body, t, p) {
     const own = Object.values(G.objs).some(o => o.type === 'town' && o.owner === t.owner && o.built.market);
