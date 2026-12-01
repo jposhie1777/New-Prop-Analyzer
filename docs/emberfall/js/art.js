@@ -5,7 +5,7 @@ const NEUTRAL_TC = '#8f6a3c';
 const Art = {
   imgs: {}, meta: null, ok: false, cache: new Map(), patterns: new Map(),
   async load(onProgress) {
-    try { const r = await fetch('art/meta.json'); this.meta = await r.json(); } catch (e) { return false; }
+    try { const r = await fetch('art/meta.json', { cache: 'no-cache' }); this.meta = await r.json(); } catch (e) { return false; }
     const list = [];
     const ext = this.meta.hd ? 'webp' : 'png'; // sharp neural-upscaled art when available
     for (const k in this.meta.units) list.push(['u:' + k, `art/units/${k}.${ext}`]);
