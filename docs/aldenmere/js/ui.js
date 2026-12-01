@@ -68,18 +68,39 @@ const UI = {
   questKey(p) { return JSON.stringify(p.quests); },
   renderTracker(p) {
     const act = Object.keys(p.quests).filter(k => p.quests[k].state !== 'done');
-    $('#qtrack').innerHTML = act.slice(0, 4).map(k => { const q = QUESTS[k], st = p.quests[k]; return `<div class="qt"><b>${esc(q.name)}</b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></div>`; }).join('');
+    $('#qtrack').innerHTML = act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('');
+    $('#qtrack').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { this.focus = b.dataset.q; this._qtrackKey = null; this.worldMap(b.dataset.q); });
   },
+  // the place a quest points to: its hand-in villager when done, otherwise the area where its objective is
+  questGoal(k) {
+    const p = Sim.player(), q = QUESTS[k], st = p.quests[k]; if (!st) return null;
+    const npc = key => { const N = NPCS[key]; return { x: N.x, y: N.y, r: 1.6, name: N.name, npc: true }; };
+    if (st.state === 'ready' || q.kind === 'talk') return npc(q.turnin);
+    if (q.kind === 'explore' || q.kind === 'node') { const a = AREAS[q.area]; return { x: a.x, y: a.y, r: a.r, name: a.name }; }
+    const mob = q.mob; for (const ak in AREAS) { const a = AREAS[ak];
+      if (a.boss && a.boss[0] === mob) return { x: a.boss[2], y: a.boss[3], r: 3.5, name: `${MOBS[mob].name} (${a.name})` };
+      if ((a.spawns || []).some(sp => sp[0] === mob)) return { x: a.x, y: a.y, r: a.r, name: a.name }; }
+    return null;
+  },
+  // monster levels found in a region (including its named elite)
+  areaLevels(a) { const ls = []; for (const sp of a.spawns || []) ls.push(sp[2], sp[3]); if (a.boss) ls.push(a.boss[1]); return ls.length ? [Math.min(...ls), Math.max(...ls)] : null; },
+  activeQuests(p) { return Object.keys(p.quests).filter(k => p.quests[k].state !== 'done'); },
   objText(q, st) { return q.kind === 'kill' ? `${MOBS[q.mob].name} slain: ${st.count}/${q.n}` : q.kind === 'collect' || q.kind === 'node' ? `${q.item}: ${st.count}/${q.n}` : q.kind === 'explore' ? `Find ${AREAS[q.area].name}` : `Speak with ${NPCS[q.turnin].name}`; },
   drawMini() {
     const c = $('#mini'), x = c.getContext('2d'), p = Sim.player(), R = 22; // tiles shown from centre to edge
     x.clearRect(0, 0, 200, 200); x.save(); x.beginPath(); x.arc(100, 100, 100, 0, 7); x.clip();
     x.imageSmoothingEnabled = false; x.drawImage(this.miniBase, p.x - R, p.y - R, R * 2, R * 2, 0, 0, 200, 200);
-    const k = 100 / R, dot = (e, col, r) => { const dx = (e.x - p.x) * k + 100, dy = (e.y - p.y) * k + 100; x.fillStyle = col; x.beginPath(); x.arc(dx, dy, r, 0, 7); x.fill(); };
+    const k = 100 / R, k2 = () => k, dot = (e, col, r) => { const dx = (e.x - p.x) * k + 100, dy = (e.y - p.y) * k + 100; x.fillStyle = col; x.beginPath(); x.arc(dx, dy, r, 0, 7); x.fill(); };
     for (const e of Sim.s.ents) { if (Math.abs(e.x - p.x) > R || Math.abs(e.y - p.y) > R) continue;
       if (e.kind === 'mob' && e.state !== 'dead') dot(e, e.elite ? '#ff9a3a' : '#ff5a4a', 3.5);
       if (e.kind === 'npc') { const mk = this.npcMark(e.key); dot(e, mk === '!' || mk === '?' ? '#ffd23a' : '#9cff9c', mk ? 5 : 3.5); } }
-    x.restore(); x.fillStyle = '#ffe28a'; x.strokeStyle = '#2a1a00'; x.lineWidth = 2; x.beginPath(); x.moveTo(100, 92); x.lineTo(106, 106); x.lineTo(94, 106); x.closePath(); x.fill(); x.stroke();
+    const act = this.activeQuests(p); const fk = act.includes(this.focus) ? this.focus : act[0];
+    for (const k of act) { const g = this.questGoal(k); if (!g) continue; const gx = (g.x - p.x) * k2(), gy = (g.y - p.y) * k2();
+      if (Math.abs(g.x - p.x) < R + g.r && Math.abs(g.y - p.y) < R + g.r) { x.fillStyle = k === fk ? 'rgba(255,210,60,0.28)' : 'rgba(255,210,60,0.14)'; x.strokeStyle = 'rgba(255,215,80,0.9)'; x.lineWidth = 2; x.beginPath(); x.arc(gx + 100, gy + 100, Math.max(5, g.r * k), 0, 7); x.fill(); x.stroke(); } }
+    x.restore();
+    if (fk) { const g = this.questGoal(fk); if (g) { const dx = g.x - p.x, dy = g.y - p.y, d = Math.hypot(dx, dy);
+      if (d > R * 0.8) { const a = Math.atan2(dy, dx), rx = 100 + Math.cos(a) * 86, ry = 100 + Math.sin(a) * 86; x.save(); x.translate(rx, ry); x.rotate(a); x.fillStyle = '#ffd23a'; x.strokeStyle = '#3a2a00'; x.lineWidth = 2; x.beginPath(); x.moveTo(12, 0); x.lineTo(-7, -8); x.lineTo(-3, 0); x.lineTo(-7, 8); x.closePath(); x.fill(); x.stroke(); x.restore(); } } }
+    x.fillStyle = '#ffe28a'; x.strokeStyle = '#2a1a00'; x.lineWidth = 2; x.beginPath(); x.moveTo(100, 92); x.lineTo(106, 106); x.lineTo(94, 106); x.closePath(); x.fill(); x.stroke();
   },
   // ---------- messages
   onEvent(ev) {
@@ -175,12 +196,34 @@ const UI = {
       return `<div class="qlog"><b>${esc(q.name)}</b> <small class="muted">level ${q.lvl}</small><p>${esc(q.text)}</p><p class="obj">${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : esc(this.objText(q, st))}</p><button class="btn sm" data-ab="${k}">Abandon</button></div>`; }).join('') : '<p class="muted">No active quests. Look for villagers with a yellow ! above their heads.</p>'}`, 'wide');
     w.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => { delete p.quests[b.dataset.ab]; Main.save(); this.questLog(); });
   },
-  worldMap() {
-    const p = Sim.player(), z = Sim.s.zone; const w = this.panel(`<h2>🗺️ Thornvale</h2><canvas id="wmap" width="${z.W * 4}" height="${z.H * 4}"></canvas>`, 'wide map');
+  worldMap(focus) {
+    const p = Sim.player(), z = Sim.s.zone, S = 4, act = this.activeQuests(p); if (focus) this.focus = focus;
+    const fk = act.includes(this.focus) ? this.focus : null;
+    const w = this.panel(`<h2>🗺️ Thornvale</h2><canvas id="wmap" width="${z.W * S}" height="${z.H * S}"></canvas>
+      <div class="mq">${act.length ? act.map((k, i) => { const g = this.questGoal(k), st = p.quests[k]; return `<button class="mqb${k === fk ? ' on' : ''}" data-f="${k}"><i class="qn">${i + 1}</i><span><b>${esc(QUESTS[k].name)}</b><small>${st.state === 'ready' ? `✅ Hand in to ${esc(NPCS[QUESTS[k].turnin].name)}` : esc(this.objText(QUESTS[k], st))}${g ? ` · 📍 ${esc(g.name)}` : ''}</small></span></button>`; }).join('') : '<p class="muted">No active quests. Villagers marked <b style="color:#ffd23a">!</b> have work for you.</p>'}</div>
+      <h3>Key</h3><div class="key">
+        <span><i class="sw you"></i>You</span><span><i class="sym">!</i>Quest available</span><span><i class="sym">?</i>Quest ready to hand in</span><span><i class="sw qa"></i>Quest area (numbered)</span>
+        <span><i class="sw npc"></i>Villager</span><span><i class="sw town"></i>Buildings</span><span><i class="sw road"></i>Road</span><span><i class="sw forest"></i>Forest</span>
+        <span><i class="sw water"></i>Water</span><span><i class="sw mtn"></i>Mountains</span><span><i class="sw dirt"></i>Bare ground</span><span><i class="sw mob"></i>Monster nearby</span></div>
+      <h3>Regions</h3><div class="regions">${Object.entries(AREAS).map(([k, a]) => { const lv = this.areaLevels(a); return `<span><b>${esc(a.name)}</b><em style="color:${a.safe ? '#9cff9c' : lv ? R2.conColor(lv[1] - p.level) : '#bbb'}">${a.safe ? 'Safe' : lv ? `Lv ${lv[0] === lv[1] ? lv[0] : lv[0] + '–' + lv[1]}${a.boss ? ' + elite' : ''}` : 'No monsters'}</em></span>`; }).join('')}</div>
+      <p class="muted lvkey">Level colours compare to your level ${p.level}: <b style="color:#a0a0a0">trivial</b> · <b style="color:#42d442">easy</b> · <b style="color:#ffe14a">even</b> · <b style="color:#ff8c2a">hard</b> · <b style="color:#ff3b3b">deadly</b></p>`, 'wide map');
     const c = w.querySelector('#wmap'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(this.miniBase, 0, 0, c.width, c.height);
-    x.font = '700 22px Inter, sans-serif'; x.textAlign = 'center';
-    for (const k in AREAS) { const a = AREAS[k]; if (!p.explored[k] && !a.safe) continue; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#fff3d0'; x.strokeText(a.name, a.x * 4, a.y * 4); x.fillText(a.name, a.x * 4, a.y * 4); }
-    for (const e of Sim.s.ents) if (e.kind === 'npc') { const mk = this.npcMark(e.key); if (mk === '!' || mk === '?') { x.fillStyle = '#ffd23a'; x.font = '900 30px Inter'; x.strokeText(mk, e.x * 4, e.y * 4 - 8); x.fillText(mk, e.x * 4, e.y * 4 - 8); } }
-    x.fillStyle = '#ffe28a'; x.strokeStyle = '#000'; x.lineWidth = 3; x.beginPath(); x.arc(p.x * 4, p.y * 4, 9, 0, 7); x.fill(); x.stroke();
+    const label = (t, px, py, size = 22, col = '#fff3d0') => { x.font = `800 ${size}px Inter, sans-serif`; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.75)'; x.fillStyle = col; x.strokeText(t, px, py); x.fillText(t, px, py); };
+    // quest areas: a gold circle and a number, brightest for the one you picked
+    act.forEach((k, i) => { const g = this.questGoal(k); if (!g) return; const on = k === fk || !fk;
+      x.fillStyle = `rgba(255,205,60,${on ? 0.28 : 0.1})`; x.strokeStyle = `rgba(255,215,80,${on ? 1 : 0.45})`; x.lineWidth = on ? 4 : 2; x.setLineDash(k === fk ? [] : [10, 8]);
+      x.beginPath(); x.arc(g.x * S, g.y * S, Math.max(14, g.r * S), 0, 7); x.fill(); x.stroke(); x.setLineDash([]);
+      const bx = g.x * S + Math.max(14, g.r * S) * 0.72, by = g.y * S - Math.max(14, g.r * S) * 0.72; x.fillStyle = '#ffd23a'; x.strokeStyle = '#3a2a00'; x.lineWidth = 3; x.beginPath(); x.arc(bx, by, 15, 0, 7); x.fill(); x.stroke();
+      x.fillStyle = '#2a1a00'; x.font = '900 19px Inter'; x.textAlign = 'center'; x.fillText(String(i + 1), bx, by + 7); });
+    for (const k in AREAS) { const a = AREAS[k], lv = this.areaLevels(a);
+      x.strokeStyle = a.safe ? 'rgba(160,255,160,.55)' : lv ? R2.conColor(lv[1] - p.level) + '88' : 'rgba(255,243,208,.35)'; x.lineWidth = 2; x.setLineDash([4, 6]); x.beginPath(); x.arc(a.x * S, a.y * S, a.r * S, 0, 7); x.stroke(); x.setLineDash([]);
+      const ly = a.y * S + (a.safe ? -30 : 4); label(a.name, a.x * S, ly, a.safe ? 24 : 19, '#fff3d0');
+      if (a.safe) label('Safe village', a.x * S, ly + 22, 15, '#9cff9c'); else if (lv) label(`Lv ${lv[0] === lv[1] ? lv[0] : lv[0] + '–' + lv[1]}${a.boss ? ' · elite' : ''}`, a.x * S, ly + 22, 16, R2.conColor(lv[1] - p.level)); }
+    for (const e of Sim.s.ents) { if (e.kind === 'npc') { const mk = this.npcMark(e.key); x.fillStyle = '#9cff9c'; x.beginPath(); x.arc(e.x * S, e.y * S, 5, 0, 7); x.fill(); if (mk === '!' || mk === '?') label(mk, e.x * S, e.y * S - 8, 30, '#ffd23a'); }
+      if (e.kind === 'mob' && e.state !== 'dead' && Math.hypot(e.x - p.x, e.y - p.y) < 22) { x.fillStyle = e.elite ? '#ff9a3a' : '#ff5a4a'; x.beginPath(); x.arc(e.x * S, e.y * S, 4, 0, 7); x.fill(); } }
+    x.fillStyle = '#ffe28a'; x.strokeStyle = '#000'; x.lineWidth = 3; x.beginPath(); x.moveTo(p.x * S, p.y * S - 14); x.lineTo(p.x * S + 11, p.y * S + 9); x.lineTo(p.x * S - 11, p.y * S + 9); x.closePath(); x.fill(); x.stroke();
+    // a dotted line from you to the chosen quest
+    if (fk) { const g = this.questGoal(fk); if (g) { x.strokeStyle = 'rgba(255,226,120,.9)'; x.lineWidth = 3; x.setLineDash([6, 8]); x.beginPath(); x.moveTo(p.x * S, p.y * S); x.lineTo(g.x * S, g.y * S); x.stroke(); x.setLineDash([]); } }
+    w.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { this.focus = this.focus === b.dataset.f ? null : b.dataset.f; this._qtrackKey = null; this.worldMap(); });
   },
 };
