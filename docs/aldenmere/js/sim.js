@@ -32,12 +32,13 @@ const Sim = {
   newPlayer(name, cls = 'warrior') {
     const C = CLASSES[cls]; const sp = this.townSpawn();
     const p = { id: NEXT_ID++, kind: 'player', name, cls, level: 1, xp: 0, x: sp[0], y: sp[1], facing: 1, gold: 0, res: 0, hp: 1, hpMax: 1,
-      known: [...C.start], bar: ['strike', 'charge', null, null, null, 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
+      known: [...C.start], bar: ['strike', 'charge', null, null, null, null, null, null, null, 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
       gear: {}, bags: new Array(16).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0 };
     p.gear.weapon = { id: NEXT_ITEM++, name: 'Worn Shortsword', slot: 'weapon', rarity: 1, ilvl: 1, stats: {}, dmg: [3, 6], speed: 2.2, value: 3 };
     p.gear.shield = { id: NEXT_ITEM++, name: 'Battered Buckler', slot: 'shield', rarity: 1, ilvl: 1, stats: { armor: 18 }, value: 2 };
     p.gear.chest = { id: NEXT_ITEM++, name: 'Recruit\'s Jerkin', slot: 'chest', rarity: 1, ilvl: 1, stats: { armor: 24, sta: 1 }, value: 2 };
     this.addItem(p, { cons: 'potion', n: 3 }); this.addItem(p, { cons: 'bread', n: 4 });
+    p.gear.shield.stats.blockv = 4;
     this.s.player = p; this.recalc(p); p.hp = p.hpMax; return p;
   },
   townSpawn() { return [AREAS.town.x, AREAS.town.y + 2]; },
@@ -46,15 +47,58 @@ const Sim = {
 
   // ---------- stats
   recalc(p) {
-    const C = CLASSES[p.cls]; const st = { str: 0, agi: 0, sta: 0, armor: 0 };
+    this.ensureSpecs(p);
+    const C = CLASSES[p.cls]; const st = { str: 0, agi: 0, sta: 0, armor: 0, crit: 0, hit: 0, haste: 0, dodge: 0, parry: 0, block: 0, blockv: 0 };
     for (const k in C.base) st[k] = C.base[k] + C.perLevel[k] * (p.level - 1);
     for (const s of SLOTS) { const it = p.gear[s]; if (it) for (const k in it.stats) st[k] = (st[k] || 0) + it.stats[k]; }
     if (this.buff(p, 'wellfed')) st.sta += BUFFS.wellfed.sta;
-    const frac = p.hpMax ? p.hp / p.hpMax : 1;
-    p.stats = st; p.hpMax = Math.round(30 + st.sta * 10); p.hp = Math.min(p.hpMax, Math.max(1, Math.round(p.hpMax * frac)));
-    p.ap = st.str * 2 * (1 + (this.buff(p, 'shout') ? BUFFS.shout.ap : 0)); p.crit = 0.05 + st.agi * 0.002;
+    st.armor = Math.round(st.armor * (1 + 0.06 * this.tal(p, 'toughness'))); st.sta = Math.round(st.sta * (1 + 0.05 * this.tal(p, 'vitality')));
+    const frac = p.hpMax ? p.hp / p.hpMax : 1, shield = p.gear.shield, weapon = p.gear.weapon;
+    p.stats = st; p.hpMax = Math.round((30 + st.sta * 10) * (this.buff(p, 'laststand') ? BUFFS.laststand.hpMult : 1)); p.hp = Math.min(p.hpMax, Math.max(1, Math.round(p.hpMax * frac)));
+    p.ap = st.str * 2 * (1 + (this.buff(p, 'shout') ? BUFFS.shout.ap : 0));
+    p.crit = 0.05 + st.agi * 0.002 + st.crit / 100 + this.tal(p, 'cruelty') / 100; p.hit = st.hit / 100; p.haste = st.haste / 100;
+    p.dodge = 0.03 + st.agi * 0.0006 + st.dodge / 100 + this.tal(p, 'anticipation') / 100;
+    p.parry = weapon ? 0.03 + st.parry / 100 : 0;
+    p.block = shield ? 0.05 + st.block / 100 + this.tal(p, 'shieldspec') * 0.02 : 0; p.blockv = shield ? Math.round(st.blockv + st.str / 2) : 0;
   },
-  weaponHit(p) { const w = p.gear.weapon || { dmg: [1, 2], speed: 2 }; return rnd(w.dmg[0], w.dmg[1]) + p.ap / 14 * w.speed; },
+  weaponHit(p) { const w = p.gear.weapon || { dmg: [1, 2], speed: 2 }; return (rnd(w.dmg[0], w.dmg[1]) + p.ap / 14 * w.speed) * (w.twoHand ? 1 + 0.04 * this.tal(p, 'twohand') : 1); },
+  // ---------- talents and the two saved setups (talents, action bar and gear for each)
+  ensureSpecs(p) {
+    if (p.specs) { for (const sp of p.specs) while (sp.bar.length < 10) sp.bar.push(null); p.bar = p.specs[p.spec].bar; return; }
+    p.specs = [{ name: 'Setup 1', pts: {}, bar: p.bar || ['strike', 'charge', null, null, null, 'potion'], gear: {} }, { name: 'Setup 2', pts: {}, bar: [...(p.bar || ['strike', 'charge', null, null, null, 'potion'])], gear: {} }];
+    p.spec = 0; p.bar = p.specs[0].bar;
+  },
+  tal(p, id) { return p.specs ? p.specs[p.spec].pts[id] || 0 : 0; },
+  talentPoints(p) { return Math.max(0, p.level - TALENT_START + 1); },
+  spentIn(p, tree, spec = p.spec) { return TREES[tree].talents.reduce((n, t) => n + (p.specs[spec].pts[t.id] || 0), 0); },
+  spent(p, spec = p.spec) { return Object.keys(TREES).reduce((n, k) => n + this.spentIn(p, k, spec), 0); },
+  mainTree(p, spec = p.spec) { const a = this.spentIn(p, 'weapons', spec), b = this.spentIn(p, 'bulwark', spec); return a || b ? (a >= b ? 'weapons' : 'bulwark') : null; },
+  knows(p, k) { if (p.known.includes(k)) return true; for (const tk in TREES) for (const t of TREES[tk].talents) if (t.ability === k && this.tal(p, t.id)) return true; return false; },
+  canLearnTalent(p, tree, t) { const r = this.tal(p, t.id); return r < t.max && this.spent(p) < this.talentPoints(p) && this.spentIn(p, tree) >= (t.tier - 1) * 2; },
+  learnTalent(tree, id) {
+    const p = this.player(), t = TREES[tree].talents.find(x => x.id === id); if (!t || !this.canLearnTalent(p, tree, t)) return false;
+    const pts = p.specs[p.spec].pts; pts[id] = (pts[id] || 0) + 1;
+    if (t.ability && pts[id] === 1) { const e = p.bar.indexOf(null); if (e >= 0) p.bar[e] = t.ability; }
+    this.recalc(p); this.emit({ t: 'sfx', k: 'buff' }); return true;
+  },
+  resetTalents() {
+    const p = this.player(), sp = p.specs[p.spec];
+    for (const tk in TREES) for (const t of TREES[tk].talents) if (t.ability) sp.bar = sp.bar.map(k => k === t.ability ? null : k);
+    sp.pts = {}; p.bar = sp.bar; this.recalc(p); this.msg('Your talents have been reset. Spend your points again from the talent screen.', 'info');
+  },
+  startSwitch(i) {
+    const p = this.player(); if (i === p.spec || p.dead) return;
+    if (p.combatT > 0) { this.msg('You cannot change setups in combat.', 'bad'); return; }
+    p.casting = { k: 'spec', i, left: 2.5, total: 2.5, name: `Switching to ${this.specName(p, i)}` }; p.auto = false;
+  },
+  specName(p, i) { const t = this.mainTree(p, i); return t ? `${TREES[t].name} (${TREES[t].role === 'tank' ? 'tank' : 'damage'})` : p.specs[i].name; },
+  finishSwitch(i) {
+    const p = this.player(), old = p.specs[p.spec];
+    old.gear = {}; for (const s of SLOTS) if (p.gear[s]) old.gear[s] = p.gear[s].id; // remember what this setup wears
+    p.spec = i; const sp = p.specs[i]; p.bar = sp.bar;
+    for (const s of SLOTS) { const id = sp.gear[s]; if (!id || (p.gear[s] && p.gear[s].id === id)) continue; const bi = p.bags.findIndex(b => b && b.id === id); if (bi >= 0) this.equip(p, bi, true); }
+    this.recalc(p); this.msg(`You are now using ${this.specName(p, i)}.`, 'good'); this.emit({ t: 'sfx', k: 'buff' }); this.emit({ t: 'equip' });
+  },
   armorCut(armor, lvl) { return armor / (armor + 60 + 45 * lvl); },
   buff(e, k) { return e.buffs.find(b => b.k === k); },
   addBuff(e, k, extra = {}) { const B = BUFFS[k]; const old = this.buff(e, k); if (old) { old.left = B.dur; Object.assign(old, extra); return old; } const b = { k, left: B.dur, tickT: B.tick || 0, ...extra }; e.buffs.push(b); if (e.kind === 'player') this.recalc(e); return b; },
@@ -105,8 +149,13 @@ const Sim = {
     if (dst.hp <= 0) return 0;
     let dmg = amount;
     if (dst.kind === 'player') { dmg *= 1 - this.armorCut(dst.stats.armor, src ? src.level : 1); if (this.buff(dst, 'block')) dmg *= BUFFS.block.dmgTaken; }
+    const raw = dmg;
     const crit = !opts.noCrit && Math.random() < (src && src.kind === 'player' ? src.crit : 0.05);
     if (crit) dmg *= 2; dmg = Math.max(1, Math.round(dmg));
+    if (src && src.kind === 'player' && dst.kind === 'mob' && opts.melee) {
+      const dw = this.tal(src, 'deepwounds'); if (crit && dw) this.addBuff(dst, 'deepwounds', { src: src.id, amt: Math.max(1, Math.round(dmg * dw * 0.25 / 3)) });
+      const sw = this.buff(src, 'sweeping'); if (sw && !opts.sweep) { const o = this.s.ents.find(m => m.kind === 'mob' && m !== dst && m.state !== 'dead' && m.hp > 0 && dist(m, dst) < 2.6); if (o) { sw.n = (sw.n ?? 5) - 1; if (sw.n <= 0) sw.left = 0; this.hurt(src, o, raw, { melee: true, sweep: true }); } }
+    }
     dst.hp = Math.max(0, dst.hp - dmg);
     const p = this.player();
     if (dst.kind === 'player') { p.combatT = 6; p.res = Math.min(100, p.res + dmg / Math.max(1, p.hpMax) * 60); this.float(dst.x, dst.y, `-${dmg}`, '#ff6b5a', crit); }
@@ -146,20 +195,31 @@ const Sim = {
     if (Math.random() < 0.55) { const j = JUNK[M.loot][Math.floor(Math.random() * JUNK[M.loot].length)]; L.items.push({ name: j.n, junk: true, value: j.v + m.level, n: 1 }); }
     const gearChance = m.elite ? 1 : 0.1;
     if (Math.random() < gearChance) L.items.push(this.makeItem(SLOTS[Math.floor(Math.random() * SLOTS.length)], m.level, m.elite ? (Math.random() < 0.3 ? 3 : 2) : this.rollRarity()));
+    if (m.elite) L.items.push(this.makeItem(SLOTS[Math.floor(Math.random() * SLOTS.length)], m.level, 2, L.items.some(i => i.role === 'tank') ? 'dps' : 'tank')); // elites drop one piece for each role
     if (Math.random() < 0.08) L.items.push({ cons: 'potion', n: 1 });
     for (const qk in p.quests) { const q = QUESTS[qk], st = p.quests[qk]; if (st.state === 'active' && q.kind === 'collect' && q.mob === m.type && st.count < q.n && Math.random() < q.chance) L.items.push({ quest: qk, name: q.item, n: 1 }); }
     return L;
   },
   rollRarity() { const r = Math.random(); return r < 0.08 ? 3 : r < 0.4 ? 2 : r < 0.85 ? 1 : 0; },
-  makeItem(slot, ilvl, rarity) {
-    const R = RARITY[rarity], budget = (4 + ilvl * 2.2) * R.mult;
-    const main = ['str', 'sta', 'agi'][Math.floor(Math.random() * 3)], it = { id: NEXT_ITEM++, slot, rarity, ilvl, stats: {}, value: Math.round((3 + ilvl * 4) * R.mult * R.mult) };
+  makeItem(slot, ilvl, rarity, role) {
+    role = slot === 'shield' ? 'tank' : role || (Math.random() < 0.5 ? 'tank' : 'dps');
+    const R = RARITY[rarity], O = ROLE[role], budget = (4 + ilvl * 2.2) * R.mult, pick = a => a[Math.floor(Math.random() * a.length)];
+    const it = { id: NEXT_ITEM++, slot, rarity, ilvl, role, stats: {}, value: Math.round((3 + ilvl * 4) * R.mult * R.mult) };
     const armorBase = { head: 14, chest: 26, legs: 20, hands: 10, feet: 12, shield: 30 }[slot];
-    if (armorBase) it.stats.armor = Math.round(armorBase * (1 + ilvl * 0.35) * (0.8 + R.mult * 0.2));
-    if (slot === 'weapon') { const sp = [1.8, 2.2, 2.6, 3.0][Math.floor(Math.random() * 4)]; const avg = (3 + ilvl * 1.6) * R.mult * sp / 2.2; it.dmg = [Math.max(1, Math.round(avg * 0.75)), Math.round(avg * 1.25)]; it.speed = sp; }
-    if (rarity >= 2) { it.stats[main] = Math.max(1, Math.round(budget * 0.35)); if (rarity >= 3) it.stats.sta = (it.stats.sta || 0) + Math.max(1, Math.round(budget * 0.2)); }
-    else if (rarity === 1 && Math.random() < 0.4) it.stats.sta = Math.max(1, Math.round(budget * 0.15));
-    const adj = ITEM_ADJ[rarity]; it.name = `${adj[Math.floor(Math.random() * adj.length)]} ${ITEM_NAMES[slot][Math.floor(Math.random() * ITEM_NAMES[slot].length)]}${rarity >= 2 ? ' ' + SUFFIX[main] : ''}`;
+    if (armorBase) it.stats.armor = Math.round(armorBase * (1 + ilvl * 0.35) * (0.8 + R.mult * 0.2) * (role === 'tank' ? 1.25 : 0.9));
+    let base = ITEM_NAMES[slot];
+    if (slot === 'weapon') {
+      it.twoHand = role === 'dps' && Math.random() < 0.55; if (it.twoHand) base = ITEM_NAMES.twohand;
+      const sp = it.twoHand ? pick([3.3, 3.5, 3.7]) : pick([1.8, 2.2, 2.6]); const avg = (3 + ilvl * 1.6) * R.mult * sp / 2.2 * (it.twoHand ? 1.5 : 1);
+      it.dmg = [Math.max(1, Math.round(avg * 0.75)), Math.round(avg * 1.25)]; it.speed = sp;
+    }
+    if (slot === 'shield') it.stats.blockv = Math.round((4 + ilvl * 1.6) * R.mult);
+    const pct = () => Math.max(1, Math.round((0.6 + ilvl * 0.12) * R.mult));
+    let suffixStat = O.main;
+    if (rarity >= 2) { it.stats[O.main] = Math.max(1, Math.round(budget * 0.35)); const sec = pick(O.secondary.filter(k => k !== 'block' || slot === 'shield' || Math.random() < 0.3)); it.stats[sec] = (it.stats[sec] || 0) + pct(); suffixStat = sec;
+      if (rarity >= 3) { it.stats.sta = (it.stats.sta || 0) + Math.max(1, Math.round(budget * 0.2)); const s2 = pick(O.secondary); it.stats[s2] = (it.stats[s2] || 0) + pct(); } }
+    else if (rarity === 1 && Math.random() < 0.45) it.stats[O.main] = Math.max(1, Math.round(budget * 0.15));
+    it.name = `${pick(ITEM_ADJ[rarity])} ${pick(base)}${rarity >= 2 ? ' ' + ROLE_SUFFIX[role][suffixStat] : ''}`;
     return it;
   },
   addItem(p, it) {
@@ -175,9 +235,13 @@ const Sim = {
     m.loot.gold = 0; if (!m.loot.items.length) m.loot = null; this.emit({ t: 'loot' }); return true;
   },
   // ---------- equipment and bags
-  equip(p, bagIdx) {
+  equip(p, bagIdx, quiet) {
     const it = p.bags[bagIdx]; if (!it || !it.slot) return;
-    const old = p.gear[it.slot]; p.gear[it.slot] = it; p.bags[bagIdx] = old || null; this.recalc(p); this.emit({ t: 'equip' });
+    const old = p.gear[it.slot]; p.gear[it.slot] = it; p.bags[bagIdx] = old || null;
+    // a two-handed weapon needs both hands: the shield goes to your bags (and the other way round)
+    const clash = it.twoHand ? 'shield' : it.slot === 'shield' && p.gear.weapon && p.gear.weapon.twoHand ? 'weapon' : null;
+    if (clash && p.gear[clash]) { const free = p.bags.findIndex(b => !b); if (free >= 0) { p.bags[free] = p.gear[clash]; p.gear[clash] = null; if (!quiet) this.msg(it.twoHand ? 'Your shield goes to your bags: two-handed weapons need both hands.' : 'Your two-handed weapon goes to your bags.', 'info'); } else { p.gear[it.slot] = old || null; p.bags[bagIdx] = it; this.msg('No room in your bags to swap.', 'bad'); return; } }
+    this.recalc(p); this.emit({ t: 'equip' });
   },
   useItem(p, bagIdx) {
     const it = p.bags[bagIdx]; if (!it) return;
@@ -194,19 +258,25 @@ const Sim = {
   // ---------- abilities
   canUse(p, key) {
     if (key === 'potion') return p.potionCd <= 0 && p.bags.some(b => b && b.cons === 'potion');
-    const A = ABILITIES[key]; if (!A || !p.known.includes(key) || p.dead) return false;
-    if ((p.cds[key] || 0) > 0 || (!A.offGcd && p.gcd > 0) || p.res < A.cost || this.stunned(p)) return false;
+    const A = ABILITIES[key]; if (!A || !this.knows(p, key) || p.dead || p.casting) return false;
+    if ((p.cds[key] || 0) > 0 || (!A.offGcd && p.gcd > 0) || this.stunned(p)) return false;
     if (A.kind === 'victory' && p.victoryT <= 0) return false;
+    if (p.res < this.cost(p, key)) return false;
+    if (A.kind === 'revenge' && !this.buff(p, 'revengeok')) return false;
+    if (A.kind === 'shieldslam' && !p.gear.shield) return false;
+    if (A.kind === 'execute') { const t = p.target && this.ent(p.target); if (!t || t.kind !== 'mob' || t.hp > t.hpMax * 0.2) return false; }
     return true;
   },
   use(key) {
     const p = this.player(); if (!p || p.dead) return;
     if (key === 'potion') return this.usePotion(p);
-    const A = ABILITIES[key]; if (!A || !p.known.includes(key)) return;
+    const A = ABILITIES[key]; if (!A || !this.knows(p, key) || p.casting) return;
     if ((p.cds[key] || 0) > 0 || (!A.offGcd && p.gcd > 0)) return;
-    if (p.res < A.cost) { this.msg('Not enough rage.', 'bad'); return; }
+    const cost = this.cost(p, key); if (p.res < cost) { this.msg('Not enough rage.', 'bad'); return; }
+    if (A.kind === 'revenge' && !this.buff(p, 'revengeok')) { this.msg('Revenge is usable just after you dodge, parry or block.', 'bad'); return; }
+    if (A.kind === 'shieldslam' && !p.gear.shield) { this.msg('You need a shield equipped.', 'bad'); return; }
     if (A.kind === 'victory' && p.victoryT <= 0) { this.msg('Victory Rush is only usable after a kill.', 'bad'); return; }
-    const needsTarget = ['melee', 'dot', 'charge', 'victory'].includes(A.kind);
+    const needsTarget = ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam'].includes(A.kind);
     let t = p.target ? this.ent(p.target) : null; if (t && (t.kind !== 'mob' || t.state === 'dead')) t = null;
     if (needsTarget && !t) { t = this.nearestEnemy(p, A.kind === 'charge' ? A.range : 6); if (t) p.target = t.id; }
     if (needsTarget && !t) { this.msg('You have no target.', 'bad'); return; }
@@ -214,17 +284,23 @@ const Sim = {
       const d = dist(p, t); if (d < A.minRange) { this.msg('Too close to charge.', 'bad'); return; } if (d > A.range) { this.msg('Out of range.', 'bad'); return; }
       p.charging = { tx: t.id }; p.res = Math.min(100, p.res + A.gain); p.cds[key] = A.cd; p.auto = true; this.emit({ t: 'sfx', k: 'charge' }); return;
     }
+    if (A.kind === 'execute' && t.hp > t.hpMax * 0.2) { this.msg('Execute only works on enemies below 20% health.', 'bad'); return; }
     if (needsTarget && dist(p, t) > (A.range || MELEE)) { p.pending = key; p.chase = t.id; p.auto = true; return; } // walk into range first
-    p.res -= A.cost; if (A.cd) p.cds[key] = A.cd; if (!A.offGcd) p.gcd = GCD; p.combatT = 6;
+    p.res -= cost; if (A.cd) p.cds[key] = A.cd; if (!A.offGcd) p.gcd = GCD; p.combatT = 6;
     switch (A.kind) {
-      case 'melee': this.hurt(p, t, this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
+      case 'melee': this.hurt(p, t, this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level, { melee: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
       case 'dot': this.addBuff(t, 'rend', { src: p.id }); this.float(t.x, t.y - 0.6, 'Rend', '#ff9a9a'); if (t.state === 'idle') this.aggro(t, p); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
       case 'victory': this.hurt(p, t, this.weaponHit(p) * A.mult); const h = Math.round(p.hpMax * A.heal); p.hp = Math.min(p.hpMax, p.hp + h); this.float(p.x, p.y, `+${h}`, '#6fdc6a'); p.victoryT = 0; this.emit({ t: 'swing', who: p.id }); break;
-      case 'buff': this.addBuff(p, A.buff); this.recalc(p); this.float(p.x, p.y - 1.2, A.name, '#ffe9a8'); this.emit({ t: 'sfx', k: 'buff' }); break;
-      case 'aoe': { let n = 0; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && dist(m, p) < A.radius) { this.hurt(p, m, this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level); if (m.hp > 0) this.addBuff(m, 'slow'); n++; }
+      case 'execute': { const extra = Math.min(30, p.res); p.res -= extra; this.hurt(p, t, 25 + p.level * 7 + extra * 3 + this.weaponHit(p) * 0.5, { melee: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break; }
+      case 'revenge': { const b = this.buff(p, 'revengeok'); if (b) b.left = 0; this.hurt(p, t, 18 + p.level * 6 + this.weaponHit(p) * 0.6, { melee: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break; }
+      case 'shieldslam': this.hurt(p, t, 20 + p.level * 5 + p.blockv * 1.4, { melee: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
+      case 'buff': if (A.buff === 'laststand') { const before = p.hpMax; this.addBuff(p, 'laststand'); this.recalc(p); p.hp = Math.min(p.hpMax, p.hp + (p.hpMax - before)); this.float(p.x, p.y - 1.2, 'Last Stand', '#ffe9a8'); this.emit({ t: 'sfx', k: 'buff' }); break; }
+        this.addBuff(p, A.buff, A.buff === 'sweeping' ? { n: 5 } : {}); this.recalc(p); this.float(p.x, p.y - 1.2, A.name, '#ffe9a8'); this.emit({ t: 'sfx', k: 'buff' }); break;
+      case 'aoe': { let n = 0; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && dist(m, p) < A.radius) { this.hurt(p, m, this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level, { sweep: true }); if (m.hp > 0) this.addBuff(m, 'slow'); n++; }
         this.emit({ t: 'aoe', x: p.x, y: p.y, r: A.radius }); if (!n) this.float(p.x, p.y - 1.2, 'Thunder Clap', '#cfe3ff'); break; }
     }
   },
+  cost(p, k) { const A = ABILITIES[k]; return Math.max(0, A.cost - (k === 'strike' ? 2 * this.tal(p, 'impstrike') : 0)); },
   nearestEnemy(p, range) { let best = null, bd = range; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && m.state !== 'evade') { const d = dist(m, p); if (d < bd) { bd = d; best = m; } } return best; },
   // ---------- interaction: NPCs, corpses, quest objects
   interact(e) {
@@ -251,16 +327,21 @@ const Sim = {
       if (kind === 'kill' && q.kind === 'kill' && q.mob === what) { st.count++; this.msg(`${MOBS[what].name} slain: ${Math.min(st.count, q.n)}/${q.n}`, 'quest'); this.checkReady(p, k); }
       if (kind === 'explore' && q.kind === 'explore' && q.area === what) { st.count = 1; st.state = 'ready'; this.msg(`${AREAS[what].name} discovered. Return to ${NPCS[q.turnin].name}.`, 'quest'); this.emit({ t: 'sfx', k: 'quest' }); } }
   },
-  turnIn(k) {
+  rewardChoices(k) { // both versions are rolled once and kept, so the offer does not change when you look again
+    const p = this.player(), q = QUESTS[k]; if (!q.reward) return null; p.offers = p.offers || {};
+    if (!p.offers[k]) p.offers[k] = ['tank', 'dps'].map(r => this.makeItem(q.reward === 'shield' && r === 'dps' ? 'weapon' : q.reward, q.lvl + 1, q.rarity || 2, r));
+    return p.offers[k];
+  },
+  turnIn(k, choice = 0) {
     const p = this.player(), q = QUESTS[k]; p.quests[k].state = 'done'; p.gold += q.gold; this.gainXp(p, q.xp);
-    let reward = null; if (q.reward) { reward = this.makeItem(q.reward, q.lvl + 1, q.rarity || 2); this.addItem(p, reward); }
+    let reward = null; if (q.reward) { reward = this.rewardChoices(k)[choice] || this.rewardChoices(k)[0]; this.addItem(p, reward); delete p.offers[k]; }
     this.msg(`Quest complete: ${q.name}. +${q.xp} XP${q.gold ? `, +${q.gold} gold` : ''}${reward ? `, ${reward.name}` : ''}`, 'quest'); this.emit({ t: 'sfx', k: 'complete' }); return reward;
   },
   // ---------- vendor, trainer, inn
   buy(k) { const p = this.player(), C = CONSUMABLES[k]; if (p.gold < C.price) { this.msg('Not enough gold.', 'bad'); return false; } if (!this.addItem(p, { cons: k, n: 1 })) return false; p.gold -= C.price; return true; },
   sell(i) { const p = this.player(), it = p.bags[i]; if (!it) return; const v = it.cons ? CONSUMABLES[it.cons].sell * it.n : (it.value || 1) * (it.n || 1); p.gold += v; p.bags[i] = null; this.emit({ t: 'sfx', k: 'coin' }); return v; },
   sellJunk() { const p = this.player(); let v = 0; p.bags.forEach((it, i) => { if (it && (it.junk || it.rarity === 0)) v += this.sell(i); }); return v; },
-  learn(k) { const p = this.player(), A = ABILITIES[k]; if (p.level < A.lvl || p.gold < A.train || p.known.includes(k)) return false; p.gold -= A.train; p.known.push(k); const e = p.bar.indexOf(null); if (e >= 0 && e < 5) p.bar[e] = k; this.msg(`You have learned ${A.name}.`, 'good'); return true; },
+  learn(k) { const p = this.player(), A = ABILITIES[k]; if (p.level < A.lvl || p.gold < A.train || p.known.includes(k)) return false; p.gold -= A.train; p.known.push(k); for (const sp of p.specs) { const e = sp.bar.indexOf(null); if (e >= 0 && e < 5) sp.bar[e] = k; } this.msg(`You have learned ${A.name}.`, 'good'); return true; },
   rest() { const p = this.player(); p.hp = p.hpMax; p.res = 0; this.msg('You rest at the inn. Health restored and your progress is saved.', 'good'); },
   release() { const p = this.player(); const [x, y] = this.townSpawn(); Object.assign(p, { dead: false, x, y, hp: Math.round(p.hpMax * 0.5), res: 0, target: null, auto: false, buffs: [] }); this.recalc(p); this.msg('You return to Brightwater, weakened but alive.', 'info'); },
 
@@ -273,7 +354,7 @@ const Sim = {
   },
   tickBuffs(e, dt) {
     for (const b of e.buffs) { b.left -= dt; const B = BUFFS[b.k];
-      if (B.tick) { b.tickT -= dt; if (b.tickT <= 0) { b.tickT += B.tick; const src = this.ent(b.src); if (e.hp > 0) this.hurt(src, e, B.dmg(src ? src.level : 1), { noCrit: true, color: b.k === 'poison' ? '#9be37a' : '#ff9a9a' }); } } }
+      if (B.tick) { b.tickT -= dt; if (b.tickT <= 0) { b.tickT += B.tick; const src = this.ent(b.src); if (e.hp > 0) this.hurt(src, e, b.amt !== undefined ? b.amt : B.dmg(src ? src.level : 1), { noCrit: true, color: b.k === 'poison' ? '#9be37a' : '#ff9a9a' }); } } }
     const before = e.buffs.length; e.buffs = e.buffs.filter(b => b.left > 0); if (e.kind === 'player' && e.buffs.length !== before) this.recalc(e);
   },
   updatePlayer(p, dt) {
@@ -284,6 +365,8 @@ const Sim = {
     // exploration
     const ak = Zone.areaAt(p.x, p.y); if (ak && !p.explored[ak]) { p.explored[ak] = true; this.emit({ t: 'area', name: AREAS[ak].name, first: true }); this.questEvent('explore', ak); }
     if (ak !== p.area) { p.area = ak; if (ak) this.emit({ t: 'area', name: AREAS[ak].name }); }
+    if (p.casting) { if ((p.input && (p.input.x || p.input.y)) || p.combatT > 0) { p.casting = null; this.msg('Interrupted.', 'bad'); } else { p.casting.left -= dt; if (p.casting.left <= 0) { const c = p.casting; p.casting = null; if (c.k === 'spec') this.finishSwitch(c.i); } return; } }
+    const bs = this.buff(p, 'bladestorm'); if (bs) { bs.tickT = (bs.tickT || 0) - dt; if (bs.tickT <= 0) { bs.tickT = 0.6; let n = 0; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && m.hp > 0 && dist(m, p) < 2.7) { this.hurt(p, m, this.weaponHit(p) * 0.75, { melee: true, sweep: true }); n++; } this.emit({ t: 'aoe', x: p.x, y: p.y, r: 2.7 }); if (n) p.combatT = 6; } }
     if (this.stunned(p)) return;
     // charge: a fast dash to the target
     if (p.charging) { const t = this.ent(p.charging.tx); if (!t || t.hp <= 0) p.charging = null; else { const d = dist(p, t); if (d <= MELEE) { p.charging = null; this.addBuff(t, 'stun'); if (t.state === 'idle') this.aggro(t, p); this.float(t.x, t.y - 0.8, 'Stunned', '#ffe9a8'); }
@@ -301,8 +384,8 @@ const Sim = {
     p.swingT = Math.max(0, p.swingT - dt);
     const t = p.target ? this.ent(p.target) : null;
     if (t && t.kind === 'mob' && t.hp > 0 && p.auto && dist(p, t) <= MELEE && p.swingT <= 0 && p.eat <= 0) {
-      const w = p.gear.weapon || { speed: 2 }; p.swingT = w.speed; p.facing = t.x >= p.x ? 1 : -1;
-      if (Math.random() < 0.06) this.float(t.x, t.y, 'Miss', '#cfd8ff'); else { const d = this.hurt(p, t, this.weaponHit(p)); p.res = Math.min(100, p.res + 4 + d * 0.35); }
+      const w = p.gear.weapon || { speed: 2 }; p.swingT = w.speed / (1 + (p.haste || 0)); p.facing = t.x >= p.x ? 1 : -1;
+      if (Math.random() < Math.max(0, 0.06 - (p.hit || 0))) this.float(t.x, t.y, 'Miss', '#cfd8ff'); else { const d = this.hurt(p, t, this.weaponHit(p), { melee: true }); p.res = Math.min(100, p.res + 4 + d * 0.35 * (w.twoHand ? 0.8 : 1)); }
       this.emit({ t: 'swing', who: p.id });
     }
   },
@@ -325,17 +408,22 @@ const Sim = {
     if (d > MELEE * 0.85) this.seek(m, t.x, t.y, dt);
     else { m.moving = false; m.facing = t.x >= m.x ? 1 : -1;
       if (m.swingT <= 0) { m.swingT = M.swing; let dmg = (M.dmg + M.dmgL * (m.level - 1)) * rnd(0.8, 1.2) * (m.elite && M.enrage && m.hp < m.hpMax * M.enrage ? 1.5 : 1);
-        if (Math.random() < 0.08) this.float(t.x, t.y, 'Dodge', '#cfd8ff'); else { this.hurt(m, t, dmg); if (M.poison && Math.random() < M.poison) this.addBuff(t, 'poison', { src: m.id }); }
+        const r = Math.random(), pl = t.kind === 'player' ? t : null, dg = pl ? pl.dodge : 0.05, pr = pl ? pl.parry : 0;
+        if (r < 0.05) this.float(t.x, t.y, 'Miss', '#cfd8ff');
+        else if (r < 0.05 + dg) { this.float(t.x, t.y, 'Dodge', '#cfd8ff'); if (pl) this.addBuff(pl, 'revengeok'); }
+        else if (r < 0.05 + dg + pr) { this.float(t.x, t.y, 'Parry', '#cfd8ff'); if (pl) this.addBuff(pl, 'revengeok'); }
+        else { if (pl && pl.block && Math.random() < pl.block) { dmg = Math.max(0, dmg - pl.blockv); this.float(t.x, t.y - 0.5, 'Block', '#9fd0ff'); this.addBuff(pl, 'revengeok'); pl.res = Math.min(100, pl.res + 2 * this.tal(pl, 'shieldspec')); }
+          if (dmg > 0) { this.hurt(m, t, dmg); if (M.poison && Math.random() < M.poison) this.addBuff(t, 'poison', { src: m.id }); } }
         if (M.webber && Math.random() < 0.15) { this.addBuff(t, 'web'); this.msg(`${M.name} spits a web!`, 'bad'); }
         if (m.elite && M.enrage && m.hp < m.hpMax * M.enrage && !m.enraged) { m.enraged = true; this.msg(`${M.name} becomes enraged!`, 'bad'); }
         this.emit({ t: 'swing', who: m.id }); } }
   },
   // ---------- saving
   save() {
-    const p = this.player(); return JSON.stringify({ v: 1, p: { ...p, input: null, goto: null, chase: null, pending: null, charging: null, target: null, auto: false, moving: false }, nextItem: NEXT_ITEM, savedAt: Date.now() });
+    const p = this.player(); return JSON.stringify({ v: 1, p: { ...p, input: null, goto: null, chase: null, pending: null, charging: null, casting: null, target: null, auto: false, moving: false, path: null }, nextItem: NEXT_ITEM, savedAt: Date.now() });
   },
   load(json) {
-    const d = JSON.parse(json); this.newWorld(); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]);
+    const d = JSON.parse(json); this.newWorld(); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
     this.s.player = p; this.recalc(p); if (!Zone.walk(this.s.zone, p.x, p.y)) [p.x, p.y] = this.townSpawn(); return p;
   },
 };

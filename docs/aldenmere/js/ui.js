@@ -10,14 +10,14 @@ const UI = {
       <div class="uf tg" id="tgframe" hidden><div class="pt" id="tgpic"></div><div class="bars"><span class="nm" id="tgname"></span><div class="bar ehp"><i id="tghp"></i><span id="tghpt"></span></div><div class="buffs" id="tgbuffs"></div></div></div>
       <div class="mini" id="minibtn"><canvas id="mini" width="200" height="200"></canvas></div>
       <div class="qtrack" id="qtrack"></div>
-      <div class="sidebtns"><button class="sb" id="b-char" aria-label="Character and bags">🎒</button><button class="sb" id="b-quests" aria-label="Quest log">📜</button><button class="sb" id="b-menu" aria-label="Menu">☰</button></div>
-      <div class="abar" id="abar"></div>
+      <div class="sidebtns"><button class="sb" id="b-tal" aria-label="Talents">🌟<b class="dot" id="taldot" hidden></b></button><button class="sb" id="b-char" aria-label="Character and bags">🎒</button><button class="sb" id="b-quests" aria-label="Quest log">📜</button><button class="sb" id="b-menu" aria-label="Menu">☰</button></div>
+      <div class="abar" id="abar"></div><div class="castbar" id="castbar" hidden><i></i><span></span></div>
       <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
       <div class="log" id="log"></div><div class="banner" id="banner"></div>
       <div class="death" id="death" hidden><h2>You have died</h2><button class="btn primary" id="release">Release spirit</button></div>`;
-    $('#minibtn').onclick = () => this.worldMap(); $('#b-char').onclick = () => this.character(); $('#b-quests').onclick = () => this.questLog(); $('#b-menu').onclick = () => Main.menu();
+    $('#minibtn').onclick = () => this.worldMap(); $('#b-tal').onclick = () => this.talents(); $('#b-char').onclick = () => this.character(); $('#b-quests').onclick = () => this.questLog(); $('#b-menu').onclick = () => Main.menu();
     $('#release').onclick = () => { Sim.release(); Main.save(); };
-    const ab = $('#abar'); ab.innerHTML = [0, 1, 2, 3, 4, 5].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i + 1}</small></button>`).join('');
+    const ab = $('#abar'); ab.innerHTML = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i + 1}</small></button>`).join('');
     ab.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().bar[+b.dataset.slot]; if (k) { Sim.use(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } }));
     this.miniBase = this.renderMiniBase();
   },
@@ -54,14 +54,17 @@ const UI = {
       $('#tghp').parentElement.classList.toggle('fr', !isMob); $('#tghp').style.width = isMob ? (t.hp / t.hpMax * 100) + '%' : '100%'; $('#tghpt').textContent = isMob ? (t.state === 'dead' ? 'Dead' : `${Math.round(t.hp)} / ${t.hpMax}`) : NPCS[t.key].title;
       $('#tgbuffs').innerHTML = (t.buffs || []).map(b => `<span class="bf">${BUFFS[b.k].icon}</span>`).join('');
     } else tf.hidden = true;
-    document.querySelectorAll('#abar .ab').forEach((b, i) => { const k = p.bar[i]; const ic = b.querySelector('.ic'), cd = b.querySelector('.cd');
+    document.querySelectorAll('#abar .ab').forEach(b => { const i = +b.dataset.slot, k = p.bar[i]; const ic = b.querySelector('.ic'), cd = b.querySelector('.cd');
       if (!k) { ic.textContent = ''; b.classList.add('empty'); cd.style.background = 'none'; return; } b.classList.remove('empty');
       if (k === 'potion') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'potion' ? it.n : 0), 0); ic.innerHTML = `🧪<b class="cnt">${n}</b>`; const f = p.potionCd / CONSUMABLES.potion.cd; cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k)); return; }
-      const A = ABILITIES[k]; ic.textContent = A.icon; const f = Math.max((p.cds[k] || 0) / (A.cd || 1), A.offGcd ? 0 : p.gcd / GCD);
+      const A = ABILITIES[k]; ic.textContent = A.icon; const f = Math.max((p.cds[k] || 0) / (A.cd || 1), A.offGcd ? 0 : p.gcd / GCD); b.classList.toggle('lit2', (k === 'revenge' && !!Sim.buff(p, 'revengeok')) || (k === 'execute' && Sim.canUse(p, k)));
       cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none';
       b.classList.toggle('off', !Sim.canUse(p, k) && f <= 0); b.classList.toggle('lit', k === 'victory' && p.victoryT > 0); });
     const need = XP_NEXT[p.level] || 1; $('#xpbar').style.width = (p.level >= MAX_LEVEL ? 100 : p.xp / need * 100) + '%'; $('#xptext').textContent = p.level >= MAX_LEVEL ? 'Max level for Thornvale' : `XP ${p.xp} / ${need}`;
     $('#death').hidden = !p.dead;
+    const cb = $('#castbar'); if (p.casting) { cb.hidden = false; cb.querySelector('i').style.width = ((1 - p.casting.left / p.casting.total) * 100) + '%'; cb.querySelector('span').textContent = p.casting.name; } else cb.hidden = true;
+    $('#taldot').hidden = !(Sim.talentPoints(p) - Sim.spent(p) > 0);
+    $('#abar').classList.toggle('two', p.bar.slice(5, 9).some(Boolean));
     this.drawMini();
     if (this._qtrackKey !== this.questKey(p)) { this._qtrackKey = this.questKey(p); this.renderTracker(p); }
   },
@@ -144,7 +147,13 @@ const UI = {
       <div class="acts">${st === 'available' ? '<button class="btn primary" data-a="accept">Accept</button>' : st === 'ready' && q.turnin === npc ? '<button class="btn primary" data-a="turnin">Complete quest</button>' : '<span class="muted">In progress</span>'}<button class="btn" data-a="back">Back</button></div>`, 'talk');
     w.querySelector('[data-a=back]').onclick = () => this.talk(npc);
     const a = w.querySelector('[data-a=accept]'); if (a) a.onclick = () => { Sim.accept(qk); Main.save(); this.talk(npc); };
-    const t = w.querySelector('[data-a=turnin]'); if (t) t.onclick = () => { Sim.turnIn(qk); Main.save(); this.talk(npc); };
+    const t = w.querySelector('[data-a=turnin]'); if (t) {
+      const offers = Sim.rewardChoices(qk); let pick = null;
+      if (offers) { t.disabled = true; t.textContent = 'Choose a reward'; const box = document.createElement('div'); box.className = 'rewards';
+        box.innerHTML = `<h3>Choose your reward</h3>${offers.map((it, i) => `<button class="rw" data-r="${i}"><span class="tipin">${this.itemTip(it, p.gear[it.slot])}</span></button>`).join('')}`;
+        w.querySelector('.acts').before(box);
+        box.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { pick = +b.dataset.r; box.querySelectorAll('.rw').forEach(x => x.classList.toggle('on', x === b)); t.disabled = false; t.textContent = 'Complete quest'; }); }
+      t.onclick = () => { Sim.turnIn(qk, pick || 0); Main.save(); this.talk(npc); }; }
   },
   itemName(it) { if (!it) return ''; if (it.cons) return CONSUMABLES[it.cons].name; return it.name; },
   itemColor(it) { return it && it.rarity !== undefined ? RARITY[it.rarity].color : it && it.junk ? '#9d9d9d' : '#fff'; },
@@ -152,17 +161,22 @@ const UI = {
   itemTip(it, cmp) {
     if (it.cons) return `<b>${CONSUMABLES[it.cons].name}</b><br><small>${CONSUMABLES[it.cons].desc}</small>`;
     if (it.junk) return `<b style="color:#9d9d9d">${esc(it.name)}</b><br><small>Sells for ${it.value}g</small>`;
-    const line = (k, v) => { const d = cmp ? v - ((cmp.stats || {})[k] || 0) : 0; return `<span>+${v} ${{ str: 'Strength', sta: 'Stamina', agi: 'Agility', armor: 'Armor' }[k]}${cmp && d ? ` <em class="${d > 0 ? 'up' : 'dn'}">(${d > 0 ? '+' : ''}${d})</em>` : ''}</span>`; };
-    return `<b style="color:${RARITY[it.rarity].color}">${esc(it.name)}</b><br><small>${SLOT_NAME[it.slot]} · item level ${it.ilvl}</small>
+    const pc = k => PCT_STATS.includes(k) ? '%' : '';
+    const keys = [...new Set([...Object.keys(it.stats), ...(cmp ? Object.keys(cmp.stats || {}) : [])])];
+    const line = k => { const v = it.stats[k] || 0, d = cmp ? v - ((cmp.stats || {})[k] || 0) : 0; if (!v && !d) return ''; return `<span>${v ? `+${v}${pc(k)} ${STAT_NAME[k]}` : `<span class="muted">${STAT_NAME[k]}</span>`}${cmp && d ? ` <em class="${d > 0 ? 'up' : 'dn'}">(${d > 0 ? '+' : ''}${d}${pc(k)})</em>` : ''}</span>`; };
+    const role = it.role ? `<span class="role" style="color:${ROLE[it.role].color}">${ROLE[it.role].icon} ${ROLE[it.role].name} gear</span>` : '';
+    return `<b style="color:${RARITY[it.rarity].color}">${esc(it.name)}</b><br><small>${SLOT_NAME[it.slot]}${it.twoHand ? ' · Two-handed' : ''} · item level ${it.ilvl}</small>${role}
       ${it.dmg ? `<span>${it.dmg[0]}–${it.dmg[1]} damage · speed ${it.speed.toFixed(1)}${cmp && cmp.dmg ? ` <em class="${(it.dmg[0] + it.dmg[1]) / it.speed > (cmp.dmg[0] + cmp.dmg[1]) / cmp.speed ? 'up' : 'dn'}">(${(((it.dmg[0] + it.dmg[1]) / 2 / it.speed) - ((cmp.dmg[0] + cmp.dmg[1]) / 2 / cmp.speed)).toFixed(1)} dps)</em>` : ''}</span>` : ''}
-      ${Object.entries(it.stats).map(([k, v]) => line(k, v)).join('')}<small class="muted">Sells for ${it.value}g</small>`;
+      ${keys.map(line).join('')}<small class="muted">Sells for ${it.value}g</small>`;
   },
   character() {
     const p = Sim.player(); this.panelOpen = 'char'; const st = p.stats;
     const w = this.panel(`<h2>${esc(p.name)} <small class="muted">Level ${p.level} ${CLASSES[p.cls].name}</small></h2>
       <div class="charwrap"><div class="doll">${SLOTS.map(s => { const it = p.gear[s]; return `<button class="slot" data-g="${s}" style="border-color:${it ? this.itemColor(it) : 'rgba(255,255,255,.12)'}"><span>${SLOT_ICON[s]}</span><small style="color:${it ? this.itemColor(it) : '#888'}">${it ? esc(it.name) : SLOT_NAME[s]}</small></button>`; }).join('')}</div>
-      <div class="stats"><span>❤️ Health <b>${p.hpMax}</b></span><span>💪 Strength <b>${st.str}</b></span><span>🛡️ Stamina <b>${st.sta}</b></span><span>🦊 Agility <b>${st.agi}</b></span><span>⛓️ Armor <b>${st.armor}</b></span><span>⚔️ Attack power <b>${Math.round(p.ap)}</b></span><span>🎯 Crit <b>${(p.crit * 100).toFixed(1)}%</b></span><span>🪙 Gold <b>${p.gold}</b></span></div></div>
-      <h3>Bags <small class="muted">tap an item</small></h3><div class="bags">${p.bags.map((it, i) => `<button class="bag" data-b="${i}" style="border-color:${it ? this.itemColor(it) : 'rgba(255,255,255,.1)'}">${it ? this.itemIcon(it) : ''}${it && it.n > 1 ? `<b class="cnt">${it.n}</b>` : ''}</button>`).join('')}</div>
+      <div class="stats"><span class="sh">${esc(Sim.specName(p, p.spec))}</span><span>❤️ Health <b>${p.hpMax}</b></span><span>💪 Strength <b>${st.str}</b></span><span>🛡️ Stamina <b>${st.sta}</b></span><span>🦊 Agility <b>${st.agi}</b></span><span>⛓️ Armor <b>${st.armor}</b></span>
+        <span class="sh">⚔️ Damage</span><span>Attack power <b>${Math.round(p.ap)}</b></span><span>Critical strike <b>${(p.crit * 100).toFixed(1)}%</b></span><span>Hit <b>${(p.hit * 100).toFixed(0)}%</b></span><span>Haste <b>${(p.haste * 100).toFixed(0)}%</b></span>
+        <span class="sh">🛡️ Defense</span><span>Dodge <b>${(p.dodge * 100).toFixed(1)}%</b></span><span>Parry <b>${(p.parry * 100).toFixed(1)}%</b></span><span>Block <b>${p.block ? (p.block * 100).toFixed(1) + '%' : 'no shield'}</b></span>${p.block ? `<span>Block value <b>${p.blockv}</b></span>` : ''}<span>🪙 Gold <b>${p.gold}</b></span></div></div>
+      <h3>Bags <small class="muted">tap an item · 🛡️ tank gear · ⚔️ damage gear</small></h3><div class="bags">${p.bags.map((it, i) => `<button class="bag" data-b="${i}" style="border-color:${it ? this.itemColor(it) : 'rgba(255,255,255,.1)'}">${it ? this.itemIcon(it) : ''}${it && it.role ? `<i class="rb">${ROLE[it.role].icon}</i>` : ''}${it && it.n > 1 ? `<b class="cnt">${it.n}</b>` : ''}</button>`).join('')}</div>
       <div class="tip" id="tip"></div>`, 'wide');
     const tip = w.querySelector('#tip');
     w.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const i = +b.dataset.b, it = p.bags[i]; if (!it) return; const cmp = it.slot ? p.gear[it.slot] : null;
@@ -187,8 +201,32 @@ const UI = {
     const p = Sim.player();
     const w = this.panel(`<h2>📖 Warrior Training <small class="muted">🪙 ${p.gold}</small></h2><div class="opts">${Object.entries(ABILITIES).map(([k, A]) => { const known = p.known.includes(k);
       return `<div class="opt train ${known ? 'known' : ''}"><span class="ic">${A.icon}</span><span><b>${A.name}</b> <small class="muted">level ${A.lvl}${A.cost ? ` · ${A.cost} rage` : ''}${A.cd ? ` · ${A.cd}s cooldown` : ''}</small><br><small>${A.desc}</small></span>${known ? '<span class="muted">Known</span>' : `<button class="btn primary" data-l="${k}" ${p.level >= A.lvl && p.gold >= A.train ? '' : 'disabled'}>${A.train}g</button>`}</div>`; }).join('')}</div>
-      <p class="muted">New skills go on your action bar automatically. Rearrange them from the menu.</p>`, 'wide');
+      <p class="muted">New skills go on your action bar automatically. Rearrange them from the menu.</p>
+      <div class="acts"><button class="btn" data-reset>Reset talents of ${esc(Sim.specName(p, p.spec))} (free)</button></div>`, 'wide');
+    w.querySelector('[data-reset]').onclick = () => { Sim.resetTalents(); Main.save(); this.trainer(); };
     w.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { if (Sim.learn(b.dataset.l)) { Snd.play('level'); Main.save(); this.trainer(); } });
+  },
+  talents(tab) {
+    const p = Sim.player(); this.talTab = tab || this.talTab || Sim.mainTree(p) || 'weapons';
+    const left = Sim.talentPoints(p) - Sim.spent(p);
+    const T = TREES[this.talTab], inTree = Sim.spentIn(p, this.talTab);
+    const w = this.panel(`<h2>🌟 Talents</h2>
+      <div class="specs">${p.specs.map((sp, i) => `<button class="spec${i === p.spec ? ' on' : ''}" data-sp="${i}"><b>${i === p.spec ? '● ' : ''}${esc(Sim.specName(p, i))}</b><small>${Sim.spent(p, i)} points spent${i === p.spec ? ' · active' : ' · tap to switch'}</small></button>`).join('')}</div>
+      <p class="muted small">Each setup keeps its own talents, action bar and equipped gear. Switching takes a moment and only works out of combat.</p>
+      <div class="ttabs">${Object.entries(TREES).map(([k, t]) => `<button class="ttab${k === this.talTab ? ' on' : ''}" data-tt="${k}">${t.icon} ${t.name} <small>${Sim.spentIn(p, k)}</small></button>`).join('')}</div>
+      <p class="tdesc">${esc(T.desc)}</p>
+      <p class="pts">${p.level < TALENT_START ? `Talents unlock at level ${TALENT_START}.` : `<b>${left}</b> point${left === 1 ? '' : 's'} to spend · you earn one per level`}</p>
+      <div class="tree">${[1, 2, 3, 4].map(tier => { const need = (tier - 1) * 2, open = inTree >= need;
+        return `<div class="tier${open ? '' : ' locked'}"><span class="tl">${open ? `Tier ${tier}` : `🔒 ${need} pts`}</span>${T.talents.filter(t => t.tier === tier).map(t => { const r = Sim.tal(p, t.id), can = Sim.canLearnTalent(p, this.talTab, t);
+          return `<button class="tal${r ? ' has' : ''}${can ? ' can' : ''}${r === t.max ? ' max' : ''}" data-t="${t.id}"><span class="ti">${t.icon}</span><b>${esc(t.name)}</b><small>${r}/${t.max}</small></button>`; }).join('')}</div>`; }).join('')}</div>
+      <div class="tip" id="tip"></div>`, 'wide');
+    w.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const i = +b.dataset.sp; if (i !== p.spec) { Sim.startSwitch(i); this.close(); } });
+    w.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => this.talents(b.dataset.tt));
+    const tip = w.querySelector('#tip');
+    w.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = T.talents.find(x => x.id === b.dataset.t), r = Sim.tal(p, t.id), can = Sim.canLearnTalent(p, this.talTab, t);
+      tip.innerHTML = `<b>${t.icon} ${esc(t.name)}</b> <small class="muted">rank ${r}/${t.max}</small><span>${esc(t.desc(Math.max(1, r)))}</span>${r && r < t.max ? `<small class="muted">Next rank: ${esc(t.desc(r + 1))}</small>` : ''}
+        <div class="acts">${can ? `<button class="btn primary" data-learn>${r ? 'Add a point' : 'Learn'}</button>` : `<span class="muted">${r === t.max ? 'Fully learned' : left <= 0 ? 'No points left' : `Spend ${(t.tier - 1) * 2} points in ${T.name} first`}</span>`}</div>`;
+      const l = tip.querySelector('[data-learn]'); if (l) l.onclick = () => { if (Sim.learnTalent(this.talTab, t.id)) { Main.save(); this.talents(); } }; });
   },
   questLog() {
     const p = Sim.player(); const act = Object.keys(p.quests).filter(k => p.quests[k].state !== 'done'), done = Object.keys(p.quests).filter(k => p.quests[k].state === 'done').length;

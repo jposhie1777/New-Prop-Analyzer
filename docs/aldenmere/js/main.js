@@ -49,9 +49,9 @@ const Main = {
       if (!st.moved && performance.now() - st.t < 400) this.tap(e.clientX, e.clientY); };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     addEventListener('keydown', e => { const k = e.key.toLowerCase(); this.keys[k] = true; const p = Sim.player();
-      if (/^[1-6]$/.test(k) && p.bar[+k - 1]) Sim.use(p.bar[+k - 1]);
+      if (/^[0-9]$/.test(k)) { const i = k === '0' ? 9 : +k - 1; if (p.bar[i]) Sim.use(p.bar[i]); }
       if (k === 'tab') { e.preventDefault(); const t = Sim.nearestEnemy(p, 15); if (t) { p.target = t.id; } }
-      if (k === 'escape') UI.close(); if (k === 'c' || k === 'b') UI.character(); if (k === 'l') UI.questLog(); if (k === 'm') UI.worldMap(); });
+      if (k === 'escape') UI.close(); if (k === 'c' || k === 'b') UI.character(); if (k === 'l') UI.questLog(); if (k === 'n' || k === 't') UI.talents(); if (k === 'm') UI.worldMap(); });
     addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   },
@@ -74,11 +74,14 @@ const Main = {
   help() {
     UI.panel(`<h2>❔ How to play</h2><ul class="help"><li><b>Move:</b> drag anywhere on the left side of the screen (or WASD).</li><li><b>Target:</b> tap a creature once. Tap it again to attack; you swing automatically when close.</li>
       <li><b>Abilities:</b> the bar at the bottom. Heroic Strike spends rage; you build rage by hitting and being hit. Charge rushes a distant enemy.</li><li><b>Talk and loot:</b> tap villagers (a yellow ! means a quest) and sparkling corpses.</li>
-      <li><b>Recover:</b> eat Honey Bread out of combat, or rest at the inn. If you die, you return to Brightwater.</li><li><b>Grow:</b> earn XP from quests and kills, then learn new skills from Weaponmaster Bram.</li></ul>`, 'wide');
+      <li><b>Recover:</b> eat Honey Bread out of combat, or rest at the inn. If you die, you return to Brightwater.</li><li><b>Grow:</b> earn XP from quests and kills, then learn new skills from Weaponmaster Bram.</li>
+      <li><b>Talents (🌟):</b> from level 3 you earn a talent point each level. Weapons makes you a damage dealer, Bulwark a tank.</li>
+      <li><b>Two setups:</b> keep a damage setup and a tank setup, each with its own talents, action bar and gear. Switch between them from the talent screen when out of combat.</li>
+      <li><b>Gear roles:</b> items are marked 🛡️ tank (Stamina, Dodge, Parry, Block) or ⚔️ damage (Strength, Crit, Hit, Haste). Quest rewards let you choose.</li></ul>`, 'wide');
   },
   arrange() {
-    const p = Sim.player(); const opts = [...p.known, 'potion'];
-    const w = UI.panel(`<h2>⌨️ Action bar</h2><p class="muted">Pick what goes in each slot.</p>${p.bar.map((k, i) => `<div class="arr"><b>${i + 1}</b><select data-i="${i}"><option value="">(empty)</option>${opts.map(o => `<option value="${o}" ${o === k ? 'selected' : ''}>${o === 'potion' ? '🧪 Healing Draught' : ABILITIES[o].icon + ' ' + ABILITIES[o].name}</option>`).join('')}</select></div>`).join('')}`);
+    const p = Sim.player(); const opts = [...new Set([...p.known, ...Object.values(TREES).flatMap(t => t.talents.filter(x => x.ability && Sim.tal(p, x.id)).map(x => x.ability)), 'potion'])];
+    const w = UI.panel(`<h2>⌨️ Action bar</h2><p class="muted">Pick what goes in each slot. Slots 1–5 are the bottom row, 6–10 the row above. Each setup has its own bar.</p>${p.bar.map((k, i) => `<div class="arr"><b>${i + 1}</b><select data-i="${i}"><option value="">(empty)</option>${opts.map(o => `<option value="${o}" ${o === k ? 'selected' : ''}>${o === 'potion' ? '🧪 Healing Draught' : ABILITIES[o].icon + ' ' + ABILITIES[o].name}</option>`).join('')}</select></div>`).join('')}`);
     w.querySelectorAll('select').forEach(s => s.onchange = () => { p.bar[+s.dataset.i] = s.value || null; this.save(); });
   },
   title() {

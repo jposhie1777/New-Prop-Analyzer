@@ -123,3 +123,48 @@ const AREAS = {
   tower:   { name: 'Old Watchtower', x: 22, y: 22, r: 4 },
   lake:    { name: 'Mirrormere', x: 34, y: 86, r: 9 },
 };
+
+// ===== Talents: two Warrior specialisations. One point per level from level 3. =====
+// tier n needs (n-1)*2 points already spent in that tree; abilities granted by a talent are usable only while that setup is active
+const TALENT_START = 3;
+const TREES = {
+  weapons: { name: 'Weapons', role: 'dps', icon: '⚔️', desc: 'Damage: heavy weapons, critical strikes and bleeding wounds.', talents: [
+    { id: 'cruelty', tier: 1, name: 'Cruelty', icon: '🎯', max: 3, desc: r => `+${r}% critical strike chance.` },
+    { id: 'impstrike', tier: 1, name: 'Improved Heroic Strike', icon: '⚔️', max: 2, desc: r => `Heroic Strike costs ${r * 2} less rage.` },
+    { id: 'deepwounds', tier: 2, name: 'Deep Wounds', icon: '🩸', max: 2, desc: r => `Your critical strikes make the target bleed for ${r * 25}% of the hit over 6 seconds.` },
+    { id: 'twohand', tier: 2, name: 'Two-Handed Mastery', icon: '🪓', max: 3, desc: r => `+${r * 4}% damage while wielding a two-handed weapon.` },
+    { id: 'sweeping', tier: 3, name: 'Sweeping Strikes', icon: '🌀', max: 1, ability: 'sweeping', desc: () => 'Ability: your next 5 attacks also strike a second nearby enemy.' },
+    { id: 'execute', tier: 3, name: 'Execute', icon: '💀', max: 1, ability: 'execute', desc: () => 'Ability: a finishing blow on an enemy below 20% health, stronger with more rage.' },
+    { id: 'bladestorm', tier: 4, name: 'Bladestorm', icon: '🌪️', max: 1, ability: 'bladestorm', desc: () => 'Ability: become a whirlwind of steel for 4 seconds, striking every enemy around you.' },
+  ] },
+  bulwark: { name: 'Bulwark', role: 'tank', icon: '🛡️', desc: 'Tank: shields, armour and outlasting every foe.', talents: [
+    { id: 'toughness', tier: 1, name: 'Toughness', icon: '⛓️', max: 3, desc: r => `+${r * 6}% armor from items.` },
+    { id: 'shieldspec', tier: 1, name: 'Shield Specialization', icon: '🛡️', max: 3, desc: r => `+${r * 2}% block chance; blocking grants ${r * 2} rage.` },
+    { id: 'anticipation', tier: 2, name: 'Anticipation', icon: '🦶', max: 3, desc: r => `+${r}% dodge chance.` },
+    { id: 'revenge', tier: 2, name: 'Revenge', icon: '↩️', max: 1, ability: 'revenge', desc: () => 'Ability: after you dodge, parry or block, strike back hard for little rage.' },
+    { id: 'vitality', tier: 3, name: 'Vitality', icon: '❤️', max: 2, desc: r => `+${r * 5}% Stamina.` },
+    { id: 'shieldslam', tier: 3, name: 'Shield Slam', icon: '💥', max: 1, ability: 'shieldslam', desc: () => 'Ability: slam your shield into the enemy; damage grows with your block value.' },
+    { id: 'laststand', tier: 4, name: 'Last Stand', icon: '🗿', max: 1, ability: 'laststand', desc: () => 'Ability: gain 30% of your maximum health for 20 seconds.' },
+  ] },
+};
+Object.assign(ABILITIES, {
+  sweeping:   { name: 'Sweeping Strikes', icon: '🌀', lvl: 1, cost: 15, cd: 30, kind: 'buff', buff: 'sweeping', offGcd: true, talent: true, desc: 'Your next 5 attacks also strike a second nearby enemy.' },
+  execute:    { name: 'Execute', icon: '💀', lvl: 1, cost: 15, cd: 0, range: 1.7, kind: 'execute', talent: true, desc: 'Only on enemies below 20% health. Spends extra rage for more damage.' },
+  bladestorm: { name: 'Bladestorm', icon: '🌪️', lvl: 1, cost: 25, cd: 60, kind: 'buff', buff: 'bladestorm', talent: true, desc: 'Strike every nearby enemy repeatedly for 4 seconds.' },
+  revenge:    { name: 'Revenge', icon: '↩️', lvl: 1, cost: 5, cd: 5, range: 1.7, kind: 'revenge', talent: true, desc: 'Usable for 5 seconds after you dodge, parry or block.' },
+  shieldslam: { name: 'Shield Slam', icon: '💥', lvl: 1, cost: 20, cd: 6, range: 1.7, kind: 'shieldslam', talent: true, desc: 'Needs a shield. Damage grows with your block value.' },
+  laststand:  { name: 'Last Stand', icon: '🗿', lvl: 1, cost: 0, cd: 120, kind: 'buff', buff: 'laststand', offGcd: true, talent: true, desc: 'Gain 30% maximum health for 20 seconds.' },
+});
+Object.assign(BUFFS, {
+  sweeping: { name: 'Sweeping Strikes', icon: '🌀', dur: 15 },
+  bladestorm: { name: 'Bladestorm', icon: '🌪️', dur: 4 },
+  laststand: { name: 'Last Stand', icon: '🗿', dur: 20, hpMult: 1.3 },
+  deepwounds: { name: 'Deep Wounds', icon: '🩸', dur: 6, tick: 2, dmg: () => 0 },
+  revengeok: { name: 'Revenge ready', icon: '↩️', dur: 5 },
+});
+// Gear roles: which stats each kind of gear rolls
+const STAT_NAME = { str: 'Strength', sta: 'Stamina', agi: 'Agility', armor: 'Armor', crit: 'Critical strike', hit: 'Hit', haste: 'Haste', dodge: 'Dodge', parry: 'Parry', block: 'Block chance', blockv: 'Block value' };
+const PCT_STATS = ['crit', 'hit', 'haste', 'dodge', 'parry', 'block'];
+const ROLE = { tank: { name: 'Tank', icon: '🛡️', color: '#6fb8ff', main: 'sta', secondary: ['dodge', 'parry', 'block'] }, dps: { name: 'Damage', icon: '⚔️', color: '#ff9a6a', main: 'str', secondary: ['crit', 'hit', 'haste'] } };
+const ROLE_SUFFIX = { tank: { sta: 'of the Bulwark', dodge: 'of Evasion', parry: 'of the Sentinel', block: 'of the Wall' }, dps: { str: 'of the Bear', crit: 'of Slaying', hit: 'of Precision', haste: 'of Fury' } };
+ITEM_NAMES.twohand = ['Greatsword', 'Greataxe', 'Warhammer', 'Claymore'];
