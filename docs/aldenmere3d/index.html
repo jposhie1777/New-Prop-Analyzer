@@ -22,6 +22,31 @@ canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; t
 .load div { text-align: center; } .load b { font: 26px Georgia, serif; color: var(--gold); display: block; margin-bottom: 12px; }
 .bar { width: 220px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: var(--gold); }
 .err { color: #ff9a8a; margin-top: 10px; max-width: 280px; }
+.frame { position: fixed; left: calc(var(--safe-l) + 8px); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; width: 170px; pointer-events: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+#pframe { top: calc(var(--safe-t) + 60px); } #tframe { top: calc(var(--safe-t) + 116px); border-color: rgba(255, 110, 90, .5); }
+.frame b { font-size: 13px; display: flex; justify-content: space-between; } .frame b small { font-weight: 400; opacity: .75; font-size: 11px; }
+.bar2 { height: 9px; border-radius: 5px; background: rgba(0, 0, 0, .45); overflow: hidden; margin-top: 4px; } .bar2 i { display: block; height: 100%; background: linear-gradient(#5fd35a, #2f9a33); transition: width .2s; }
+#tframe .bar2 i { background: linear-gradient(#e8574a, #a8261d); }
+#tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.tag { position: absolute; left: 0; top: 0; text-align: center; font: 600 12px system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; will-change: transform; }
+.tag.npc span { color: #7ff07a; } .tag.foe span { color: #ffb0a0; } .tag.foe.sel span { color: #ffd84a; }
+.tag .mark { display: block; font: 900 22px Georgia, serif; color: #ffd23a; line-height: 1; text-shadow: 0 0 6px #000, 0 2px 2px #000; }
+.tag .hp { display: block; width: 46px; height: 5px; margin: 2px auto 0; background: rgba(0, 0, 0, .6); border-radius: 3px; overflow: hidden; visibility: hidden; } .tag .hp i { display: block; height: 100%; background: #e04a3c; }
+.tag.npc .hp { display: none; }
+.float { position: fixed; transform: translate(-50%, 0); font: 800 18px system-ui, sans-serif; text-shadow: 0 2px 3px #000; pointer-events: none; animation: rise 1.1s ease-out forwards; z-index: 3; }
+.float.dmg { color: #fff; } .float.crit { color: #ffd23a; font-size: 24px; } .float.hurt { color: #ff6b5a; } .float.xp { color: #c69bff; font-size: 15px; }
+@keyframes rise { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -60px; } }
+#quest { position: fixed; right: calc(var(--safe-r) + 8px); top: calc(var(--safe-t) + 88px); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; max-width: 170px; pointer-events: none; }
+#quest b { display: block; color: var(--gold); font-size: 13px; } #quest span { font-size: 12px; opacity: .9; }
+.atk { position: fixed; right: calc(var(--safe-r) + 18px); bottom: calc(var(--safe-b) + 26px); width: 76px; height: 76px; border-radius: 50%; font-size: 32px; background: radial-gradient(circle at 40% 35%, #8a3a2a, #4a1a12); border: 2px solid var(--gold); color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+.atk:active { transform: scale(.94); }
+#dialog { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 116px); transform: translateX(-50%); width: min(92vw, 420px); background: rgba(24, 19, 14, .92); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; z-index: 4; }
+#dialog h3 { margin: 0 0 6px; color: var(--gold); font: 700 17px Georgia, serif; } #dialog p { margin: 0 0 10px; font-size: 14px; }
+#dialog .row { display: flex; gap: 8px; justify-content: flex-end; } #dialog button { background: #7a5a22; color: #fff; border: 1px solid var(--gold); border-radius: 10px; padding: 9px 14px; font-size: 14px; } #dialog button.ghost { background: transparent; }
+#banner { position: fixed; left: 50%; top: 32%; transform: translate(-50%, -50%) scale(.9); font: 700 20px Georgia, serif; color: #ffe7a8; text-shadow: 0 2px 6px #000; text-align: center; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; width: 90vw; z-index: 4; }
+#banner.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#hurt { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px rgba(200, 20, 10, .75); opacity: 0; } #hurt.on { animation: hurt .5s ease-out; }
+@keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
 </style>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
 </head>
@@ -29,14 +54,22 @@ canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; t
 <div class="load" id="load"><div><b>Brightwater</b><div class="bar"><i id="bar"></i></div><small id="ltxt">Loading the village…</small><div class="err" id="err"></div></div></div>
 <div class="top">
   <a class="btn" href="../" aria-label="Back to game library">←</a>
-  <div class="title"><b>Brightwater</b><small>3D test · built in Blender</small></div>
+  <div class="title"><b>Brightwater</b><small>3D test · Thornvale</small></div>
   <div class="sp"></div>
   <button class="btn" id="b-time" aria-label="Day or night">🌙</button>
   <button class="btn" id="b-q" aria-label="Graphics quality">HD</button>
 </div>
 <div class="fps" id="fps"></div>
+<div id="tags"></div>
+<div class="frame" id="pframe"><b>Kestrel <small id="phpt"></small></b><div class="bar2"><i id="php"></i></div></div>
+<div class="frame" id="tframe" hidden><b><span id="tname"></span><small>Lv 2</small></b><div class="bar2"><i id="thp"></i></div></div>
+<div id="quest" hidden></div>
+<button class="atk" id="b-atk" aria-label="Attack">⚔️</button>
+<div id="dialog" hidden></div>
+<div id="banner"></div>
+<div id="hurt"></div>
 <div class="stick" id="stick"><i id="knob"></i></div>
-<div class="hint" id="hint">Left thumb: walk · Drag: turn camera · Pinch: zoom</div>
-<script type="module" src="./main.js"></script>
+<div class="hint" id="hint">Left thumb: walk · Drag: camera · Tap a wolf to fight · Tap villagers to talk</div>
+<script type="module" src="./main.js?v=2"></script>
 </body>
 </html>
