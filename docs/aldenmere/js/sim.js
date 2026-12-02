@@ -30,10 +30,11 @@ const Sim = {
     this.s.ents.push(m); return m;
   },
   newPlayer(name, cls = 'warrior') {
+    // (players start with auto-retaliate on; it can be switched off in the menu)
     const C = CLASSES[cls]; const sp = this.townSpawn();
     const p = { id: NEXT_ID++, kind: 'player', name, cls, level: 1, xp: 0, x: sp[0], y: sp[1], facing: 1, gold: 0, res: 0, hp: 1, hpMax: 1,
       known: [...C.start], bar: ['strike', 'charge', null, null, null, null, null, null, null, 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
-      gear: {}, bags: new Array(16).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0 };
+      gear: {}, bags: new Array(16).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0, autoRetaliate: true };
     p.gear.weapon = { id: NEXT_ITEM++, name: 'Worn Shortsword', slot: 'weapon', rarity: 1, ilvl: 1, stats: {}, dmg: [3, 6], speed: 2.2, value: 3 };
     p.gear.shield = { id: NEXT_ITEM++, name: 'Battered Buckler', slot: 'shield', rarity: 1, ilvl: 1, stats: { armor: 18 }, value: 2 };
     p.gear.chest = { id: NEXT_ITEM++, name: 'Recruit\'s Jerkin', slot: 'chest', rarity: 1, ilvl: 1, stats: { armor: 24, sta: 1 }, value: 2 };
@@ -158,11 +159,19 @@ const Sim = {
     }
     dst.hp = Math.max(0, dst.hp - dmg);
     const p = this.player();
-    if (dst.kind === 'player') { p.combatT = 6; p.res = Math.min(100, p.res + dmg / Math.max(1, p.hpMax) * 60); this.float(dst.x, dst.y, `-${dmg}`, '#ff6b5a', crit); }
+    if (dst.kind === 'player') { this.retaliate(dst, src); p.combatT = 6; p.res = Math.min(100, p.res + dmg / Math.max(1, p.hpMax) * 60); this.float(dst.x, dst.y, `-${dmg}`, '#ff6b5a', crit); }
     else { this.float(dst.x, dst.y, `${dmg}${crit ? '!' : ''}`, opts.color || (crit ? '#ffd76a' : '#ffffff'), crit); if (src === p) { p.combatT = 6; if (dst.state === 'idle') this.aggro(dst, p); } }
     if (dst.hp <= 0) this.die(dst, src);
     return dmg;
   },
+  // fight back: with no living enemy targeted, turn on whatever is attacking you
+  retaliate(p, src) {
+    if (!p.autoRetaliate || p.dead || p.casting || !src || src.kind !== 'mob' || src.hp <= 0) return;
+    const t = p.target && this.ent(p.target); if (t && t.kind === 'mob' && t.hp > 0 && t.state !== 'dead') return;
+    if (p.goto || p.chase || (p.input && (p.input.x || p.input.y))) return; // you are busy going somewhere: don't override
+    p.target = src.id; p.auto = true;
+  },
+  attackers(p) { return this.s.ents.filter(m => m.kind === 'mob' && m.state === 'chase' && m.target === p.id && m.hp > 0); },
   aggro(m, p) {
     if (m.state === 'dead' || m.state === 'evade') return; m.state = 'chase'; m.target = p.id;
     for (const o of this.s.ents) if (o.kind === 'mob' && o !== m && o.state === 'idle' && o.type === m.type && dist(o, m) < 4.5) { o.state = 'chase'; o.target = p.id; } // pack members join in
@@ -382,7 +391,9 @@ const Sim = {
     else p.moving = false;
     // auto-attack: swing whenever a living enemy target is in melee range
     p.swingT = Math.max(0, p.swingT - dt);
-    const t = p.target ? this.ent(p.target) : null;
+    let t = p.target ? this.ent(p.target) : null;
+    if (p.autoRetaliate && (!t || (t.kind === 'mob' && (t.hp <= 0 || t.state === 'dead')))) { // the target fell: move on to the next thing attacking you
+      const next = this.attackers(p).sort((a, b) => dist(a, p) - dist(b, p))[0]; if (next && dist(next, p) < 4) { p.target = next.id; p.auto = true; t = next; } }
     if (t && t.kind === 'mob' && t.hp > 0 && p.auto && dist(p, t) <= MELEE && p.swingT <= 0 && p.eat <= 0) {
       const w = p.gear.weapon || { speed: 2 }; p.swingT = w.speed / (1 + (p.haste || 0)); p.facing = t.x >= p.x ? 1 : -1;
       if (Math.random() < Math.max(0, 0.06 - (p.hit || 0))) this.float(t.x, t.y, 'Miss', '#cfd8ff'); else { const d = this.hurt(p, t, this.weaponHit(p), { melee: true }); p.res = Math.min(100, p.res + 4 + d * 0.35 * (w.twoHand ? 0.8 : 1)); }
@@ -423,7 +434,7 @@ const Sim = {
     const p = this.player(); return JSON.stringify({ v: 1, p: { ...p, input: null, goto: null, chase: null, pending: null, charging: null, casting: null, target: null, auto: false, moving: false, path: null }, nextItem: NEXT_ITEM, savedAt: Date.now() });
   },
   load(json) {
-    const d = JSON.parse(json); this.newWorld(); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
+    const d = JSON.parse(json); this.newWorld(); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.autoRetaliate === undefined) p.autoRetaliate = true; if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
     this.s.player = p; this.recalc(p); if (!Zone.walk(this.s.zone, p.x, p.y)) [p.x, p.y] = this.townSpawn(); return p;
   },
 };
