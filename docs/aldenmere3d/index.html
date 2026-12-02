@@ -117,6 +117,9 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .bag .aic { width: 78%; height: 78%; border-radius: 8px; margin: auto; }
 .tiphead { display: flex; gap: 12px; align-items: center; margin-bottom: 4px; } .tiphead .aic.big { width: 56px; height: 56px; border-radius: 12px; border: 1px solid rgba(232,182,90,.6); flex: none; } .tiphead b { font-size: 16px; }
 .hide { display: none !important; }
+.tskills { display: flex; gap: 6px; align-items: stretch; margin: 6px 0 10px; flex-wrap: wrap; } .tskills > b { flex-basis: 100%; font-size: 12px; color: var(--gold-2); }
+.tsk { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: #fff; font-size: 11px; text-align: center; }
+.tsk.has { border-color: rgba(232,182,90,.7); background: rgba(232,182,90,.1); } .tsk small { color: #bbb; font-size: 10px; } .tsk:not(.has) .aic { filter: grayscale(.85) brightness(.7); }
 .partyf { position: absolute; left: calc(var(--safe-l) + 8px); top: calc(var(--safe-t) + 196px); display: flex; flex-direction: column; gap: 3px; pointer-events: none !important; width: 132px; }
 .partyf .ph { font-size: 10px; font-weight: 800; color: #cfe6ff; text-shadow: 0 1px 2px #000; }
 .pm.c { flex-wrap: nowrap; padding: 2px 6px; gap: 5px; } .pm.c .pn { flex: 0 0 52px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pm.c .pb { flex: 1; flex-basis: auto; height: 6px; } .pm.c .ri { width: 14px; font-size: 11px; }
@@ -171,12 +174,12 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 <body>
 <div id="title"></div>
 <div id="game" hidden><canvas id="world"></canvas><div id="hud"></div><div id="joy" hidden><i></i></div></div>
-<script src="js/data.js?v=1796232034"></script>
-<script src="js/world.js?v=1796232034"></script>
-<script src="js/sim.js?v=1796232034"></script>
+<script src="js/data.js?v=1796237538"></script>
+<script src="js/world.js?v=1796237538"></script>
+<script src="js/sim.js?v=1796237538"></script>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
-<script type="module" src="js/render3d.js?v=1796232034"></script>
-<script src="js/ui.js?v=1796232034"></script>
-<script src="js/main.js?v=1796232034"></script>
+<script type="module" src="js/render3d.js?v=1796237538"></script>
+<script src="js/ui.js?v=1796237538"></script>
+<script src="js/main.js?v=1796237538"></script>
 </body>
 </html>

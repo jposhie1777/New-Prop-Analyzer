@@ -67,16 +67,16 @@ const Main = {
   },
   // abilities that need a target: use them at once on a good target, otherwise arm them and wait for a tap on an enemy
   armed: null,
-  needsTarget(k) { const A = ABILITIES[k]; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion', 'taunt'].includes(A.kind); },
+  needsTarget(k) { const A = ABILITIES[k]; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion', 'taunt', 'sunder', 'shieldbash', 'overpower', 'smash', 'leap', 'ragingblow', 'onslaught'].includes(A.kind); },
   press(k) {
     const p = Sim.player(); if (!p || p.dead) return;
     if (this.armed === k) { this.disarm(); return; }
     if (!this.needsTarget(k)) { this.disarm(); Sim.use(k); return; }
     const A = ABILITIES[k], t = p.target && Sim.ent(p.target), ok = t && t.kind === 'mob' && t.hp > 0 && t.state !== 'dead';
-    const inRange = ok && (A.kind === 'charge' ? (() => { const d = Math.hypot(t.x - p.x, t.y - p.y); return d >= A.minRange && d <= A.range; })() : true);
+    const inRange = ok && (A.kind === 'charge' || A.kind === 'leap' ? (() => { const d = Math.hypot(t.x - p.x, t.y - p.y); return d >= A.minRange && d <= A.range; })() : true);
     if (ok && inRange) { this.disarm(); Sim.use(k); return; }
     if ((p.cds[k] || 0) > 0) { UI.log(`${A.name} is not ready yet.`, 'bad'); return; }
-    this.armed = k; R2.ring = A.kind === 'charge' ? { min: A.minRange, max: A.range } : null; UI.hint(`Tap an enemy to use ${A.name}`);
+    this.armed = k; R2.ring = A.kind === 'charge' || A.kind === 'leap' ? { min: A.minRange, max: A.range } : null; UI.hint(`Tap an enemy to use ${A.name}`);
   },
   disarm() { this.armed = null; R2.ring = null; UI.hint(''); },
   tap(sx, sy) {

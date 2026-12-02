@@ -386,3 +386,22 @@ const ALLY_NAMES = { guardian: ['Brannoc', 'Hilde', 'Torvald', 'Maeve'], cleric:
 const ROLE_ICON = { tank: '🛡️', healer: '✚', dps: '⚔️' };
 Object.assign(ABILITIES, { taunt: { name: 'Taunt', icon: '😤', lvl: 3, cost: 0, cd: 8, range: 10, kind: 'taunt', offGcd: true, train: 30, desc: 'Force an enemy to attack you for 3 seconds and put you at the top of its threat. For holding enemies off your group.' } });
 ICON_ART.add('taunt');
+// signature skills each warrior tree grants as you invest in it: [skill, points needed in that tree]
+const TREE_SKILLS = { bulwark: [['sunder', 1], ['chalshout', 5], ['shieldbash', 10]], weapons: [['overpower', 1], ['smash', 5], ['leap', 10]], fury: [['ragingblow', 1], ['onslaught', 5], ['enragedregen', 10]] };
+Object.assign(ABILITIES, {
+  sunder: { name: 'Sunder Armor', icon: '🪓', lvl: 1, cost: 12, cd: 0, range: 1.7, kind: 'sunder', talent: true, desc: 'Crack the enemy\'s armour: it takes 4% more damage from everyone per stack (up to 5), and you gain a lot of threat.' },
+  shieldbash: { name: 'Shield Bash', icon: '🛡️', lvl: 1, cost: 15, cd: 8, range: 1.7, kind: 'shieldbash', talent: true, desc: 'Needs a shield. Bash the enemy for damage and extra threat, and raise your armour by 30% for 8 seconds.' },
+  chalshout: { name: 'Challenging Shout', icon: '📢', lvl: 1, cost: 10, cd: 45, radius: 8, kind: 'chalshout', talent: true, desc: 'Every enemy within 8 yards must attack you for 4 seconds.' },
+  overpower: { name: 'Overpower', icon: '⚡', lvl: 1, cost: 5, cd: 5, range: 1.7, kind: 'overpower', talent: true, desc: 'A lightning-fast strike for 125% weapon damage with +40% critical strike chance.' },
+  smash: { name: 'Colossus Smash', icon: '🔨', lvl: 1, cost: 20, cd: 20, range: 1.7, kind: 'smash', talent: true, desc: 'Smash the target\'s defences: it takes 15% more damage from you for 6 seconds.' },
+  leap: { name: 'Heroic Leap', icon: '🦘', lvl: 1, cost: 0, cd: 30, range: 15, minRange: 4, kind: 'leap', offGcd: true, talent: true, desc: 'Leap onto an enemy 4–15 yards away, striking every enemy where you land.' },
+  ragingblow: { name: 'Raging Blow', icon: '💢', lvl: 1, cost: 10, cd: 6, range: 1.7, kind: 'ragingblow', talent: true, desc: 'Two fast strikes, each for 75% weapon damage.' },
+  onslaught: { name: 'Onslaught', icon: '🌀', lvl: 1, cost: 30, cd: 15, range: 1.7, kind: 'onslaught', talent: true, desc: 'Four savage hits in a blur, each for 55% weapon damage.' },
+  enragedregen: { name: 'Enraged Regeneration', icon: '💚', lvl: 1, cost: 15, cd: 60, kind: 'buff', buff: 'regen', offGcd: true, talent: true, desc: 'Heal 25% of your health over 4 seconds.' },
+});
+Object.assign(BUFFS, {
+  sunder: { name: 'Sundered', icon: '🪓', dur: 20 }, bashed: { name: 'Shield Bash', icon: '🛡️', dur: 8 }, smash: { name: 'Smashed', icon: '🔨', dur: 6 },
+  regen: { name: 'Enraged Regeneration', icon: '💚', dur: 4, hot: 0.0625, tick: 1 },
+});
+['sunder', 'shieldbash', 'chalshout', 'overpower', 'smash', 'leap', 'ragingblow', 'onslaught', 'enragedregen'].forEach(k => ICON_ART.add(k));
+Object.assign(ICON_FOR_BUFF, { sunder: 'sunder', bashed: 'shieldbash', smash: 'smash', regen: 'enragedregen' });

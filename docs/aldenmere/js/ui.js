@@ -319,12 +319,15 @@ const UI = {
       <div class="ttabs">${Object.entries(TREES).map(([k, t]) => `<button class="ttab${k === this.talTab ? ' on' : ''}" data-tt="${k}">${t.icon} ${t.name} <small>${Sim.spentIn(p, k)}</small></button>`).join('')}</div>
       <p class="tdesc">${esc(T.desc)}</p>
       <p class="pts">${p.level < TALENT_START ? `Talents unlock at level ${TALENT_START}.` : `<b>${left}</b> point${left === 1 ? '' : 's'} to spend · you earn one per level`}</p>
+      <div class="tskills"><b>Signature skills</b>${(TREE_SKILLS[this.talTab] || []).map(([a, n]) => { const has = inTree >= n; return `<button class="tsk${has ? ' has' : ''}" data-ts="${a}"><span class="ti">${this.ico(a, ABILITIES[a].icon)}</span><b>${esc(ABILITIES[a].name)}</b><small>${has ? '✓ unlocked' : `🔒 ${n} pts`}</small></button>`; }).join('')}</div>
       <div class="tree">${[1, 2, 3, 4, 5, 6].filter(n => T.talents.some(t => t.tier === n)).map(tier => { const need = (tier - 1) * 2, open = inTree >= need;
         return `<div class="tier${open ? '' : ' locked'}"><span class="tl">${open ? `Tier ${tier}` : `🔒 ${need} pts`}</span>${T.talents.filter(t => t.tier === tier).map(t => { const r = Sim.tal(p, t.id), can = Sim.canLearnTalent(p, this.talTab, t);
           return `<button class="tal${r ? ' has' : ''}${can ? ' can' : ''}${r === t.max ? ' max' : ''}" data-t="${t.id}"><span class="ti">${this.talIco(t)}</span><b>${esc(t.name)}</b><small>${r}/${t.max}</small></button>`; }).join('')}</div>`; }).join('')}</div>
       `, 'wide');
     w.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const i = +b.dataset.sp; if (i !== p.spec) { Sim.startSwitch(i); this.close(); } });
     w.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => this.talents(b.dataset.tt));
+    w.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => { const a = b.dataset.ts, A = ABILITIES[a], n = TREE_SKILLS[this.talTab].find(x => x[0] === a)[1];
+      this.popup(`<div class="tiphead">${this.ico(a, A.icon, 'big')}<div><b>${esc(A.name)}</b><br><small class="muted">${T.name} signature skill · ${A.cost ? A.cost + ' rage' : 'no rage'}${A.cd ? ' · ' + A.cd + 's cooldown' : ''}</small></div></div><span>${esc(A.desc)}</span><small class="muted">${inTree >= n ? 'Unlocked: it is on your action bar (rearrange from the menu).' : `Unlocks when you have ${n} point${n > 1 ? 's' : ''} in ${T.name} (you have ${inTree}).`}</small>`); });
     w.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = T.talents.find(x => x.id === b.dataset.t), r = Sim.tal(p, t.id), can = Sim.canLearnTalent(p, this.talTab, t);
       const tip = this.popup(`<div class="tiphead">${this.talIco(t, 'big')}<div><b>${esc(t.name)}</b><br><small class="muted">${T.name} · tier ${t.tier}</small></div></div>`);
       tip.innerHTML += `<b class="hide">${esc(t.name)}</b> <small class="muted">rank ${r}/${t.max}</small><span>${esc(t.desc(Math.max(1, r)))}</span>${r && r < t.max ? `<small class="muted">Next rank: ${esc(t.desc(r + 1))}</small>` : ''}
