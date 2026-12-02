@@ -12,7 +12,8 @@ function valueNoise(rng, w, h, cell) {
 }
 
 const Zone = {
-  build() {
+  build(id = 'thornvale') { return id === 'emberreach' ? this.buildEmberreach() : this.buildThornvale(); },
+  buildThornvale() {
     const W = 130, H = 110, N = W * H, rng = rngSeed(4242);
     const terr = new Array(N).fill('grass'), obs = new Uint8Array(N), road = new Uint8Array(N), props = [];
     const at = (x, y) => y * W + x, inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
@@ -48,7 +49,7 @@ const Zone = {
       const i = at(x, y); if (obs[i] || road[i]) continue;
       if (inArea(T, x, y, 2) || inArea(AREAS.mill, x, y, -2) || inArea(AREAS.camp, x, y, -3) || inArea(AREAS.tower, x, y)) continue;
       const deep = inArea(AREAS.silk, x, y, 8) || inArea(AREAS.thorn, x, y, 6);
-      const clearing = Object.values(AREAS).some(a => a.spawns && inArea(a, x, y, -a.r * 0.45));
+      const clearing = Object.values(AREAS).some(a => zoneOf(a) === 'thornvale' && a.spawns && inArea(a, x, y, -a.r * 0.45));
       const f = nzF(x, y) * 0.7 + nzF2(x, y) * 0.3;
       if (!clearing && f > (deep ? 0.47 : 0.69)) obs[i] = OB.TREE;
       else if (rng() < 0.012) obs[i] = OB.ROCK;
@@ -84,10 +85,85 @@ const Zone = {
     deco('fence', 92, 75.5, 0.75, 0); deco('fence', 98, 75.8, 0.75, 0.05); deco('fence', 102.8, 78, 0.75, 1.1);
     const solid = new Set();
     for (let i = 0; i < N; i++) if (obs[i]) solid.add(i);
-    return { W, H, terr, obs, road, props, decos, rng };
+    return { id: 'thornvale', W, H, terr, obs, road, props, decos, rng };
+  },
+  // ===== Emberreach: a scorched frontier, levels 10-20 =====
+  buildEmberreach() {
+    const W = 130, H = 110, N = W * H, rng = rngSeed(777);
+    const terr = new Array(N).fill('grass'), obs = new Uint8Array(N), road = new Uint8Array(N), props = [], decos = [];
+    const at = (x, y) => y * W + x, inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+    const nzM = valueNoise(rng, W, H, 7), nzF = valueNoise(rng, W, H, 6), nzF2 = valueNoise(rng, W, H, 3), nzT = valueNoise(rng, W, H, 9);
+    const A = k => AREAS[k], inArea = (a, x, y, pad = 0) => Math.hypot(x - a.x, y - a.y) < a.r + pad;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = at(x, y), n = nzT(x, y);
+      if (inArea(A('rift'), x, y, 4)) terr[i] = n > 0.35 ? 'rift' : 'ash';
+      else if (inArea(A('peak'), x, y, 8) || inArea(A('warcamp'), x, y, 1)) terr[i] = n > 0.5 ? 'ash' : 'dirt';
+      else if (inArea(A('hollowmere'), x, y, 4)) terr[i] = n > 0.45 ? 'dead' : 'dirt';
+      else if (inArea(A('ashfields'), x, y, 3)) terr[i] = n > 0.55 ? 'ash' : n > 0.4 ? 'dirt' : 'grass';
+      else if (n > 0.68) terr[i] = 'dirt'; else if (n < 0.16) terr[i] = 'dead';
+    }
+    // Sootmere and the boggy pools of Fungal Hollow
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const a = A('sootmere'), d = Math.hypot((x - a.x) / 1.25, y - a.y) + (nzF2(x, y) - 0.5) * 3; if (d < a.r) obs[at(x, y)] = OB.WATER;
+      const f = A('fungal'); if (Math.hypot(x - (f.x - 7), y - (f.y + 7)) < 3.2 + (nzF2(x, y) - 0.5) * 2) obs[at(x, y)] = OB.WATER;
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const e = Math.min(x, y, W - 1 - x, H - 1 - y) - nzM(x, y) * 5; if (e < 3) obs[at(x, y)] = OB.MOUNTAIN; }
+    const lay = pts => { for (let k = 0; k < pts.length - 1; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1]; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
+      for (let s = 0; s <= n; s++) { const x = x0 + (x1 - x0) * s / n, y = y0 + (y1 - y0) * s / n; for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const xx = Math.round(x) + dx - 1, yy = Math.round(y) + dy - 1; if (inb(xx, yy)) { road[at(xx, yy)] = 1; if (obs[at(xx, yy)] !== OB.MOUNTAIN) obs[at(xx, yy)] = 0; } } } } };
+    lay([[30, 86], [44, 84], [52, 80], [66, 79], [80, 81], [92, 82]]);           // fort to the Ashfields and the warcamp
+    lay([[30, 84], [30, 70], [33, 56], [34, 46]]);                                 // fort north to Hollowmere
+    lay([[66, 79], [66, 66], [70, 54], [74, 46]]);                                 // Ashfields north to Fungal Hollow
+    lay([[40, 40], [54, 42], [66, 44]]);                                           // Hollowmere to the Hollow
+    lay([[80, 42], [92, 38], [100, 35]]);                                          // the Hollow to the Rift
+    lay([[104, 30], [108, 22], [110, 15]]);                                        // up Cinder Peak
+    // woods: dead groves around the ruins, mushroom woods around the Hollow, little else on the burnt plains
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = at(x, y); if (obs[i] || road[i]) continue;
+      if (inArea(A('fort'), x, y, 2) || inArea(A('warcamp'), x, y, -1) || inArea(A('peak'), x, y, 1)) continue;
+      const clearing = Object.values(AREAS).some(a => zoneOf(a) === 'emberreach' && a.spawns && inArea(a, x, y, -a.r * 0.45));
+      const deep = inArea(A('hollowmere'), x, y, 8) || inArea(A('fungal'), x, y, 7) || (x < 18 && y < 70) || (y > 92 && x > 50 && x < 80);
+      const f = nzF(x, y) * 0.7 + nzF2(x, y) * 0.3;
+      if (!clearing && f > (deep ? 0.5 : 0.74)) obs[i] = OB.TREE; else if (rng() < (terr[i] === 'ash' ? 0.03 : 0.014)) obs[i] = OB.ROCK;
+    }
+    const block = (x0, y0, x1, y1) => { for (let ty = Math.floor(y0); ty <= Math.ceil(y1); ty++) for (let tx = Math.floor(x0); tx <= Math.ceil(x1); tx++) { if (!inb(tx, ty)) continue; const cx = tx + 0.5, cy = ty + 0.5; if (cx > x0 && cx < x1 && cy > y0 && cy < y1) { obs[at(tx, ty)] = OB.BUILDING; road[at(tx, ty)] = 0; } } };
+    const prop = (k, x, y, h, m3, s, fw, fd, rot = 0) => { props.push({ k, x, y, h, m3, s, fw, fd, rot }); block(x - fw / 2, y - fd, x + fw / 2, y); };
+    const deco = (m3, x, y, s = 1, rot = 0) => decos.push({ m3, x, y, s, rot });
+    // a wooden wall along a line, solid except where it is left open
+    const wall = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(L / 3.6)), a = Math.atan2(y1 - y0, x1 - x0);
+      for (let k = 0; k < n; k++) { const cx = x0 + (x1 - x0) * (k + 0.5) / n, cy = y0 + (y1 - y0) * (k + 0.5) / n; deco('palisade', cx, cy, 0.6 * (L / n) / 3.6, -a); }
+      const m = Math.ceil(L * 2); for (let s = 0; s <= m; s++) { const x = x0 + (x1 - x0) * s / m, y = y0 + (y1 - y0) * s / m, xi = Math.floor(x), yi = Math.floor(y); if (inb(xi, yi)) { obs[at(xi, yi)] = OB.BUILDING; road[at(xi, yi)] = 0; } } };
+    // ---- Fort Dawnwatch: a ring of palisade with gates east and north
+    const F = A('fort'), R = 11.5, ring = []; for (let k = 0; k <= 16; k++) ring.push([F.x + Math.cos(k / 16 * Math.PI * 2) * R, F.y + Math.sin(k / 16 * Math.PI * 2) * R * 0.85]);
+    for (let k = 0; k < 16; k++) { if (k === 0 || k === 15 || k === 11 || k === 12) continue; wall(ring[k][0], ring[k][1], ring[k + 1][0], ring[k + 1][1]); }
+    prop('decals/bld_iron2.webp', 24.5, 81, 4.2, 'house_inn', 0.62, 4.4, 3.2);
+    prop('decals/bld_iron1.webp', 27, 92, 3.6, 'house_green', 0.55, 3.2, 2.5);
+    prop('decals/bld_iron3.webp', 35, 92.4, 3.6, 'house_blue', 0.5, 3.2, 2.4);
+    prop('decals/tower.webp', 37, 76, 6, 'mage_tower', 0.6, 2.5, 2.5);
+    prop('decals/stable.webp', 21, 84, 3, 'stable', 0.6, 3.1, 2.0);
+    prop('decals/refugees.webp', 40.5, 89.5, 3, 'tent', 0.6, 2.2, 2.2, 0.3); prop('decals/refugees.webp', 22.5, 77.5, 3, 'tent', 0.6, 2.2, 2.2, -0.2);
+    deco('campfire', 30.5, 85, 0.7); deco('props', 27.4, 88.6, 0.6, 0.4); deco('lamp', 33.2, 83.2, 0.62, 2.4); deco('lamp', 27.5, 79.6, 0.62, 0.8); deco('cart', 18.6, 87.6, 0.6, 1.1); deco('horse', 22.4, 85.6, 1, 0.5);
+    // ---- Skarn Warcamp: red tents around a fire, a broken palisade
+    const C = A('warcamp');
+    [[-6, -3, 0.5, 1], [-1, -7, -0.2, 0], [5, -5, 0.3, 1], [-7, 4, -0.5, 0], [6, 5, 0.1, 1], [1, 7, 0.6, 1]].forEach(([dx, dy, r, red]) => prop('decals/refugees.webp', C.x + dx, C.y + dy, 3, red ? 'tent_red' : 'tent', 0.65, 2.4, 2.4, r));
+    deco('campfire', C.x, C.y, 0.9); deco('campfire', C.x + 7, C.y - 1, 0.6); deco('crate', C.x - 3, C.y + 2, 0.6, 0.5); deco('props', C.x + 2.5, C.y - 2.5, 0.55, 1.2);
+    wall(C.x - 12, C.y - 8, C.x - 6, C.y - 12); wall(C.x + 4, C.y - 12, C.x + 11, C.y - 8); wall(C.x + 11, C.y + 6, C.x + 6, C.y + 11);
+    // ---- Hollowmere Ruins: broken walls and pillars
+    const Hm = A('hollowmere');
+    [[-6, -4, 0.2], [5, -6, -0.4], [-8, 5, 1.2], [7, 4, 0.9], [0, -9, 0.1], [-2, 8, -0.2]].forEach(([dx, dy, r]) => prop('decals/rock2.webp', Hm.x + dx, Hm.y + dy, 2.4, 'ruin_wall', 0.6, 3.0, 1.0, r));
+    [[-3, -1], [3, -2], [-4, 3], [4, 2], [0, 4], [-1, -5], [8, -1], [-8, 0]].forEach(([dx, dy], i) => prop('decals/rock1.webp', Hm.x + dx, Hm.y + dy, 2.2, 'ruin_pillar', 0.6, 0.9, 0.9, i));
+    // ---- Fungal Hollow: giant mushrooms
+    const Fg = A('fungal');
+    [[-6, -3], [5, -6], [-3, 6], [7, 4], [0, -9], [-9, 2], [9, -2], [3, 8]].forEach(([dx, dy], i) => prop('decals/tree_waste1.webp', Fg.x + dx, Fg.y + dy, 3, 'giant_mushroom', 0.55 + (i % 3) * 0.12, 1.6, 1.4, i * 0.8));
+    // ---- The Ashen Rift: glowing crystals
+    const Rf = A('rift');
+    [[-7, -4], [6, -6], [-4, 6], [8, 3], [0, -9], [-10, 1], [10, -3], [2, 9], [-2, 0]].forEach(([dx, dy], i) => prop('decals/mine_crystal.webp', Rf.x + dx, Rf.y + dy, 2.4, 'crystal_cluster', 0.55 + (i % 3) * 0.15, 1.2, 1.0, i));
+    // ---- Cinder Peak and the plains
+    const Pk = A('peak'); [[-4, 2], [4, 3], [-2, -3], [5, -2]].forEach(([dx, dy], i) => deco('rock_big', Pk.x + dx, Pk.y + dy, 1.4 + i * 0.2, i));
+    deco('cart', 58, 74, 0.6, 2.2); deco('rock_big', 52, 84, 1.2, 1); deco('rock_big', 71, 86, 1, 2); deco('fence', 46, 88, 0.75, 0.3);
+    return { id: 'emberreach', W, H, terr, obs, road, props, decos, rng };
   },
   walk(z, x, y) { const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= z.W || yi >= z.H) return false; return !z.obs[yi * z.W + xi]; },
-  areaAt(x, y) { for (const k in AREAS) { const a = AREAS[k]; if (Math.hypot(x - a.x, y - a.y) < a.r) return k; } return null; },
+  areaAt(x, y, zid = (typeof Sim !== 'undefined' && Sim.s && Sim.s.zoneId) || 'thornvale') { for (const k in AREAS) { const a = AREAS[k]; if (zoneOf(a) === zid && Math.hypot(x - a.x, y - a.y) < a.r) return k; } return null; },
   // a random walkable spot inside an area
   spotIn(z, a, rng, tries = 60) {
     for (let t = 0; t < tries; t++) { const ang = rng() * Math.PI * 2, d = Math.sqrt(rng()) * a.r * 0.85; const x = a.x + Math.cos(ang) * d, y = a.y + Math.sin(ang) * d; if (this.walk(z, x, y)) return [x, y]; }

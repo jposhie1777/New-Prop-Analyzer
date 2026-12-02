@@ -24,7 +24,7 @@ const UI = {
   // a small painted overview of the zone for the minimap and world map
   renderMiniBase() {
     const z = Sim.s.zone, c = document.createElement('canvas'); c.width = z.W; c.height = z.H; const x = c.getContext('2d'); const img = x.createImageData(z.W, z.H);
-    const col = { grass: [86, 128, 58], dirt: [138, 118, 78], dead: [80, 78, 72] };
+    const col = Sim.s.zoneId === 'emberreach' ? { grass: [132, 138, 70], dirt: [146, 112, 74], dead: [92, 86, 74], ash: [92, 88, 82], rift: [86, 58, 112] } : { grass: [86, 128, 58], dirt: [138, 118, 78], dead: [80, 78, 72] };
     for (let i = 0; i < z.W * z.H; i++) { let c3 = col[z.terr[i]] || col.grass; const o = z.obs[i];
       if (z.road[i]) c3 = [176, 150, 105]; if (o === OB.TREE) c3 = [44, 78, 36]; if (o === OB.MOUNTAIN) c3 = [110, 104, 98]; if (o === OB.WATER) c3 = [52, 104, 150]; if (o === OB.BUILDING) c3 = [220, 200, 160];
       img.data.set([...c3, 255], i * 4); }
@@ -64,7 +64,7 @@ const UI = {
       const A = ABILITIES[k]; const f = Math.max((p.cds[k] || 0) / (A.cd || 1), A.offGcd ? 0 : p.gcd / GCD); b.classList.toggle('armed', Main.armed === k); b.classList.toggle('lit2', (k === 'revenge' && !!Sim.buff(p, 'revengeok')) || (k === 'execute' && Sim.canUse(p, k)));
       cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none';
       b.classList.toggle('off', !Sim.canUse(p, k) && f <= 0); b.classList.toggle('lit', k === 'victory' && p.victoryT > 0); });
-    const need = XP_NEXT[p.level] || 1; $('#xpbar').style.width = (p.level >= MAX_LEVEL ? 100 : p.xp / need * 100) + '%'; $('#xptext').textContent = p.level >= MAX_LEVEL ? 'Max level for Thornvale' : `XP ${p.xp} / ${need}`;
+    const need = XP_NEXT[p.level] || 1; $('#xpbar').style.width = (p.level >= MAX_LEVEL ? 100 : p.xp / need * 100) + '%'; $('#xptext').textContent = p.level >= MAX_LEVEL ? 'Max level' : `XP ${p.xp} / ${need}`;
     $('#death').hidden = !p.dead;
     const cb = $('#castbar'); if (p.casting) { cb.hidden = false; cb.querySelector('i').style.width = ((1 - p.casting.left / p.casting.total) * 100) + '%'; cb.querySelector('span').textContent = p.casting.name; } else cb.hidden = true;
     $('#taldot').hidden = !(Sim.talentPoints(p) - Sim.spent(p) > 0);
@@ -83,13 +83,18 @@ const UI = {
   },
   // the place a quest points to: its hand-in villager when done, otherwise the area where its objective is
   questGoal(k) {
+    const g = this.questGoalRaw(k); if (!g || !g.zone || g.zone === Sim.s.zoneId) return g;
+    const cv = Object.keys(NPCS).find(n => zoneOf(NPCS[n]) === Sim.s.zoneId && NPCS[n].role === 'travel' && NPCS[n].dest === g.zone);
+    return cv ? { x: NPCS[cv].x, y: NPCS[cv].y, r: 1.6, name: `Caravan to ${ZONES[g.zone].name} (${g.name})`, npc: true } : null;
+  },
+  questGoalRaw(k) {
     const p = Sim.player(), q = QUESTS[k], st = p.quests[k]; if (!st) return null;
-    const npc = key => { const N = NPCS[key]; return { x: N.x, y: N.y, r: 1.6, name: N.name, npc: true }; };
+    const npc = key => { const N = NPCS[key]; return { x: N.x, y: N.y, r: 1.6, name: N.name, npc: true, zone: zoneOf(N) }; };
     if (st.state === 'ready' || q.kind === 'talk') return npc(q.turnin);
-    if (q.kind === 'explore' || q.kind === 'node') { const a = AREAS[q.area]; return { x: a.x, y: a.y, r: a.r, name: a.name }; }
+    if (q.kind === 'explore' || q.kind === 'node') { const a = AREAS[q.area]; return { x: a.x, y: a.y, r: a.r, name: a.name, zone: zoneOf(a) }; }
     const mob = q.mob; for (const ak in AREAS) { const a = AREAS[ak];
-      if (a.boss && a.boss[0] === mob) return { x: a.boss[2], y: a.boss[3], r: 3.5, name: `${MOBS[mob].name} (${a.name})` };
-      if ((a.spawns || []).some(sp => sp[0] === mob)) return { x: a.x, y: a.y, r: a.r, name: a.name }; }
+      if (a.boss && a.boss[0] === mob) return { x: a.boss[2], y: a.boss[3], r: 3.5, name: `${MOBS[mob].name} (${a.name})`, zone: zoneOf(a) };
+      if ((a.spawns || []).some(sp => sp[0] === mob)) return { x: a.x, y: a.y, r: a.r, name: a.name, zone: zoneOf(a) }; }
     return null;
   },
   // monster levels found in a region (including its named elite)
@@ -140,16 +145,16 @@ const UI = {
   },
   close() { if (this.cur) { this.cur.remove(); this.cur = null; } this.panelOpen = null; document.querySelectorAll('.itempop-bg').forEach(e => e.remove()); },
   talk(k) {
-    const N = NPCS[k], p = Sim.player(); Snd.play('click');
+    const N = NPCS[k], p = Sim.player(); Snd.play('click'); if (!N) return;
     const qs = Object.keys(QUESTS).filter(qk => { const q = QUESTS[qk], st = Sim.questState(p, qk); return (q.giver === k && st === 'available') || (q.turnin === k && (st === 'ready' || st === 'active')); });
-    const greet = { maren: 'The valley is troubled, traveller. We could use a strong arm.', caelan: 'The Dawn watches over Brightwater. How may I help?', hobb: 'Ach, another visitor. Mind the wolves.', tamsin: 'Keep your blade sharp. Thornvale is not safe.', gamlin: 'Welcome to the Sleeping Stag! A bed and a hot meal await.', odessa: 'Goods from three kingdoms, friend. Take a look.', bram: 'So you would learn the ways of the warrior?' }[k];
+    const greet = { maren: 'The valley is troubled, traveller. We could use a strong arm.', caelan: 'The Dawn watches over Brightwater. How may I help?', hobb: 'Ach, another visitor. Mind the wolves.', tamsin: 'Keep your blade sharp. Thornvale is not safe.', gamlin: 'Welcome to the Sleeping Stag! A bed and a hot meal await.', odessa: 'Goods from three kingdoms, friend. Take a look.', bram: 'So you would learn the ways of the warrior?' }[k] || N.greet || 'Well met, traveller.';
     const w = this.panel(`<div class="npc-head"><div class="pt big" style="background-image:url(${ART}${N.portrait})"></div><div><h2>${esc(N.name)}</h2><small>${esc(N.title)}</small></div></div>
       <p class="say">“${esc(greet)}”</p>
       <div class="opts">${qs.map(qk => { const st = Sim.questState(p, qk); return `<button class="opt" data-q="${qk}"><span class="mk ${st}">${st === 'ready' ? '?' : st === 'available' ? '!' : '?'}</span>${esc(QUESTS[qk].name)}</button>`; }).join('')}
-      ${N.role === 'vendor' ? '<button class="opt" data-svc="vendor">💰 Browse goods</button>' : ''}${N.role === 'trainer' ? '<button class="opt" data-svc="trainer">📖 Train skills</button>' : ''}${N.role === 'inn' ? '<button class="opt" data-svc="inn">🛏️ Rest and save (free)</button><button class="opt" data-svc="food">🍞 Buy Honey Bread (10g)</button>' : ''}
+      ${N.role === 'travel' ? `<button class="opt" data-svc="travel">🐎 Ride to ${ZONES[N.dest].name} <small>levels ${ZONES[N.dest].levels}${p.level < (N.minLvl || 0) ? ` · recommended from level ${N.minLvl}` : ''}</small></button>` : ''}${N.role === 'vendor' ? '<button class="opt" data-svc="vendor">💰 Browse goods</button>' : ''}${N.role === 'trainer' ? '<button class="opt" data-svc="trainer">📖 Train skills</button>' : ''}${N.role === 'inn' ? '<button class="opt" data-svc="inn">🛏️ Rest and save (free)</button><button class="opt" data-svc="food">🍞 Buy Honey Bread (10g)</button>' : ''}
       <button class="opt" data-bye>👋 Goodbye</button></div>`, 'talk');
     w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => this.questDetail(b.dataset.q, k));
-    w.querySelectorAll('[data-svc]').forEach(b => b.onclick = () => { const s = b.dataset.svc; if (s === 'vendor') this.vendor(); if (s === 'trainer') this.trainer(); if (s === 'inn') { Sim.rest(); Main.save(); this.close(); } if (s === 'food') { if (Sim.buy('bread')) this.log('You buy some Honey Bread.', 'info'); } });
+    w.querySelectorAll('[data-svc]').forEach(b => b.onclick = () => { const s = b.dataset.svc; if (s === 'travel') { if (p.level < (N.minLvl || 0) && !confirm(`${ZONES[N.dest].name} is meant for level ${N.minLvl} and up. Ride anyway?`)) return; this.close(); Sim.travel(N.dest); Main.save(); return; } if (s === 'vendor') this.vendor(); if (s === 'trainer') this.trainer(); if (s === 'inn') { Sim.rest(); Main.save(); this.close(); } if (s === 'food') { if (Sim.buy('bread')) this.log('You buy some Honey Bread.', 'info'); } });
     w.querySelector('[data-bye]').onclick = () => this.close();
   },
   questDetail(qk, npc) {
@@ -192,7 +197,7 @@ const UI = {
       <div class="stats"><span class="sh">${esc(Sim.specName(p, p.spec))}</span><span>❤️ Health <b>${p.hpMax}</b></span><span>💪 Strength <b>${st.str}</b></span><span>🛡️ Stamina <b>${st.sta}</b></span><span>🦊 Agility <b>${st.agi}</b></span><span>⛓️ Armor <b>${st.armor}</b></span>
         <span class="sh">⚔️ Damage</span><span>Attack power <b>${Math.round(p.ap)}</b></span><span>Critical strike <b>${(p.crit * 100).toFixed(1)}%</b></span><span>Hit <b>${(p.hit * 100).toFixed(0)}%</b></span><span>Haste <b>${(p.haste * 100).toFixed(0)}%</b></span>
         <span class="sh">🛡️ Defense</span><span>Dodge <b>${(p.dodge * 100).toFixed(1)}%</b></span><span>Parry <b>${(p.parry * 100).toFixed(1)}%</b></span><span>Block <b>${p.block ? (p.block * 100).toFixed(1) + '%' : 'no shield'}</b></span>${p.block ? `<span>Block value <b>${p.blockv}</b></span>` : ''}<span>🪙 Gold <b>${p.gold}</b></span></div></div>
-      <h3>Bags <small class="muted">tap an item · 🛡️ tank gear · ⚔️ damage gear</small></h3><div class="bags">${p.bags.map((it, i) => `<button class="bag" data-b="${i}" style="border-color:${it ? this.itemColor(it) : 'rgba(255,255,255,.1)'}">${it ? this.itemIcon(it) : ''}${it && it.role ? `<i class="rb">${ROLE[it.role].icon}</i>` : ''}${it && it.n > 1 ? `<b class="cnt">${it.n}</b>` : ''}</button>`).join('')}</div>
+      <h3 class="bagh">Bags <small class="muted">${p.bags.filter(Boolean).length}/${p.bags.length} · tap an item · 🛡️ tank · ⚔️ damage</small><button class="btn sm" data-sort>🧹 Sort</button></h3><div class="bags">${p.bags.map((it, i) => `<button class="bag" data-b="${i}" style="border-color:${it ? this.itemColor(it) : 'rgba(255,255,255,.1)'}">${it ? this.itemIcon(it) : ''}${it && it.role ? `<i class="rb">${ROLE[it.role].icon}</i>` : ''}${it && it.n > 1 ? `<b class="cnt">${it.n}</b>` : ''}</button>`).join('')}</div>
       `, 'wide');
     // tapping an item opens a small window over everything, with its actions right there
     const pop = html => { document.querySelectorAll('.itempop-bg').forEach(e => e.remove()); const bg = document.createElement('div'); bg.className = 'itempop-bg';
@@ -206,16 +211,20 @@ const UI = {
       const eq = tip.querySelector('[data-do=equip]'); if (eq) eq.onclick = () => { Sim.equip(p, i); Snd.play('equip'); redo(); };
       const us = tip.querySelector('[data-do=use]'); if (us) us.onclick = () => { Sim.useItem(p, i); redo(); };
       const dr = tip.querySelector('[data-do=drop]'); if (dr) dr.onclick = () => { if (it.slot && !confirm(`Destroy ${it.name}?`)) return; p.bags[i] = null; redo(); }; });
+    w.querySelector('[data-sort]').onclick = () => { Sim.sortBags(p); Snd.play('click'); Main.save(); const y = w.querySelector('.panel').scrollTop; this.character(); this.cur.querySelector('.panel').scrollTop = y; };
     w.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const it = p.gear[b.dataset.g]; pop(it ? this.itemTip(it) + '<div class="vs muted">Equipped</div>' : '<span class="muted">Nothing equipped in this slot.</span>'); });
   },
   vendor() {
     const p = Sim.player();
-    const w = this.panel(`<h2>💰 Odessa's Wares <small class="muted">🪙 ${p.gold}</small></h2>
-      <div class="opts">${Object.entries(CONSUMABLES).map(([k, C]) => `<button class="opt" data-buy="${k}">${C.icon} ${C.name} <small>${C.desc}</small><b class="price">${C.price}g</b></button>`).join('')}</div>
+    const vk = Object.keys(NPCS).find(k => NPCS[k].role === 'vendor' && zoneOf(NPCS[k]) === Sim.s.zoneId), bag = Sim.nextBag(p);
+    const w = this.panel(`<h2>💰 ${esc(vk ? NPCS[vk].name.split(' ').pop() : 'Merchant')}'s Wares <small class="muted">🪙 ${p.gold}</small></h2>
+      <div class="opts">${Object.entries(CONSUMABLES).map(([k, C]) => `<button class="opt vbuy" data-buy="${k}"><span class="vic">${this.ico(k, C.icon)}</span><span>${C.name} <small>${C.desc}</small></span><b class="price">${C.price}g</b></button>`).join('')}
+      ${bag ? `<button class="opt vbuy" data-bag><span class="vic">${this.ico('bag', '🎒')}</span><span>${esc(bag.name)} <small>Bigger bags: ${p.bags.length} → ${bag.slots} slots</small></span><b class="price">${bag.price}g</b></button>` : `<div class="opt vbuy"><span class="vic">${this.ico('bag', '🎒')}</span><span>Your bags are as big as they get <small>${p.bags.length} slots</small></span></div>`}</div>
       <h3>Sell <small class="muted">tap an item to sell it</small></h3><div class="bags">${p.bags.map((it, i) => `<button class="bag" data-s="${i}" style="border-color:${it ? this.itemColor(it) : 'rgba(255,255,255,.1)'}">${it ? this.itemIcon(it) : ''}${it && it.n > 1 ? `<b class="cnt">${it.n}</b>` : ''}</button>`).join('')}</div>
-      <div class="acts"><button class="btn" data-junk>Sell all junk</button></div><div class="tip" id="tip"></div>`, 'wide');
+      <div class="acts"><button class="btn" data-junk>Sell all junk</button></div>`, 'wide');
     w.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (Sim.buy(b.dataset.buy)) { Snd.play('coin'); this.vendor(); } });
-    w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const i = +b.dataset.s, it = p.bags[i]; if (!it) return; const tip = w.querySelector('#tip');
+    const bb = w.querySelector('[data-bag]'); if (bb) bb.onclick = () => { if (Sim.buyBag()) { Snd.play('coin'); Main.save(); this.vendor(); } };
+    w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const i = +b.dataset.s, it = p.bags[i]; if (!it) return; const tip = this.popup('');
       tip.innerHTML = `${this.itemTip(it, it.slot ? p.gear[it.slot] : null)}<div class="acts"><button class="btn primary" data-sell>Sell</button></div>`; tip.querySelector('[data-sell]').onclick = () => { const v = Sim.sell(i); this.log(`Sold for ${v} gold.`, 'info'); this.vendor(); }; });
     w.querySelector('[data-junk]').onclick = () => { const v = Sim.sellJunk(); this.log(v ? `Sold junk for ${v} gold.` : 'No junk to sell.', 'info'); this.vendor(); };
   },
@@ -272,13 +281,14 @@ const UI = {
   worldMap(focus) {
     const p = Sim.player(), z = Sim.s.zone, S = 4, act = this.activeQuests(p); if (focus) this.focus = focus;
     const fk = act.includes(this.focus) ? this.focus : null;
-    const w = this.panel(`<h2>🗺️ Thornvale</h2><canvas id="wmap" width="${z.W * S}" height="${z.H * S}"></canvas>
+    const zAreas = Object.entries(AREAS).filter(([k, a]) => zoneOf(a) === Sim.s.zoneId);
+    const w = this.panel(`<h2>🗺️ ${ZONES[Sim.s.zoneId].name} <small class="muted">levels ${ZONES[Sim.s.zoneId].levels}</small></h2><canvas id="wmap" width="${z.W * S}" height="${z.H * S}"></canvas>
       <div class="mq">${act.length ? act.map((k, i) => { const g = this.questGoal(k), st = p.quests[k]; return `<button class="mqb${k === fk ? ' on' : ''}" data-f="${k}"><i class="qn">${i + 1}</i><span><b>${esc(QUESTS[k].name)}</b><small>${st.state === 'ready' ? `✅ Hand in to ${esc(NPCS[QUESTS[k].turnin].name)}` : esc(this.objText(QUESTS[k], st))}${g ? ` · 📍 ${esc(g.name)}` : ''}</small></span></button>`; }).join('') : '<p class="muted">No active quests. Villagers marked <b style="color:#ffd23a">!</b> have work for you.</p>'}</div>
       <h3>Key</h3><div class="key">
         <span><i class="sw you"></i>You</span><span><i class="sym">!</i>Quest available</span><span><i class="sym">?</i>Quest ready to hand in</span><span><i class="sw qa"></i>Quest area (numbered)</span>
         <span><i class="sw npc"></i>Villager</span><span><i class="sw town"></i>Buildings</span><span><i class="sw road"></i>Road</span><span><i class="sw forest"></i>Forest</span>
         <span><i class="sw water"></i>Water</span><span><i class="sw mtn"></i>Mountains</span><span><i class="sw dirt"></i>Bare ground</span><span><i class="sw mob"></i>Monster nearby</span></div>
-      <h3>Regions</h3><div class="regions">${Object.entries(AREAS).map(([k, a]) => { const lv = this.areaLevels(a); return `<span><b>${esc(a.name)}</b><em style="color:${a.safe ? '#9cff9c' : lv ? R2.conColor(lv[1] - p.level) : '#bbb'}">${a.safe ? 'Safe' : lv ? `Lv ${lv[0] === lv[1] ? lv[0] : lv[0] + '–' + lv[1]}${a.boss ? ' + elite' : ''}` : 'No monsters'}</em></span>`; }).join('')}</div>
+      <h3>Regions</h3><div class="regions">${zAreas.map(([k, a]) => { const lv = this.areaLevels(a); return `<span><b>${esc(a.name)}</b><em style="color:${a.safe ? '#9cff9c' : lv ? R2.conColor(lv[1] - p.level) : '#bbb'}">${a.safe ? 'Safe' : lv ? `Lv ${lv[0] === lv[1] ? lv[0] : lv[0] + '–' + lv[1]}${a.boss ? ' + elite' : ''}` : 'No monsters'}</em></span>`; }).join('')}</div>
       <p class="muted lvkey">Level colours compare to your level ${p.level}: <b style="color:#a0a0a0">trivial</b> · <b style="color:#42d442">easy</b> · <b style="color:#ffe14a">even</b> · <b style="color:#ff8c2a">hard</b> · <b style="color:#ff3b3b">deadly</b></p>`, 'wide map');
     const c = w.querySelector('#wmap'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(this.miniBase, 0, 0, c.width, c.height);
     const label = (t, px, py, size = 22, col = '#fff3d0') => { x.font = `800 ${size}px Inter, sans-serif`; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.75)'; x.fillStyle = col; x.strokeText(t, px, py); x.fillText(t, px, py); };
@@ -288,7 +298,7 @@ const UI = {
       x.beginPath(); x.arc(g.x * S, g.y * S, Math.max(14, g.r * S), 0, 7); x.fill(); x.stroke(); x.setLineDash([]);
       const bx = g.x * S + Math.max(14, g.r * S) * 0.72, by = g.y * S - Math.max(14, g.r * S) * 0.72; x.fillStyle = '#ffd23a'; x.strokeStyle = '#3a2a00'; x.lineWidth = 3; x.beginPath(); x.arc(bx, by, 15, 0, 7); x.fill(); x.stroke();
       x.fillStyle = '#2a1a00'; x.font = '900 19px Inter'; x.textAlign = 'center'; x.fillText(String(i + 1), bx, by + 7); });
-    for (const k in AREAS) { const a = AREAS[k], lv = this.areaLevels(a);
+    for (const [k, a] of zAreas) { const lv = this.areaLevels(a);
       x.strokeStyle = a.safe ? 'rgba(160,255,160,.55)' : lv ? R2.conColor(lv[1] - p.level) + '88' : 'rgba(255,243,208,.35)'; x.lineWidth = 2; x.setLineDash([4, 6]); x.beginPath(); x.arc(a.x * S, a.y * S, a.r * S, 0, 7); x.stroke(); x.setLineDash([]);
       const ly = a.y * S + (a.safe ? -30 : 4); label(a.name, a.x * S, ly, a.safe ? 24 : 19, '#fff3d0');
       if (a.safe) label('Safe village', a.x * S, ly + 22, 15, '#9cff9c'); else if (lv) label(`Lv ${lv[0] === lv[1] ? lv[0] : lv[0] + '–' + lv[1]}${a.boss ? ' · elite' : ''}`, a.x * S, ly + 22, 16, R2.conColor(lv[1] - p.level)); }

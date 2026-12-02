@@ -56,9 +56,11 @@ ICONS = {
     'shieldmastery': 'a shield with layered golden rims and gems, master crafted',
     'battletrance': 'a warrior in a trance, eyes glowing white, twin axes crossed, orange battle aura',
     'frenzy': 'an inferno of red and orange flames shaped like a roaring warrior head, endless fury',
+    'intimidate': 'a terrifying roaring warrior with glowing eyes, enemies fleeing in fear, dark purple fear shockwave',
+    'bag': 'a sturdy leather adventurer backpack with buckles and a rolled blanket, softly lit, on a plain calm dark background with a gentle vignette, no busy background',
     # items on the bar
-    'potion': 'a glass flask of glowing red healing potion with a cork, bubbles',
-    'bread': 'a round loaf of honey-glazed bread with a drizzle of golden honey',
+    'potion': 'a single glass flask of red healing potion with a cork, softly lit, on a plain calm dark brown leather background with a gentle vignette, no flames, no swirls, no busy background',
+    'bread': 'a single round loaf of honey-glazed bread with a little honey, softly lit, on a plain calm dark brown wooden background with a gentle vignette, no glow, no rays, no busy background',
 }
 
 def gen(key):

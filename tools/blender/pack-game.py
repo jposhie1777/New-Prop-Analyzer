@@ -13,6 +13,16 @@ SETS = {
     'Hywirl': ['Flying_Idle', 'Fast_Flying', 'Headbutt', 'Punch', 'HitReact', 'Death'],
     'Orc_Skull': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
     'Horse': ['Idle', 'Eating', 'Idle_2'],
+    'Fox': ['Idle', 'Walk', 'Gallop', 'Attack', 'Idle_HitReact1', 'Death'],
+    'Orc': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
+    'Tribal': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
+    'Ghost': ['Flying_Idle', 'Fast_Flying', 'Headbutt', 'Punch', 'HitReact', 'Death'],
+    'Ghost_Skull': ['Flying_Idle', 'Fast_Flying', 'Headbutt', 'Punch', 'HitReact', 'Death'],
+    'Frog': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
+    'MushroomKing': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
+    'Demon': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
+    'BlueDemon': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
+    'Dragon_Evolved': ['Flying_Idle', 'Fast_Flying', 'Headbutt', 'Punch', 'HitReact', 'Death'],
 }
 tot = 0
 for k, keep in SETS.items():

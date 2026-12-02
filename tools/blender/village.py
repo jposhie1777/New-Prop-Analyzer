@@ -79,6 +79,13 @@ mat('canvas', '#d2c09a', '#b39f78', 5, .95, bump=.3)
 mat('canvasred', '#8e2f25', '#6e2219', 5, .95, bump=.3)
 mat('hay', '#d6b85a', '#b8963c', 10, .95, bump=.6)
 mat('fire', '#ffb347', emit='#ff7a1a', emit_str=10)
+mat('mushcap', '#b8352a', '#8e2219', 3, .7, bump=.2)
+mat('mushspot', '#f1e6cf')
+mat('mushstem', '#e8dcc0', '#cbbd9c', 4, .9, bump=.3)
+mat('crystal', '#9b5cff', emit='#a46bff', emit_str=5)
+mat('crystal2', '#5f3bbf', emit='#7d4dff', emit_str=3)
+mat('ruinstone', '#8d8778', '#6a6457', 4, .9, bump=.7)
+mat('moss', '#4d6b2e', '#3a5222', 3, .9, bump=.4)
 
 def M(loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
     return Matrix.Translation(Vector(loc)) @ Euler(rot).to_matrix().to_4x4() @ Matrix.Diagonal((*scale, 1))
@@ -580,7 +587,65 @@ def plaza(name, seed=12, R=4.6):
         r += .3
     return A
 
+def palisade(name, seed=21, L=6.0):
+    A = Asset(name); rng = random.Random(seed); n = int(L / .32)
+    for i in range(n):
+        x = -L / 2 + (i + .5) * L / n; h = rng.uniform(2.2, 2.6); r = rng.uniform(.13, .17)
+        A['bark'].cyl((x, 0, h / 2), r, r * .9, h, 7, (rng.uniform(-.04, .04), rng.uniform(-.04, .04), rng.uniform(0, 6)))
+        A['bark'].cyl((x, 0, h + .18), r * .9, 0, .4, 7)
+    for z in (.7, 1.7): A['timber'].box((0, .2, z), (L, .1, .14))
+    return A
+
+def ruin_wall(name, seed=22, L=5.0):
+    A = Asset(name); rng = random.Random(seed); z = 0; row = 0
+    while z < 3.2:
+        x = -L / 2 + (rng.uniform(0, .3) if row % 2 else 0)
+        top = 3.2 - abs(math.sin(row * 1.7)) * 0.4
+        while x < L / 2:
+            w = rng.uniform(.5, .9); cx = x + w / 2
+            hmax = 3.2 * (1 - .55 * max(0, (cx + L / 2) / L - .35) ** 1.2)  # the wall crumbles away to one side
+            if z < hmax and rng.random() > .06:
+                A[rng.choice(('ruinstone', 'stone2'))].box((cx, rng.uniform(-.03, .03), z + .2), (w - .04, .55, .38), (0, 0, rng.uniform(-.04, .04)))
+            x += w
+        z += .4; row += 1
+    for k in range(7):
+        A['ruinstone'].blob((rng.uniform(-L / 2, L / 2), rng.uniform(-1.2, 1.2), .15), rng.uniform(.18, .35), .4, 1.2, seed + k, (1.2, 1, .7), 1)
+    A['moss'].blob((L / 2 - 1.2, 0, 1.1), .5, .4, 1.5, 3, (1.8, .7, .9), 2)
+    window(A, -.9, -.29, 1.7, (0, -1), w=.6, h=.9, shutters=False) if False else None
+    A['dark'].box((-1.0, -.29, 1.6), (.6, .02, 1.0))
+    return A
+
+def ruin_pillar(name, seed=23):
+    A = Asset(name); rng = random.Random(seed); h = rng.uniform(2.6, 3.4)
+    A['ruinstone'].box((0, 0, .2), (1.1, 1.1, .4)); A['ruinstone'].lathe([(.42, .4), (.38, h * .5), (.4, h)], 12)
+    for k in range(8): A['stone2'].box((.41 * math.cos(k * .8), .41 * math.sin(k * .8), .4 + k * h / 9), (.08, .08, .3), (0, 0, k * .8))
+    A['ruinstone'].box((.6, .3, .2), (.7, .45, .4), (.2, .1, .5))
+    A['moss'].blob((0, 0, h * .3), .35, .4, 1.5, seed, (1.4, 1.4, .6), 2)
+    return A
+
+def giant_mushroom(name, seed=24, s=1.0):
+    A = Asset(name); rng = random.Random(seed)
+    for k, (x, y, h, r) in enumerate(((0, 0, 3.0, 1.6), (1.4, .7, 1.6, .9), (-1.1, .9, 1.1, .6))):
+        h *= s; r *= s
+        A['mushstem'].lathe([(r * .35, 0), (r * .25, h * .5), (r * .22, h)], 12, M((x, y, 0)))
+        A['mushcap'].lathe([(r * .2, h - .1), (r, h + .05), (r * .9, h + r * .35), (r * .5, h + r * .6), (0, h + r * .68)], 18, M((x, y, 0)))
+        for j in range(7):
+            a = rng.uniform(0, 6.28); rr = rng.uniform(.3, .75) * r
+            A['mushspot'].sphere((x + math.cos(a) * rr, y + math.sin(a) * rr, h + r * (.62 - .45 * (rr / r) ** 2)), r * .09, (1, 1, .45), 8)
+    return A
+
+def crystal(name, seed=25):
+    A = Asset(name); rng = random.Random(seed)
+    for k in range(7):
+        h = rng.uniform(1.2, 3.2); r = rng.uniform(.18, .38); a = rng.uniform(0, 6.28); d = rng.uniform(0, .7) if k else 0
+        tilt = (rng.uniform(-.45, .45), rng.uniform(-.45, .45), 0)
+        mt = M((math.cos(a) * d, math.sin(a) * d, 0), tilt)
+        A[rng.choice(('crystal', 'crystal2'))].lathe([(r * .8, 0), (r, h * .7), (0, h)], 6, mt)
+    A['dark'].blob((0, 0, .05), .9, .3, 1.2, seed, (1.2, 1.2, .25), 1)
+    return A
+
 def build_assets():
+    palisade('palisade').done(); ruin_wall('ruin_wall').done(); ruin_pillar('ruin_pillar').done(); giant_mushroom('giant_mushroom').done(); crystal('crystal_cluster').done()
     plaza('plaza').done()
     house('house_blue', seed=1).done(); house('house_inn', w=7.0, d=5.0, roof=('tile', 'tile2'), plaster='plaster2', seed=2, sign=True).done()
     house('house_green', w=5.6, d=4.4, roof=('slate', 'slate2'), plaster='plaster2', seed=9).done()

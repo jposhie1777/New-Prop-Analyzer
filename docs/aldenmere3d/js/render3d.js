@@ -23,6 +23,11 @@ const CHAR = {
   orc: { file: 'orc_skull', s: 0.85, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Weapon', 'Punch'], hit: 'HitReact', death: 'Death' } },
   hywirl: { file: 'hywirl', s: 0.43, a: { idle: 'Flying_Idle', walk: 'Fast_Flying', run: 'Fast_Flying', atk: ['Headbutt', 'Punch'], hit: 'HitReact', death: 'Death' } },
   horse: { file: 'horse', s: 0.41, a: { idle: 'Idle', eat: 'Eating' } },
+  fox: { file: 'fox', s: 0.37, a: { idle: 'Idle', walk: 'Walk', run: 'Gallop', atk: ['Attack'], hit: 'Idle_HitReact1', death: 'Death' } },
+  goblin: { file: 'orc', s: 0.56, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } }, orc2: { file: 'orc_skull', s: 0.62, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } }, tribal: { file: 'tribal', s: 0.5, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } },
+  ghost: { file: 'ghost', s: 0.61, a: { idle: 'Flying_Idle', walk: 'Fast_Flying', run: 'Fast_Flying', atk: ['Headbutt', 'Punch'], hit: 'HitReact', death: 'Death' } }, ghostskull: { file: 'ghost_skull', s: 0.61, a: { idle: 'Flying_Idle', walk: 'Fast_Flying', run: 'Fast_Flying', atk: ['Headbutt', 'Punch'], hit: 'HitReact', death: 'Death' } }, frog: { file: 'frog', s: 0.55, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } },
+  mushking: { file: 'mushroomking', s: 0.86, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } }, demon: { file: 'demon', s: 0.7, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } }, bluedemon: { file: 'bluedemon', s: 0.63, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } },
+  dragon: { file: 'dragon_evolved', s: 1.57, a: { idle: 'Flying_Idle', walk: 'Fast_Flying', run: 'Fast_Flying', atk: ['Headbutt', 'Punch'], hit: 'HitReact', death: 'Death' } },
 };
 // look per game character: model, optional tint (multiplies colours), optional size change, height for labels
 const LOOK = {
@@ -33,6 +38,16 @@ const LOOK = {
   spider: { m: 'hywirl', h: 1.4, tint: [0.75, 0.6, 0.8] }, bear: { m: 'yeti', h: 2.1, tint: [0.62, 0.45, 0.3] }, grell: { m: 'orc', h: 2.9, tint: [1.0, 0.8, 0.75] }, silkmother: { m: 'hywirl', h: 2.6, size: [1.8, 1.8, 1.8], tint: [0.7, 0.35, 0.45] },
 };
 
+Object.assign(LOOK, {
+  jory: { m: 'rogue', h: 1.95, tint: [1.05, 0.95, 0.8] }, wynn: { m: 'rogue', h: 1.95, tint: [0.85, 0.95, 1.1] },
+  hale: { m: 'warrior', h: 2.0, size: [1.05, 1.05, 1.05], tint: [1.1, 1.0, 0.8] }, vorna: { m: 'warrior', h: 1.95, tint: [1.15, 0.8, 0.75] },
+  oswin: { m: 'monk', h: 1.5, size: [1.12, 0.78, 1.12], tint: [0.9, 0.85, 0.75] }, tobias: { m: 'monk', h: 1.5, size: [1.15, 0.78, 1.15], tint: [1.1, 0.9, 0.8] },
+  mira: { m: 'ranger', h: 1.95 }, elric: { m: 'cleric', h: 1.95, tint: [0.9, 0.9, 1.05] },
+  cinderfox: { m: 'fox', h: 1.2, tint: [1.15, 0.8, 0.6] }, ashbull: { m: 'bull', h: 1.6, size: [1.4, 1.4, 1.4], tint: [1.4, 1.2, 1.1] },
+  raider: { m: 'goblin', h: 1.9 }, skullsplitter: { m: 'orc2', h: 2.0 }, shaman: { m: 'tribal', h: 2.0 },
+  gorrak: { m: 'orc2', h: 3.2, size: [1.55, 1.55, 1.55], tint: [1.1, 0.85, 0.8] }, shade: { m: 'ghost', h: 2.0 }, wailer: { m: 'ghostskull', h: 2.0 },
+  croaker: { m: 'frog', h: 1.5 }, mycelid: { m: 'mushking', h: 3.2 }, fiend: { m: 'demon', h: 2.2 }, voidling: { m: 'bluedemon', h: 1.9 }, cindermaw: { m: 'dragon', h: 4.6 },
+});
 const CS = 0.58; // characters relative to the map, so houses and trees tower over them like in the demo
 for (const k in LOOK) LOOK[k].h *= CS;
 // painterly noise on flat-coloured surfaces (scale, strength)
@@ -87,9 +102,9 @@ const R3 = {
     // tags, floating text and the loading bar live in a layer over the canvas
     const layer = this.layer = document.createElement('div'); layer.className = 'tags3d'; cv.after(layer);
     const ld = document.createElement('div'); ld.className = 'load3d'; ld.innerHTML = '<b>Thornvale</b><div class="lbar"><i></i></div><small>Loading the valley…</small>'; cv.parentElement.appendChild(ld);
-    const files = ['assets', ...new Set(Object.values(CHAR).map(c => c.file))], got = {}, tot = {};
-    const loader = new GLTFLoader(); this.gl = {};
-    await Promise.all(files.map(f => new Promise((res, rej) => loader.load(`${MODELS_DIR}${f}.glb?v=3`, g => { this.gl[f] = g; res(); }, x => {
+    this.ld = ld; const files = ['assets', ...this.filesForZone()], got = {}, tot = {};
+    const loader = this.loader = new GLTFLoader(); this.gl = {}; this.loading = {};
+    await Promise.all(files.map(f => new Promise((res, rej) => loader.load(`${MODELS_DIR}${f}.glb?v=4`, g => { this.gl[f] = g; res(); }, x => {
       got[f] = x.loaded; tot[f] = x.total || 6e5; const a = Object.values(got).reduce((s, v) => s + v, 0), b = files.reduce((s, k) => s + (tot[k] || 6e5), 0);
       ld.querySelector('i').style.width = Math.min(100, a / b * 100) + '%'; ld.querySelector('small').textContent = `Loading the valley… ${(a / 1e6).toFixed(1)} / ${(b / 1e6).toFixed(1)} MB`;
     }, rej))));
@@ -108,8 +123,38 @@ const R3 = {
       }
       o.material = swap.get(m);
     });
-    this.buildGround(); this.buildScenery(); this.buildProps();
+    this.world = new THREE.Group(); sc.add(this.world);
+    this.buildWorld();
     this.buildMarkers();
+    ld.classList.add('done'); setTimeout(() => ld.remove(), 700);
+  },
+  // model files needed for the current zone: the hero, its villagers and its creatures
+  filesForZone() {
+    const z = Sim.s.zoneId, keys = new Set(['warrior', 'horse']);
+    for (const k in NPCS) if (zoneOf(NPCS[k]) === z && LOOK[k]) keys.add(LOOK[k].m);
+    for (const k in AREAS) { const a = AREAS[k]; if (zoneOf(a) !== z) continue; for (const sp of a.spawns || []) if (LOOK[sp[0]]) keys.add(LOOK[sp[0]].m); if (a.boss && LOOK[a.boss[0]]) keys.add(LOOK[a.boss[0]].m); }
+    return [...new Set([...keys].map(k => CHAR[k].file))];
+  },
+  loadModel(f) {
+    if (this.gl[f] || this.loading[f]) return this.loading[f]; this.loading[f] = new Promise(res => this.loader.load(`${MODELS_DIR}${f}.glb?v=4`, g => { this.gl[f] = g; res(); }, undefined, () => res()));
+    return this.loading[f];
+  },
+  look() { return ZONES[Sim.s.zoneId].look; },
+  buildWorld() {
+    const L = this.look(); this.scene.fog.color.set(L.fog); this.sky.material.uniforms.top.value.set(L.skyTop); this.sky.material.uniforms.bot.value.set(L.skyBot);
+    this.spin = []; this.fires = []; this.decoUnits = []; this.ghosts = []; this.trees = []; this.treeAt = new Map();
+    this.buildGround(); this.buildScenery(); this.buildProps();
+  },
+  // a new zone: clear the old world and build the new one; models load in the background
+  async onZone() {
+    for (const id of [...this.views.keys()]) this.dropView(id);
+    for (const u of this.decoUnits || []) u.mixer.stopAllAction();
+    for (const g of this.ghosts || []) if (g.mesh) this.scene.remove(g.mesh); this.ghosts = [];
+    this.scene.remove(this.world); this.world.traverse(o => { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); });
+    this.world = new THREE.Group(); this.scene.add(this.world);
+    const ld = document.createElement('div'); ld.className = 'load3d'; ld.innerHTML = `<b>${ZONES[Sim.s.zoneId].name}</b><div class="lbar"><i style="width:30%"></i></div><small>The caravan rolls on…</small>`; this.cv.parentElement.appendChild(ld);
+    await Promise.all(this.filesForZone().map(f => this.loadModel(f)));
+    ld.querySelector('i').style.width = '100%'; this.buildWorld(); this.cam.x = Sim.player().x; this.cam.y = Sim.player().y; this.camD = 0;
     ld.classList.add('done'); setTimeout(() => ld.remove(), 700);
   },
 
@@ -136,18 +181,18 @@ const R3 = {
   // ---------- ground: one painted texture for the whole valley ----------
   buildGround() {
     const z = Sim.s.zone, T = 8, cv = document.createElement('canvas'); cv.width = z.W * T; cv.height = z.H * T; const x = cv.getContext('2d');
-    x.fillStyle = '#5f9a3a'; x.fillRect(0, 0, cv.width, cv.height);
+    const L = this.look(); x.fillStyle = L.grass; x.fillRect(0, 0, cv.width, cv.height);
     const blobs = (test, col, r, a = 1) => { x.fillStyle = col; x.globalAlpha = a; x.beginPath(); for (let ty = 0; ty < z.H; ty++) for (let tx = 0; tx < z.W; tx++) if (test(ty * z.W + tx)) { x.moveTo((tx + 0.5 + r) * T, (ty + 0.5) * T); x.arc((tx + 0.5) * T, (ty + 0.5) * T, r * T, 0, 7); } x.fill(); x.globalAlpha = 1; };
     const rnd = rngFrom(7); for (let k = 0; k < 900; k++) { x.fillStyle = rnd() < 0.5 ? 'rgba(120,160,70,.25)' : 'rgba(60,100,40,.25)'; x.beginPath(); x.arc(rnd() * cv.width, rnd() * cv.height, 6 + rnd() * 26, 0, 7); x.fill(); }
-    for (const [k, col] of [['dirt', '#8c6e47'], ['dead', '#6b6150']]) { blobs(i => z.terr[i] === k, col, 1.1, 0.45); blobs(i => z.terr[i] === k, col, 0.8); }
-    blobs(i => z.obs[i] === OB.MOUNTAIN, '#6f6a5c', 1.0);
-    blobs(i => z.road[i], '#a38c68', 1.0, 0.5); blobs(i => z.road[i], '#b09a74', 0.72);
+    for (const k of ['dirt', 'dead', 'ash', 'rift']) if (L[k]) { blobs(i => z.terr[i] === k, L[k], 1.1, 0.45); blobs(i => z.terr[i] === k, L[k], 0.8); }
+    blobs(i => z.obs[i] === OB.MOUNTAIN, L.mountain, 1.0);
+    blobs(i => z.road[i], L.road, 1.0, 0.5); blobs(i => z.road[i], L.road, 0.72);
     blobs(i => z.obs[i] === OB.WATER, '#33505e', 1.2, 0.6); blobs(i => z.obs[i] === OB.WATER, '#2a4658', 0.9);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const gm = new THREE.MeshLambertMaterial({ map: tex }); addNoise(gm, ...NOISE.ground);
-    const g = new THREE.Mesh(new THREE.PlaneGeometry(z.W, z.H), gm); g.rotation.x = -Math.PI / 2; g.position.set(z.W / 2, 0, z.H / 2); g.receiveShadow = true; g.renderOrder = -2; this.scene.add(g);
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(z.W, z.H), gm); g.rotation.x = -Math.PI / 2; g.position.set(z.W / 2, 0, z.H / 2); g.receiveShadow = true; g.renderOrder = -2; this.world.add(g);
     const om = new THREE.MeshLambertMaterial({ color: 0x5d5a4e });
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), om); outer.rotation.x = -Math.PI / 2; outer.position.set(z.W / 2, -0.03, z.H / 2); outer.renderOrder = -1; this.scene.add(outer);
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), om); outer.rotation.x = -Math.PI / 2; outer.position.set(z.W / 2, -0.03, z.H / 2); outer.renderOrder = -1; this.world.add(outer);
     // the lake: a shiny layer whose edge follows the water tiles
     const mk = document.createElement('canvas'); mk.width = z.W * 4; mk.height = z.H * 4; const m = mk.getContext('2d'); m.fillStyle = '#000'; m.fillRect(0, 0, mk.width, mk.height); m.fillStyle = '#fff';
     let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
@@ -157,7 +202,7 @@ const R3 = {
       const wm = new THREE.MeshStandardMaterial({ color: 0x3a6f8c, roughness: 0.06, metalness: 0.35, transparent: true, alphaMap: at, opacity: 0.92, envMapIntensity: 1.2 });
       const bx0 = x0 - 2, by0 = y0 - 2, bx1 = x1 + 3, by1 = y1 + 3, wg = new THREE.PlaneGeometry(bx1 - bx0, by1 - by0), uv = wg.attributes.uv;
       for (let i = 0; i < uv.count; i++) { uv.setXY(i, (bx0 + uv.getX(i) * (bx1 - bx0)) / z.W, 1 - (by0 + (1 - uv.getY(i)) * (by1 - by0)) / z.H); }
-      const wmesh = new THREE.Mesh(wg, wm); wmesh.rotation.x = -Math.PI / 2; wmesh.position.set((bx0 + bx1) / 2, 0.04, (by0 + by1) / 2); this.scene.add(wmesh);
+      const wmesh = new THREE.Mesh(wg, wm); wmesh.rotation.x = -Math.PI / 2; wmesh.position.set((bx0 + bx1) / 2, 0.04, (by0 + by1) / 2); this.world.add(wmesh);
     }
   },
 
@@ -191,19 +236,19 @@ const R3 = {
     const depth = new Int16Array(z.W * z.H).fill(-1), q = [];
     for (let i = 0; i < z.W * z.H; i++) if (z.obs[i] !== OB.MOUNTAIN) { depth[i] = 0; q.push(i); }
     for (let h = 0; h < q.length; h++) { const i = q[h], x = i % z.W, y = (i / z.W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= z.W || yy >= z.H) continue; const j = yy * z.W + xx; if (depth[j] < 0) { depth[j] = depth[i] + 1; q.push(j); } } }
-    const stoneCol = () => new THREE.Color().setHSL(0.09 + rnd() * 0.04, 0.06 + rnd() * 0.06, 0.5 + rnd() * 0.12), snowCol = () => new THREE.Color(1.5, 1.52, 1.6);
+    const warm = !this.look().snow, stoneCol = () => new THREE.Color().setHSL(warm ? 0.04 + rnd() * 0.04 : 0.09 + rnd() * 0.04, warm ? 0.14 + rnd() * 0.08 : 0.06 + rnd() * 0.06, warm ? 0.44 + rnd() * 0.1 : 0.5 + rnd() * 0.12), snowCol = () => new THREE.Color(1.5, 1.52, 1.6);
     for (let y = 0; y < z.H; y++) for (let x = 0; x < z.W; x++) {
       const i = y * z.W + x, o = z.obs[i];
       if (o === OB.MOUNTAIN) {
         const d = Math.max(1, depth[i]); if (d > 3 && rnd() < 0.45) continue;
-        const s = 1.2 + Math.min(d, 7) * 0.75 + rnd() * 0.8; const snow = y < 12 && rnd() < 0.8 && d > 1;
+        const s = 1.2 + Math.min(d, 7) * 0.75 + rnd() * 0.8; const snow = this.look().snow && y < 12 && rnd() < 0.8 && d > 1;
         put('rock' + (i % 3), x + 0.5 + (rnd() - 0.5) * 0.6, y + 0.5 + (rnd() - 0.5) * 0.6, s, s * (0.9 + rnd() * 0.7), rnd() * 6.28, snow ? snowCol() : stoneCol(), d < 3);
       } else if (o === OB.ROCK) put('rock' + (i % 3), x + 0.5, y + 0.6, 0.45 + rnd() * 0.25, 0.4 + rnd() * 0.2, rnd() * 6.28, stoneCol());
-      else if (o === OB.NONE && !z.road[i] && z.terr[i] === 'grass') { for (let k = 0; k < 2; k++) if (rnd() < 0.4) put('tuft', x + rnd(), y + rnd(), 0.55 + rnd() * 0.35, 0.5 + rnd() * 0.4, rnd() * 6.28, new THREE.Color(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4), false); }
+      else if (o === OB.NONE && !z.road[i] && (z.terr[i] === 'grass' || (z.terr[i] === 'dirt' && rnd() < 0.3))) { for (let k = 0; k < 2; k++) if (rnd() < 0.4) put('tuft', x + rnd(), y + rnd(), 0.55 + rnd() * 0.35, 0.5 + rnd() * 0.4, rnd() * 6.28, new THREE.Color(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4), false); }
       else if (o === OB.TREE) {
-        const t = z.terr[i], r = rnd(); const kind = t === 'dead' ? (r < 0.75 ? 'dead' : 'pine') : t === 'dirt' ? (r < 0.55 ? 'pine' : 'oak') : (r < 0.55 ? 'oak' : 'pine');
+        const t = z.terr[i], r = rnd(); const kind = t === 'dead' || t === 'ash' || t === 'rift' ? (r < 0.75 ? 'dead' : 'pine') : t === 'dirt' ? (r < 0.55 ? 'pine' : 'oak') : (r < 0.55 ? 'oak' : 'pine');
         const s = 0.95 + rnd() * 0.45; let col = new THREE.Color(1, 1, 1);
-        if (kind === 'oak' && rnd() < 0.12) col = new THREE.Color(1.9, 1.05, 0.45); else if (kind !== 'dead') col.setScalar(0.85 + rnd() * 0.3);
+        if (kind === 'oak' && rnd() < this.look().autumn) col = new THREE.Color(1.9, 1.05, 0.45); else if (kind !== 'dead') col.setScalar(0.85 + rnd() * 0.3);
         const tx = x + 0.5 + (rnd() - 0.5) * 0.35, ty = y + 0.6 + (rnd() - 0.5) * 0.3;
         const c = put(kind, tx, ty, s, s * (0.9 + rnd() * 0.25), rnd() * 6.28, col); const it = c.items[c.items.length - 1]; it.tree = true;
       }
@@ -212,7 +257,7 @@ const R3 = {
     for (let k = 0; k < 420; k++) {
       const side = k % 4, t = rnd(); let x, y; const off = 3 + rnd() * 10;
       if (side === 0) { x = -off; y = t * z.H; } else if (side === 1) { x = z.W + off; y = t * z.H; } else if (side === 2) { x = t * z.W; y = -off; } else { x = t * z.W; y = z.H + off; }
-      const s = 6 + rnd() * 6; put('rock' + (k % 3), x, y, s, s * (1 + rnd() * 0.6), rnd() * 6.28, (side === 2) ? snowCol() : stoneCol(), false);
+      const s = 6 + rnd() * 6; put('rock' + (k % 3), x, y, s, s * (1 + rnd() * 0.6), rnd() * 6.28, (side === 2 && this.look().snow) ? snowCol() : stoneCol(), false);
     }
     const geoOf = k => k === 'oak' ? G.oak : k === 'pine' ? G.pine : k === 'dead' ? G.dead : k === 'tuft' ? G.tuft : G.rocks[+k.slice(4)];
     const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
@@ -223,7 +268,7 @@ const R3 = {
         m4.compose(pos.set(it.x, 0, it.y), qt.setFromAxisAngle(up, it.rot), scl.set(it.sx, it.sy, it.sx)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, it.color);
         if (it.tree) { const tr = { mesh, i, m: m4.clone(), x: it.x, y: it.y, geo: geoOf(c.kind), col: it.color, hidden: false }; this.trees.push(tr); const key = Math.floor(it.x) + ',' + Math.floor(it.y); this.treeAt.set(key, [...(this.treeAt.get(key) || []), tr]); }
       });
-      mesh.computeBoundingSphere(); this.scene.add(mesh);
+      mesh.computeBoundingSphere(); this.world.add(mesh);
     }
     this.ghosts = [];
   },
@@ -234,13 +279,13 @@ const R3 = {
     const z = Sim.s.zone; this.spin = []; this.fires = [];
     for (const p of z.props) {
       if (!p.m3) continue; const o = this.cloneAsset(p.m3); if (!o) continue;
-      o.scale.setScalar(p.s); o.rotation.y = p.rot || 0; o.position.set(p.x, 0, p.y - p.fd / 2); this.scene.add(o);
-      if (p.m3 === 'windmill') { const b = this.cloneAsset('windmill_blades'); b.scale.setScalar(p.s); const off = new THREE.Vector3(0, 6.6, 2.62).multiplyScalar(p.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), o.rotation.y); b.position.copy(o.position).add(off); b.rotation.y = o.rotation.y; this.scene.add(b); this.spin.push(b); }
+      o.scale.setScalar(p.s); o.rotation.y = p.rot || 0; o.position.set(p.x, 0, p.y - p.fd / 2); this.world.add(o);
+      if (p.m3 === 'windmill') { const b = this.cloneAsset('windmill_blades'); b.scale.setScalar(p.s); const off = new THREE.Vector3(0, 6.6, 2.62).multiplyScalar(p.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), o.rotation.y); b.position.copy(o.position).add(off); b.rotation.y = o.rotation.y; this.world.add(b); this.spin.push(b); }
     }
     for (const d of z.decos || []) {
-      if (d.m3 === 'horse') { const u = this.spawnUnit('horse', {}); u.g.position.set(d.x, 0, d.y); u.g.rotation.y = d.rot; this.playAnim(u, 'eat'); this.decoUnits = [...(this.decoUnits || []), u]; continue; }
-      const o = this.cloneAsset(d.m3); if (!o) continue; o.scale.setScalar(d.s); o.rotation.y = d.rot; o.position.set(d.x, 0, d.y); this.scene.add(o);
-      if (d.m3 === 'campfire') { const l = new THREE.PointLight(0xff8a3a, 6, 9, 1.6); l.position.set(d.x, 1.0, d.y); this.scene.add(l); this.fires.push(l); }
+      if (d.m3 === 'horse') { if (!this.gl.horse) continue; const u = this.spawnUnit('horse', {}); this.scene.remove(u.g); this.world.add(u.g); u.g.position.set(d.x, 0, d.y); u.g.rotation.y = d.rot; this.playAnim(u, 'eat'); this.decoUnits.push(u); continue; }
+      const o = this.cloneAsset(d.m3); if (!o) continue; o.scale.setScalar(d.s); o.rotation.y = d.rot; o.position.set(d.x, 0, d.y); this.world.add(o);
+      if (d.m3 === 'campfire') { const l = new THREE.PointLight(0xff8a3a, 6, 9, 1.6); l.position.set(d.x, 1.0, d.y); this.world.add(l); this.fires.push(l); }
     }
   },
 
@@ -270,8 +315,8 @@ const R3 = {
   lookOf(e) { return e.kind === 'player' ? LOOK.player : e.kind === 'npc' ? LOOK[e.key] : e.kind === 'mob' ? LOOK[e.type] : null; },
   viewFor(e) {
     let v = this.views.get(e.id); if (v) return v;
-    if (e.kind === 'node') { const o = this.cloneAsset('crate'); o.scale.setScalar(0.55); this.scene.add(o); v = { e, node: o, tag: this.makeTag(e) }; }
-    else { const L = this.lookOf(e); if (!L) return null; const u = this.spawnUnit(L.m, L); v = { e, u, L, tag: this.makeTag(e), px: e.x, py: e.y, spd: 0, hp: e.hp, deadShown: false, hitT: 0 };
+    if (e.kind === 'node') { const o = this.cloneAsset(e.m3 || 'crate'); o.scale.setScalar(e.m3 ? 0.3 : 0.55); this.scene.add(o); v = { e, node: o, tag: this.makeTag(e) }; }
+    else { const L = this.lookOf(e); if (!L) return null; if (!this.gl[CHAR[L.m].file]) { this.loadModel(CHAR[L.m].file); return null; } const u = this.spawnUnit(L.m, L); v = { e, u, L, tag: this.makeTag(e), px: e.x, py: e.y, spd: 0, hp: e.hp, deadShown: false, hitT: 0 };
       u.heading = e.kind === 'npc' ? 0 : (e.facing < 0 ? -Math.PI / 2 : Math.PI / 2); this.playAnim(u, 'idle'); if (u.cur) u.cur.time = Math.random() * 2; }
     this.views.set(e.id, v); return v;
   },

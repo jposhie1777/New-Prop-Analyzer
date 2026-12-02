@@ -19,6 +19,7 @@ const ABILITIES = {
   shout:   { name: 'Battle Shout', icon: '📯', lvl: 2, cost: 10, cd: 0, kind: 'buff', buff: 'shout', train: 20, desc: 'Raises your attack power for 2 minutes.' },
   rend:    { name: 'Rend', icon: '🩸', lvl: 4, cost: 10, cd: 0, range: 1.7, kind: 'dot', dot: 'rend', train: 60, desc: 'Wounds the target, causing bleed damage over 12 seconds.' },
   thunder: { name: 'Thunder Clap', icon: '⚡', lvl: 6, cost: 20, cd: 6, kind: 'aoe', radius: 3.2, mult: 0.6, bonus: 10, perLvl: 2, slow: 0.5, train: 150, desc: 'Blasts nearby enemies, dealing damage and slowing them.' },
+  intimidate: { name: 'Intimidating Shout', icon: '😨', lvl: 7, cost: 25, cd: 60, kind: 'fear', radius: 6, train: 220, desc: 'Up to 4 nearby enemies (never your target or elites) cower in fear for 8 seconds. Hitting one breaks its fear.' },
   victory: { name: 'Victory Rush', icon: '🏆', lvl: 8, cost: 0, cd: 0, range: 1.7, kind: 'victory', mult: 0.8, heal: 0.2, train: 300, desc: 'Usable for 20 seconds after you defeat an enemy: strike and heal 20% of your health.' },
   shieldwall: { name: 'Shield Block', icon: '🛡️', lvl: 10, cost: 15, cd: 20, kind: 'buff', buff: 'block', offGcd: true, train: 500, desc: 'Halves the damage you take for 6 seconds.' },
 };
@@ -29,6 +30,7 @@ const BUFFS = {
   slow:  { name: 'Slowed', icon: '🐌', dur: 6, speed: 0.55 },
   stun:  { name: 'Stunned', icon: '💫', dur: 1.2 },
   victory: { name: 'Victorious', icon: '🏆', dur: 20 },
+  fear: { name: 'Feared', icon: '😨', dur: 8 },
   web:   { name: 'Webbed', icon: '🕸️', dur: 3, speed: 0.15 },
   poison: { name: 'Poison', icon: '🧪', dur: 9, tick: 3, dmg: lvl => 3 + lvl * 2 },
   wellfed: { name: 'Well Fed', icon: '🍖', dur: 600, sta: 3 },
@@ -72,8 +74,8 @@ const CONSUMABLES = {
   bread: { name: 'Honey Bread', icon: '🍞', food: true, price: 10, sell: 2, desc: 'Eat out of combat to recover health quickly; grants Well Fed (+3 Stamina) for 10 minutes.' },
 };
 
-const XP_NEXT = [0, 400, 900, 1500, 2200, 3000, 3900, 4900, 6000, 7200, 8500, 10000];
-const MAX_LEVEL = 10; // this zone's cap; later zones raise it
+const XP_NEXT = [0, 400, 900, 1500, 2200, 3000, 3900, 4900, 6000, 7200, 9000, 9800, 10600, 11400, 12200, 13000, 13800, 14600, 15400, 16200];
+const MAX_LEVEL = 20;
 
 // ===== The starting zone: Thornvale =====
 const NPCS = {
@@ -203,12 +205,108 @@ Object.assign(BUFFS, {
 });
 // painted icons for skills, talents and bar items (falls back to the emoji when there is none)
 const ICON_ART = new Set(['strike', 'charge', 'shout', 'rend', 'thunder', 'victory', 'shieldwall', 'hamstring', 'cleave', 'demoshout', 'whirlwind', 'recklessness', 'sweeping', 'execute', 'bladestorm', 'mortal', 'bloodthirst', 'deathwish', 'revenge', 'shieldslam', 'laststand', 'concussion', 'wall',
-  'cruelty', 'impstrike', 'deepwounds', 'twohand', 'imprend', 'impale', 'weaponmastery', 'unbridled', 'boomingvoice', 'enrage', 'bloodcraze', 'flurry', 'rampage', 'toughness', 'shieldspec', 'anticipation', 'impthunder', 'vitality', 'defiance', 'impblock', 'shieldmastery', 'potion', 'bread', 'battletrance', 'frenzy']);
+  'cruelty', 'impstrike', 'deepwounds', 'twohand', 'imprend', 'impale', 'weaponmastery', 'unbridled', 'boomingvoice', 'enrage', 'bloodcraze', 'flurry', 'rampage', 'toughness', 'shieldspec', 'anticipation', 'impthunder', 'vitality', 'defiance', 'impblock', 'shieldmastery', 'potion', 'bread', 'battletrance', 'frenzy', 'intimidate']);
 const ICON_ALIAS = {};
-const ICON_FOR_BUFF = { shout: 'shout', block: 'shieldwall', rend: 'rend', laststand: 'laststand', sweeping: 'sweeping', bladestorm: 'bladestorm', deathwish: 'deathwish', reckless: 'recklessness', enrage: 'enrage', flurry: 'flurry', wall: 'wall', hamstring: 'hamstring', demo: 'demoshout', deepwounds: 'deepwounds', revengeok: 'revenge', victory: 'victory' };
+const ICON_FOR_BUFF = { shout: 'shout', block: 'shieldwall', rend: 'rend', laststand: 'laststand', sweeping: 'sweeping', bladestorm: 'bladestorm', deathwish: 'deathwish', reckless: 'recklessness', enrage: 'enrage', flurry: 'flurry', wall: 'wall', hamstring: 'hamstring', demo: 'demoshout', fear: 'intimidate', deepwounds: 'deepwounds', revengeok: 'revenge', victory: 'victory' };
 // Gear roles: which stats each kind of gear rolls
 const STAT_NAME = { str: 'Strength', sta: 'Stamina', agi: 'Agility', armor: 'Armor', crit: 'Critical strike', hit: 'Hit', haste: 'Haste', dodge: 'Dodge', parry: 'Parry', block: 'Block chance', blockv: 'Block value' };
 const PCT_STATS = ['crit', 'hit', 'haste', 'dodge', 'parry', 'block'];
 const ROLE = { tank: { name: 'Tank', icon: '🛡️', color: '#6fb8ff', main: 'sta', secondary: ['dodge', 'parry', 'block'] }, dps: { name: 'Damage', icon: '⚔️', color: '#ff9a6a', main: 'str', secondary: ['crit', 'hit', 'haste'] } };
 const ROLE_SUFFIX = { tank: { sta: 'of the Bulwark', dodge: 'of Evasion', parry: 'of the Sentinel', block: 'of the Wall' }, dps: { str: 'of the Bear', crit: 'of Slaying', hit: 'of Precision', haste: 'of Fury' } };
 ITEM_NAMES.twohand = ['Greatsword', 'Greataxe', 'Warhammer', 'Claymore'];
+
+// ===================== Zones =====================
+// Everything above belongs to Thornvale unless it says otherwise; Emberreach adds its own areas, villagers, creatures and quests.
+const ZONES = {
+  thornvale: { name: 'Thornvale', levels: '1–10', town: 'town', spawn: [63, 88], arrive: [76.5, 86.5],
+    look: { grass: '#5f9a3a', dirt: '#8c6e47', dead: '#6b6150', road: '#b09a74', mountain: '#6f6a5c', leaf: '#4f8030', autumn: 0.12, snow: true, fog: 0xcfdde8, skyTop: 0x6f9bd0, skyBot: 0xdfe7ee } },
+  emberreach: { name: 'Emberreach', levels: '10–20', town: 'fort', spawn: [31.5, 88.5], arrive: [24, 89],
+    look: { grass: '#8d9444', dirt: '#93704a', dead: '#5f5649', ash: '#5c5852', rift: '#4b3466', road: '#ab8f69', mountain: '#6f5a4d', leaf: '#7f8f36', autumn: 0.55, snow: false, fog: 0xdccbb4, skyTop: 0x8aa0c6, skyBot: 0xead6bb } },
+};
+const zoneOf = o => (o && o.zone) || 'thornvale';
+for (const k in AREAS) AREAS[k].zone = AREAS[k].zone || 'thornvale';
+for (const k in NPCS) NPCS[k].zone = NPCS[k].zone || 'thornvale';
+
+Object.assign(AREAS, {
+  fort:      { zone: 'emberreach', name: 'Fort Dawnwatch', x: 30, y: 84, r: 11, safe: true },
+  ashfields: { zone: 'emberreach', name: 'The Ashfields', x: 60, y: 79, r: 13, spawns: [['cinderfox', 8, 10, 12], ['ashbull', 6, 11, 12]] },
+  warcamp:   { zone: 'emberreach', name: 'Skarn Warcamp', x: 98, y: 82, r: 13, spawns: [['raider', 8, 12, 14], ['skullsplitter', 4, 13, 15], ['shaman', 3, 13, 15]], boss: ['gorrak', 16, 104, 80] },
+  hollowmere: { zone: 'emberreach', name: 'Hollowmere Ruins', x: 34, y: 38, r: 12, spawns: [['shade', 8, 14, 16], ['wailer', 5, 15, 17]] },
+  fungal:    { zone: 'emberreach', name: 'Fungal Hollow', x: 74, y: 44, r: 11, spawns: [['croaker', 8, 15, 17]], boss: ['mycelid', 17, 78, 40] },
+  rift:      { zone: 'emberreach', name: 'The Ashen Rift', x: 103, y: 33, r: 13, spawns: [['fiend', 8, 17, 19], ['voidling', 5, 18, 19]] },
+  peak:      { zone: 'emberreach', name: 'Cinder Peak', x: 110, y: 13, r: 6, boss: ['cindermaw', 20, 111, 12] },
+  sootmere:  { zone: 'emberreach', name: 'Sootmere', x: 55, y: 58, r: 6 },
+});
+Object.assign(NPCS, {
+  jory:   { name: 'Caravan Master Jory', title: 'Caravans to Emberreach', art: 'heroes/dune_0.webp', portrait: 'portraits/hero_dune_0.webp', x: 77.5, y: 84.5, role: 'travel', dest: 'emberreach', minLvl: 9, greet: 'The road east runs through ash and worse. My wagons leave whenever you are ready.' },
+  hale:   { zone: 'emberreach', name: 'Commander Hale', title: 'Commander of Dawnwatch', art: 'heroes/iron_0.webp', portrait: 'portraits/hero_iron_0.webp', x: 30, y: 80.5, greet: 'Dawnwatch holds the line, barely. Every sword counts out here.' },
+  vorna:  { zone: 'emberreach', name: 'Sergeant Vorna', title: 'Warrior Trainer', art: 'heroes/iron_1.webp', portrait: 'portraits/hero_iron_1.webp', x: 35.5, y: 86.5, role: 'trainer', greet: 'Bram sent you? Then let us see if he taught you anything.' },
+  oswin:  { zone: 'emberreach', name: 'Quartermaster Oswin', title: 'Supplies', art: 'heroes/dwarf_1.webp', portrait: 'portraits/hero_dwarf_1.webp', x: 25.5, y: 87.5, role: 'vendor', greet: 'Bread, draughts and a fair price. The Skarn don\'t offer either.' },
+  tobias: { zone: 'emberreach', name: 'Tobias Ashbrew', title: 'Innkeeper', art: 'heroes/dwarf_2.webp', portrait: 'portraits/hero_dwarf_2.webp', x: 25, y: 82.6, role: 'inn', greet: 'Welcome to the Last Ember. Sit, rest, the ale is mostly ale.' },
+  mira:   { zone: 'emberreach', name: 'Scout Mira', title: 'Ranger of the Reach', art: 'heroes/sylvan_1.webp', portrait: 'portraits/hero_sylvan_1.webp', x: 38, y: 80, greet: 'I have walked every ridge in this valley. Most of them want you dead.' },
+  elric:  { zone: 'emberreach', name: 'Brother Elric', title: 'Priest of the Dawn', art: 'heroes/grave_2.webp', portrait: 'portraits/hero_grave_2.webp', x: 33.5, y: 79.5, greet: 'The dead do not rest in Emberreach. Something keeps them awake.' },
+  wynn:   { zone: 'emberreach', name: 'Caravan Master Wynn', title: 'Caravans to Thornvale', art: 'heroes/dune_1.webp', portrait: 'portraits/hero_dune_1.webp', x: 21.5, y: 88.5, role: 'travel', dest: 'thornvale', greet: 'Homesick for green fields? The wagons go back to Brightwater whenever you like.' },
+});
+Object.assign(MOBS, {
+  cinderfox: { name: 'Cinder Fox', art: 'units/direwolver.webp', h: 1.3, hp: 42, hpL: 16, dmg: 4, dmgL: 1.6, speed: 4.4, aggro: 6, swing: 1.8, loot: 'beast' },
+  ashbull:   { name: 'Ashhorn Bull', art: 'units/boar.webp', h: 1.6, hp: 52, hpL: 18, dmg: 4.5, dmgL: 1.7, speed: 3.8, aggro: 5, swing: 2.2, loot: 'beast' },
+  raider:    { name: 'Skarn Raider', art: 'units/goblin.webp', h: 1.8, hp: 52, hpL: 18, dmg: 5, dmgL: 1.9, speed: 4.0, aggro: 7, swing: 2.0, loot: 'orc' },
+  skullsplitter: { name: 'Skarn Skullsplitter', art: 'units/orcwarrior.webp', h: 2.0, hp: 58, hpL: 20, dmg: 5.5, dmgL: 2.0, speed: 3.8, aggro: 7, swing: 2.2, loot: 'orc' },
+  shaman:    { name: 'Skarn Firecaller', art: 'units/shaman.webp', h: 1.9, hp: 46, hpL: 17, dmg: 6, dmgL: 2.1, speed: 3.8, aggro: 8, swing: 2.4, loot: 'orc' },
+  gorrak:    { name: 'Warchief Gorrak', art: 'units/greattroll.webp', h: 3.0, hp: 200, hpL: 45, dmg: 9, dmgL: 3, speed: 3.8, aggro: 8, swing: 2.4, loot: 'orc', elite: true, enrage: 0.3 },
+  shade:     { name: 'Restless Shade', art: 'units/spectre.webp', h: 1.9, hp: 48, hpL: 18, dmg: 5.5, dmgL: 2.0, speed: 3.8, aggro: 6, swing: 2.0, loot: 'undead' },
+  wailer:    { name: 'Wailing Skull', art: 'units/wraith.webp', h: 1.9, hp: 44, hpL: 17, dmg: 6, dmgL: 2.2, speed: 4.2, aggro: 7, swing: 1.9, loot: 'undead' },
+  croaker:   { name: 'Bog Croaker', art: 'units/necrophage.webp', h: 1.5, hp: 60, hpL: 20, dmg: 5.5, dmgL: 2.1, speed: 3.8, aggro: 6, swing: 2.0, loot: 'beast', poison: 0.25 },
+  mycelid:   { name: 'The Mycelid King', art: 'units/woseshaman.webp', h: 3.0, hp: 240, hpL: 48, dmg: 9.5, dmgL: 3.1, speed: 3.2, aggro: 8, swing: 2.3, loot: 'fungal', elite: true, poison: 0.4 },
+  fiend:     { name: 'Rift Fiend', art: 'units/scorcher.webp', h: 2.0, hp: 62, hpL: 21, dmg: 6, dmgL: 2.2, speed: 4.0, aggro: 7, swing: 2.0, loot: 'demon' },
+  voidling:  { name: 'Voidling', art: 'units/darksorcerer.webp', h: 1.8, hp: 50, hpL: 19, dmg: 6.5, dmgL: 2.3, speed: 4.2, aggro: 8, swing: 1.8, loot: 'demon' },
+  cindermaw: { name: 'Cindermaw the Ashen', art: 'units/dragon.webp', h: 4.0, hp: 320, hpL: 60, dmg: 12, dmgL: 3.6, speed: 3.4, aggro: 10, swing: 2.6, loot: 'demon', elite: true, enrage: 0.3 },
+});
+Object.assign(JUNK, {
+  orc: [{ n: 'Skarn War Bead', v: 12 }, { n: 'Crude Totem', v: 9 }, { n: 'Bloodied Tusk', v: 11 }],
+  undead: [{ n: 'Grave Dust', v: 8 }, { n: 'Tarnished Locket', v: 16 }, { n: 'Rotted Shroud', v: 6 }],
+  demon: [{ n: 'Smouldering Horn', v: 14 }, { n: 'Pinch of Void Ash', v: 12 }],
+  fungal: [{ n: 'Glowing Spore', v: 10 }, { n: 'Mycelid Cap', v: 13 }],
+});
+const ITEM_ADJ_HI = { 0: ['Scorched', 'Ashen'], 1: ['Frontier', 'Dawnwatch'], 2: ['Emberforged', 'Ashguard', 'Reachwarden\'s'], 3: ['Cinderborn', 'Dawnwatch Champion\'s', 'Skarnbane'], 4: ['Riftforged', 'Cindermaw'] };
+Object.assign(QUESTS, {
+  q20: { name: 'The Road East', giver: 'jory', turnin: 'hale', lvl: 9, xp: 600, gold: 10, kind: 'talk',
+    text: 'Fort Dawnwatch in Emberreach is begging for swords. Ride east with my caravan and report to Commander Hale.', done: 'Thornvale sent us a fighter? About time.' },
+  q21: { name: 'Ash and Ember', giver: 'hale', turnin: 'hale', lvl: 10, xp: 2600, gold: 50, kind: 'kill', mob: 'cinderfox', n: 10, reward: 'hands',
+    text: 'Cinder foxes have grown bold in the Ashfields east of the fort. They tear at our supply wagons. Kill 10 of them.', done: 'The wagons roll easier already. Well fought.' },
+  q22: { name: 'Horns for the Forge', giver: 'oswin', turnin: 'oswin', lvl: 11, xp: 2800, gold: 55, kind: 'collect', item: 'Ashhorn Horn', n: 6, mob: 'ashbull', chance: 0.6, reward: 'weapon',
+    text: 'Ashhorn bull horn makes the best hilts on the frontier. Bring me 6 and I\'ll forge you something worth carrying.', done: 'Fine horns. As promised, take your pick.' },
+  q23: { name: 'The Skarn Threat', giver: 'hale', turnin: 'hale', lvl: 12, xp: 3200, gold: 70, kind: 'kill', mob: 'raider', n: 10, req: ['q21'],
+    text: 'The Skarn orcs have built a warcamp in the east. Their raiders hit our patrols daily. Cut down 10 Skarn Raiders.', done: 'That will rattle the warcamp. Good.' },
+  q24: { name: 'Breaking Skulls', giver: 'vorna', turnin: 'vorna', lvl: 13, xp: 3400, gold: 75, kind: 'kill', mob: 'skullsplitter', n: 6, req: ['q23'], reward: 'chest',
+    text: 'The Skullsplitters are the warcamp\'s veterans. Show them what a Thornvale warrior can do: six of them.', done: 'Hah! Bram trained you well. Take this armour; you have earned it.' },
+  q25: { name: 'Silence the Firecallers', giver: 'mira', turnin: 'mira', lvl: 13, xp: 3400, gold: 75, kind: 'kill', mob: 'shaman', n: 5, req: ['q23'], reward: 'head',
+    text: 'Skarn Firecallers bless every raid with fire. Without them the orcs lose their nerve. Kill 5.', done: 'The fires in the warcamp burn lower tonight.' },
+  q26: { name: 'Warchief Gorrak', giver: 'hale', turnin: 'hale', lvl: 15, xp: 5200, gold: 150, kind: 'kill', mob: 'gorrak', n: 1, req: ['q24', 'q25'], reward: 'weapon',
+    text: 'Warchief Gorrak leads the Skarn from the heart of the warcamp. He is huge and he is cruel. End him, and the warband breaks.', done: 'Gorrak is dead! Dawnwatch will sing of this.' },
+  q27: { name: 'The Restless Dead', giver: 'elric', turnin: 'elric', lvl: 14, xp: 3600, gold: 80, kind: 'kill', mob: 'shade', n: 10, req: ['q21'], reward: 'legs',
+    text: 'Shades wander the Hollowmere Ruins to the north. Give 10 of them the rest they cannot find themselves.', done: 'May the Dawn keep them. Something deeper still stirs, though.' },
+  q28: { name: 'The Wailing Below', giver: 'elric', turnin: 'elric', lvl: 15, xp: 3800, gold: 85, kind: 'collect', item: 'Spectral Essence', n: 6, mob: 'wailer', chance: 0.55, req: ['q27'], reward: 'shield',
+    text: 'The Wailing Skulls carry a cold essence. Bring me 6 so I can learn what binds them here.', done: 'Rift energy. The dead are being called by the Ashen Rift.' },
+  q29: { name: 'Into Fungal Hollow', giver: 'mira', turnin: 'mira', lvl: 15, xp: 3800, gold: 85, kind: 'kill', mob: 'croaker', n: 10, req: ['q21'], reward: 'feet',
+    text: 'Bog Croakers have spread out of Fungal Hollow, poisoning the water. Kill 10 of them. Watch their bite.', done: 'Good work. The hollow is still rotten at its heart, though.' },
+  q30: { name: 'The Mycelid King', giver: 'mira', turnin: 'mira', lvl: 17, xp: 5600, gold: 180, kind: 'kill', mob: 'mycelid', n: 1, req: ['q29'], reward: 'chest',
+    text: 'A great fungal king rules Fungal Hollow and spreads its spores across the Reach. Burn it out: slay the Mycelid King.', done: 'The spores are already thinning. You have saved the Reach\'s water.' },
+  q31: { name: 'Shards of the Rift', giver: 'elric', turnin: 'elric', lvl: 17, xp: 4600, gold: 110, kind: 'node', item: 'Rift Shard', n: 6, area: 'rift', req: ['q28'], reward: 'hands',
+    text: 'Gather 6 shards from the crystals around the Ashen Rift in the northeast. With them I can seal it.', done: 'These hum with power. I can work with this.' },
+  q32: { name: 'Close the Rift', giver: 'hale', turnin: 'hale', lvl: 18, xp: 5200, gold: 140, kind: 'kill', mob: 'fiend', n: 10, req: ['q31'], reward: 'head',
+    text: 'Rift Fiends pour out of the Ashen Rift while Elric works his seal. Hold them back: slay 10.', done: 'The seal holds. For now.' },
+  q33: { name: 'Voidborn', giver: 'vorna', turnin: 'vorna', lvl: 18, xp: 5200, gold: 140, kind: 'kill', mob: 'voidling', n: 8, req: ['q32'], reward: 'legs',
+    text: 'Voidlings slip out between the fiends. Fast, nasty, and they never stop coming. Kill 8.', done: 'You fight like a sergeant. Maybe better.' },
+  q34: { name: 'Scout Cinder Peak', giver: 'mira', turnin: 'mira', lvl: 17, xp: 2400, gold: 60, kind: 'explore', area: 'peak', req: ['q30'],
+    text: 'Something enormous circles Cinder Peak in the far northeast. Climb up and see what it is. Do not fight it alone.', done: 'A dragon. Gods help us.' },
+  q35: { name: 'Cindermaw the Ashen', giver: 'hale', turnin: 'hale', lvl: 19, xp: 9000, gold: 400, kind: 'kill', mob: 'cindermaw', n: 1, req: ['q33', 'q34'], reward: 'weapon',
+    text: 'The dragon Cindermaw feeds the Rift with fire. While it lives, Emberreach burns. Climb Cinder Peak and kill it.', done: 'The dragon is dead. Emberreach is free. You are a legend now, warrior.' },
+});
+
+// bigger bags, sold by every merchant: each one adds 4 slots
+const BAG_UPGRADES = [
+  { name: 'Linen Pouch', slots: 20, price: 40 }, { name: 'Traveler\'s Pack', slots: 24, price: 150 },
+  { name: 'Frontier Rucksack', slots: 28, price: 400 }, { name: 'Skarnhide Haversack', slots: 32, price: 900 },
+];
+ICON_ART.add('bag');

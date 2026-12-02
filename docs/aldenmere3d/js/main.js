@@ -30,7 +30,7 @@ const Main = {
     const p = Sim.player(); const kx = (this.keys.d || this.keys.arrowright ? 1 : 0) - (this.keys.a || this.keys.arrowleft ? 1 : 0), ky = (this.keys.s || this.keys.arrowdown ? 1 : 0) - (this.keys.w || this.keys.arrowup ? 1 : 0);
     const jx = this.joy.x || kx, jy = this.joy.y || ky; p.input = R2.inputXform ? R2.inputXform(jx, jy) : { x: jx, y: jy };
     this.acc += dt; while (this.acc >= 1 / 30) { Sim.update(1 / 30); this.acc -= 1 / 30; }
-    for (const ev of Sim.s.events) { R2.onEvent(ev, now); UI.onEvent(ev); if (ev.t === 'swing') Snd.play('swing'); }
+    for (const ev of Sim.s.events) { if (ev.t === 'zone') { UI.miniBase = UI.renderMiniBase(); UI._qtrackKey = null; if (R2.onZone) R2.onZone(); this.save(); } R2.onEvent(ev, now); UI.onEvent(ev); if (ev.t === 'swing') Snd.play('swing'); }
     Sim.s.events.length = 0;
     R2.draw(now); UI.update();
     requestAnimationFrame(t => this.loop(t));

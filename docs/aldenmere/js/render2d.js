@@ -10,6 +10,8 @@ const R2 = {
       CLASSES.warrior.sprite, ...Object.values(MOBS).map(m => m.art), ...Object.values(NPCS).map(n => n.art), ...Sim.s.zone.props.map(p => p.k)]);
     await Promise.all([...files].map(f => new Promise(res => { const i = new Image(); i.onload = () => { this.img[f] = i; res(); }; i.onerror = res; i.src = ART + f; })));
   },
+  async onZone() { this.chunks.clear(); const need = [...new Set(Sim.s.zone.props.map(p => p.k))].filter(f => f && !this.img[f]);
+    await Promise.all(need.map(f => new Promise(res => { const i = new Image(); i.onload = () => { this.img[f] = i; res(); }; i.onerror = res; i.src = ART + f; }))); },
   resize() { const d = Math.min(2, devicePixelRatio || 1); this.dpr = d; const r = this.cv.getBoundingClientRect(); this.w = r.width; this.h = r.height; this.cv.width = r.width * d; this.cv.height = r.height * d; this.px = Math.max(38, Math.min(58, Math.min(r.width, r.height) / 9)) * this.zoom; },
   setZoom(z) { this.zoom = Math.max(0.42, Math.min(1.5, z)); try { localStorage.setItem('aldenmere-zoom', this.zoom.toFixed(2)); } catch (e) { /* storage blocked */ } const r = this.cv.getBoundingClientRect(); this.px = Math.max(38, Math.min(58, Math.min(r.width, r.height) / 9)) * this.zoom; },
   toScreen(x, y) { return [(x - this.cam.x) * this.px + this.w / 2, (y - this.cam.y) * this.px + this.h / 2]; },
@@ -22,6 +24,7 @@ const R2 = {
     x.fillStyle = pat('grass'); x.fillRect(0, 0, N * T, N * T);
     const blobs = (test, fill, r) => { x.fillStyle = fill; x.beginPath(); for (let ty = -1; ty <= N; ty++) for (let tx = -1; tx <= N; tx++) { const gx = cx * N + tx, gy = cy * N + ty; if (gx < 0 || gy < 0 || gx >= z.W || gy >= z.H) continue; if (test(gy * z.W + gx)) { x.moveTo((tx + 0.5) * T + r * T, (ty + 0.5) * T); x.arc((tx + 0.5) * T, (ty + 0.5) * T, r * T, 0, 7); } } x.fill(); };
     blobs(i => z.terr[i] === 'dirt', pat('dirt'), 0.85); blobs(i => z.terr[i] === 'dead', pat('dead'), 0.85);
+    blobs(i => z.terr[i] === 'ash', 'rgba(80,76,70,.55)', 0.85); blobs(i => z.terr[i] === 'rift', 'rgba(80,50,120,.55)', 0.85);
     blobs(i => z.road[i], pat('road', 0.32), 0.78);
     blobs(i => z.obs[i] === OB.WATER, 'rgba(20,40,60,0.5)', 0.95); blobs(i => z.obs[i] === OB.WATER, pat('water', 0.6), 0.8);
     this.chunks.set(key, c); if (this.chunks.size > 40) this.chunks.delete(this.chunks.keys().next().value); return c;
