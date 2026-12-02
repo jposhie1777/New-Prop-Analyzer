@@ -6,16 +6,16 @@ const UI = {
   panelOpen: null,
   build() {
     $('#hud').innerHTML = `
-      <div class="uf me"><div class="pt" id="mepic"></div><div class="bars"><span class="nm" id="mename"></span><div class="bar hp"><i id="mehp"></i><span id="mehpt"></span></div><div class="bar rage"><i id="merage"></i></div><div class="buffs" id="mebuffs"></div></div></div>
+      <div class="uf me" id="meframe" role="button" aria-label="Open menu"><b class="dot" id="taldot" hidden></b><span class="mehint">☰</span><div class="pt" id="mepic"></div><div class="bars"><span class="nm" id="mename"></span><div class="bar hp"><i id="mehp"></i><span id="mehpt"></span></div><div class="bar rage"><i id="merage"></i></div><div class="buffs" id="mebuffs"></div></div></div>
       <div class="uf tg" id="tgframe" hidden><div class="pt" id="tgpic"></div><div class="bars"><span class="nm" id="tgname"></span><div class="bar ehp"><i id="tghp"></i><span id="tghpt"></span></div><div class="buffs" id="tgbuffs"></div></div></div>
       <div class="mini" id="minibtn"><canvas id="mini" width="200" height="200"></canvas></div><div class="zoom"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">－</button></div>
       <div class="qtrack" id="qtrack"></div>
-      <div class="sidebtns"><button class="sb" id="b-tal" aria-label="Talents">🌟<b class="dot" id="taldot" hidden></b></button><button class="sb" id="b-char" aria-label="Character and bags">🎒</button><button class="sb" id="b-quests" aria-label="Quest log">📜</button><button class="sb" id="b-menu" aria-label="Menu">☰</button></div>
+
       <div class="abar" id="abar"></div><div class="castbar" id="castbar" hidden><i></i><span></span></div><div class="hint" id="hint" hidden></div>
       <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
       <div class="log" id="log"></div><div class="banner" id="banner"></div>
       <div class="death" id="death" hidden><h2>You have died</h2><button class="btn primary" id="release">Release spirit</button></div>`;
-    $('#minibtn').onclick = () => this.worldMap(); $('#b-tal').onclick = () => this.talents(); $('#zin').onclick = () => R2.setZoom(R2.zoom * 1.15); $('#zout').onclick = () => R2.setZoom(R2.zoom / 1.15); $('#b-char').onclick = () => this.character(); $('#b-quests').onclick = () => this.questLog(); $('#b-menu').onclick = () => Main.menu();
+    $('#minibtn').onclick = () => this.worldMap(); $('#zin').onclick = () => R2.setZoom(R2.zoom * 1.15); $('#zout').onclick = () => R2.setZoom(R2.zoom / 1.15); $('#meframe').onclick = () => this.playerMenu();
     $('#release').onclick = () => { Sim.release(); Main.save(); };
     const ab = $('#abar'); ab.innerHTML = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i + 1}</small></button>`).join('');
     ab.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().bar[+b.dataset.slot]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } }));
@@ -72,7 +72,10 @@ const UI = {
   questKey(p) { return JSON.stringify(p.quests); },
   renderTracker(p) {
     const act = Object.keys(p.quests).filter(k => p.quests[k].state !== 'done');
-    $('#qtrack').innerHTML = act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('');
+    let open = true; try { open = localStorage.getItem('aldenmere-qopen') !== '0'; } catch (e) { /* storage blocked */ }
+    const head = act.length ? `<button class="qhead" id="qhead">📜 Quests (${act.length}) <span>${open ? '▾' : '▸'}</span></button>` : '';
+    $('#qtrack').innerHTML = head + (open ? act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('') : '');
+    const h = $('#qhead'); if (h) h.onclick = () => { try { localStorage.setItem('aldenmere-qopen', open ? '0' : '1'); } catch (e) { /* storage blocked */ } this._qtrackKey = null; };
     $('#qtrack').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { this.focus = b.dataset.q; this._qtrackKey = null; this.worldMap(b.dataset.q); });
   },
   // the place a quest points to: its hand-in villager when done, otherwise the area where its objective is
@@ -207,6 +210,19 @@ const UI = {
       <div class="acts"><button class="btn" data-reset>Reset talents of ${esc(Sim.specName(p, p.spec))} (free)</button></div>`, 'wide');
     w.querySelector('[data-reset]').onclick = () => { Sim.resetTalents(); Main.save(); this.trainer(); };
     w.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { if (Sim.learn(b.dataset.l)) { Snd.play('level'); Main.save(); this.trainer(); } });
+  },
+  playerMenu() {
+    const p = Sim.player(), pts = Sim.talentPoints(p) - Sim.spent(p), act = this.activeQuests(p).length;
+    const w = this.panel(`<div class="npc-head"><div class="pt big" style="background-image:url(${ART}${CLASSES[p.cls].portrait})"></div><div><h2>${esc(p.name)}</h2><small>Level ${p.level} ${CLASSES[p.cls].name} · ${esc(Sim.specName(p, p.spec))} · 🪙 ${p.gold}</small></div></div>
+      <div class="pmenu">
+        <button data-pm="tal"><span>🌟</span><b>Talents</b><small>${pts > 0 ? `<em class="new">${pts} point${pts > 1 ? 's' : ''} to spend</em>` : 'Trees and setups'}</small></button>
+        <button data-pm="char"><span>🎒</span><b>Character & Bags</b><small>Gear and stats</small></button>
+        <button data-pm="quests"><span>📜</span><b>Quest Log</b><small>${act} active</small></button>
+        <button data-pm="map"><span>🗺️</span><b>World Map</b><small>Regions and quest areas</small></button>
+        <button data-pm="menu"><span>⚙️</span><b>Settings</b><small>Sound, saving, help</small></button>
+      </div>`, 'pm');
+    const go = { tal: () => this.talents(), char: () => this.character(), quests: () => this.questLog(), map: () => this.worldMap(), menu: () => Main.menu() };
+    w.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => go[b.dataset.pm]());
   },
   talents(tab) {
     const p = Sim.player(); this.talTab = tab || this.talTab || Sim.mainTree(p) || 'weapons';
