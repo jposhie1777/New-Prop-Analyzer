@@ -383,7 +383,8 @@ const ALLY_KIT = {
   mage: { role: 'dps', title: 'Mage', art: 'heroes/grave_0.webp', portrait: 'portraits/hero_grave_0.webp', hp0: 42, hpL: 30, dmg0: 9, dmgL: 3.3, swing: 2.2, ranged: true },
 };
 const ALLY_NAMES = { guardian: ['Brannoc', 'Hilde', 'Torvald', 'Maeve'], cleric: ['Sister Ilse', 'Father Oren', 'Lumi', 'Brother Ash'], ranger: ['Kael', 'Sylas', 'Faye', 'Rook'], rogue: ['Nix', 'Vesper', 'Dara', 'Quill'], mage: ['Corvin', 'Elowen', 'Thane', 'Isolde'] };
-const ROLE_ICON = { tank: '🛡️', healer: '✚', dps: '⚔️' };
+const ROLE_ICON = { tank: '🛡️', healer: '✚', heal: '✚', dps: '⚔️' };
+const ROLE_LABEL = r => r === 'tank' ? 'Tank' : r === 'heal' || r === 'healer' ? 'Healer' : 'Damage';
 Object.assign(ABILITIES, { taunt: { name: 'Taunt', icon: '😤', lvl: 3, cost: 0, cd: 8, range: 10, kind: 'taunt', offGcd: true, train: 30, desc: 'Force an enemy to attack you for 3 seconds and put you at the top of its threat. For holding enemies off your group.' } });
 ICON_ART.add('taunt');
 // signature skills each warrior tree grants as you invest in it: [skill, points needed in that tree]
@@ -405,3 +406,289 @@ Object.assign(BUFFS, {
 });
 ['sunder', 'shieldbash', 'chalshout', 'overpower', 'smash', 'leap', 'ragingblow', 'onslaught', 'enragedregen'].forEach(k => ICON_ART.add(k));
 Object.assign(ICON_FOR_BUFF, { sunder: 'sunder', bashed: 'shieldbash', smash: 'smash', regen: 'enragedregen' });
+
+// ===================== Classes: Ranger, Mage, Cleric =====================
+// Their talents use simple effect lists (fx) so the engine can apply them without special cases:
+// crit/hit/haste (+% chance), ap/sp/sta/int/agi (+% of that stat), dmg:{skill:+%}, cost:{skill:-n}, heal (+% healing), critDmg (+%), dot (+% dots), regen (+% resource)
+CLASSES.warrior.roles = ['tank', 'dps']; CLASSES.warrior.model = 'warrior'; CLASSES.warrior.main = 'str';
+Object.assign(CLASSES, {
+  ranger: { name: 'Ranger', resource: 'focus', resMax: 100, base: { str: 8, agi: 14, sta: 12, int: 6 }, perLevel: { str: 1, agi: 2, sta: 1.6, int: 0.5 }, main: 'agi', range: 8, roles: ['dps'], model: 'ranger',
+    sprite: 'heroes/sylvan_0.webp', portrait: 'portraits/hero_sylvan_0.webp', start: ['arcaneshot', 'steadyshot'], blurb: 'A deadly archer who strikes from range and keeps enemies at bay.' },
+  mage: { name: 'Mage', resource: 'mana', resMax: 100, base: { str: 6, agi: 7, sta: 11, int: 15 }, perLevel: { str: 0.5, agi: 0.6, sta: 1.4, int: 2.2 }, main: 'int', range: 7, roles: ['dps'], model: 'wizard',
+    sprite: 'heroes/grave_0.webp', portrait: 'portraits/hero_grave_0.webp', start: ['fireball', 'frostbolt'], blurb: 'A master of fire, frost and arcane power. Fragile, but devastating.' },
+  cleric: { name: 'Cleric', resource: 'mana', resMax: 100, base: { str: 8, agi: 7, sta: 12, int: 14 }, perLevel: { str: 0.8, agi: 0.6, sta: 1.6, int: 2 }, main: 'int', range: 7, roles: ['heal', 'dps'], model: 'cleric',
+    sprite: 'heroes/dawn_2.webp', portrait: 'portraits/hero_dawn_2.webp', start: ['smite', 'flashheal'], blurb: 'A healer of the Dawn who keeps the group alive, or wields shadow to destroy.' },
+});
+ROLE.heal = { name: 'Healer', icon: '✚', color: '#7dffa8', main: 'int', secondary: ['crit', 'haste', 'spirit'] };
+Object.assign(STAT_NAME, { int: 'Intellect', spirit: 'Spirit' });
+Object.assign(ROLE_SUFFIX, { heal: { int: 'of the Owl', crit: 'of Mending', haste: 'of Swiftness', spirit: 'of the Spring' } });
+const CLASS_MAIN_SUFFIX = { agi: 'of the Falcon', int: 'of the Sage' };
+
+const A_ = (cls, list) => { for (const [k, a] of Object.entries(list)) ABILITIES[k] = { cls, lvl: 1, cost: 0, cd: 0, ...a }; };
+// ---- Ranger
+A_('ranger', {
+  arcaneshot: { name: 'Arcane Shot', icon: '🏹', cost: 20, range: 9, kind: 'shot', mult: 0.9, bonus: 6, perLvl: 2.2, fxk: 'arcane', desc: 'An instant shot infused with arcane energy.' },
+  steadyshot: { name: 'Steady Shot', icon: '🎯', range: 9, kind: 'shot', cast: 1.4, mult: 1.1, bonus: 4, perLvl: 1.2, gain: 12, desc: 'A careful shot that restores 12 focus.' },
+  huntersmark: { name: 'Hunter\'s Mark', icon: '🔺', lvl: 2, cost: 10, range: 12, kind: 'spell', debuff: 'mark', train: 20, desc: 'Mark the target: it takes 10% more damage from everyone for 30 seconds.' },
+  serpent: { name: 'Serpent Sting', icon: '🐍', lvl: 4, cost: 15, range: 9, kind: 'spell', dot: 'sting', train: 60, desc: 'Poison the target for nature damage over 15 seconds.' },
+  disengage: { name: 'Disengage', icon: '↗️', lvl: 6, cd: 16, kind: 'disengage', offGcd: true, train: 150, desc: 'Leap back 6 yards, away from your target.' },
+  concussive: { name: 'Concussive Shot', icon: '💫', lvl: 8, cost: 10, cd: 10, range: 9, kind: 'shot', mult: 0.3, bonus: 2, perLvl: 0.5, debuff: 'concuss', train: 300, desc: 'Daze the target, slowing it by 50% for 6 seconds.' },
+  multishot: { name: 'Multi-Shot', icon: '🎇', lvl: 10, cost: 30, cd: 8, range: 9, kind: 'shot', mult: 0.7, bonus: 4, perLvl: 1.5, multi: 3, train: 500, desc: 'Hit your target and up to 3 enemies near it.' },
+  aspect: { name: 'Aspect of the Hawk', icon: '🦅', lvl: 12, cost: 10, kind: 'buff', buff: 'hawk', train: 700, desc: 'Increase your attack power by 15% for 10 minutes.' },
+  volley: { name: 'Volley', icon: '🌧️', lvl: 14, cost: 40, cd: 15, range: 10, kind: 'shot', mult: 0.6, bonus: 6, perLvl: 1.5, aoeAt: 3.5, debuff: 'slow', train: 900, desc: 'Rain arrows on an area around your target, damaging and slowing every enemy there.' },
+  feign: { name: 'Feign Death', icon: '💀', lvl: 16, cd: 30, kind: 'feign', offGcd: true, train: 1100, desc: 'Pretend to die: enemies lose interest in you.' },
+  rapidfire: { name: 'Rapid Fire', icon: '⚡', lvl: 18, cd: 120, kind: 'buff', buff: 'rapid', offGcd: true, train: 1400, desc: 'Shoot 40% faster for 12 seconds.' },
+  killshot: { name: 'Kill Shot', icon: '☠️', lvl: 20, cost: 10, cd: 10, range: 9, kind: 'shot', mult: 2.2, bonus: 20, perLvl: 3, below20: true, train: 2000, desc: 'A finishing shot, only on enemies below 20% health.' },
+  aimedshot: { name: 'Aimed Shot', icon: '🎯', cost: 25, cd: 8, range: 10, kind: 'shot', cast: 2.0, mult: 2.4, bonus: 10, perLvl: 3, talent: true, desc: 'A powerful aimed shot for 240% weapon damage.' },
+  chimera: { name: 'Chimera Shot', icon: '🐉', cost: 30, cd: 10, range: 9, kind: 'shot', mult: 1.6, bonus: 8, perLvl: 2.5, dot: 'sting', talent: true, desc: 'A shot that also refreshes Serpent Sting on the target.' },
+  wingclip: { name: 'Wing Clip', icon: '🪶', cost: 15, range: 2, kind: 'shot', mult: 0.6, bonus: 3, perLvl: 1, debuff: 'root', talent: true, desc: 'A close-range strike that roots the target for 4 seconds.' },
+  explosive: { name: 'Explosive Shot', icon: '💥', cost: 30, cd: 6, range: 9, kind: 'shot', mult: 1.2, bonus: 8, perLvl: 2, aoeAt: 2.2, talent: true, desc: 'A shot that explodes, hitting enemies around the target.' },
+  thorns: { name: 'Thornlash', icon: '🌿', cost: 20, cd: 8, range: 9, kind: 'spell', bonus: 10, perLvl: 3, apc: 0.5, dot: 'thorns', fxk: 'nature', talent: true, desc: 'Lash the target with thorns for nature damage plus more over time.' },
+  callwild: { name: 'Call of the Wild', icon: '🐺', cd: 120, kind: 'buff', buff: 'wild', offGcd: true, talent: true, desc: 'Attack power +25% and focus regeneration doubled for 15 seconds.' },
+  // signature skills
+  piercing: { name: 'Piercing Shot', icon: '🎯', cost: 20, cd: 8, range: 10, kind: 'shot', mult: 1.4, bonus: 6, perLvl: 2, critBonus: 0.3, talent: true, desc: 'A shot with +30% critical strike chance.' },
+  barrage: { name: 'Barrage', icon: '🎆', cost: 35, cd: 15, range: 9, kind: 'shot', mult: 0.5, bonus: 3, perLvl: 1, multi: 5, hits: 2, talent: true, desc: 'Two quick volleys at your target and up to 5 nearby enemies.' },
+  trueshot: { name: 'Trueshot', icon: '🌟', cd: 120, kind: 'buff', buff: 'trueshot', offGcd: true, talent: true, desc: '+30% critical strike chance for 12 seconds.' },
+  snaptrap: { name: 'Snap Trap', icon: '🪤', cost: 15, cd: 20, range: 9, kind: 'shot', mult: 0.4, bonus: 4, perLvl: 1, debuff: 'trapped', talent: true, desc: 'Snare the target in place for 6 seconds.' },
+  flanking: { name: 'Flanking Strike', icon: '🗡️', cost: 20, cd: 6, range: 2.2, kind: 'shot', mult: 1.5, bonus: 6, perLvl: 2, gain: 10, talent: true, desc: 'A swift close-range strike that restores 10 focus.' },
+  survivor: { name: 'Survival Instincts', icon: '🛡️', cd: 90, kind: 'buff', buff: 'survival', offGcd: true, talent: true, desc: 'Take 40% less damage for 8 seconds.' },
+  natureswrath: { name: 'Nature\'s Wrath', icon: '🍃', cost: 25, cd: 10, range: 9, kind: 'spell', bonus: 14, perLvl: 4, apc: 0.7, fxk: 'nature', talent: true, desc: 'Strike the target with the fury of the wild.' },
+  bramble: { name: 'Bramble Field', icon: '🌾', cost: 35, cd: 18, range: 9, kind: 'spell', bonus: 8, perLvl: 2.5, apc: 0.4, aoeAt: 3.2, debuff: 'slow', fxk: 'nature', talent: true, desc: 'Thorny brambles burst around the target, damaging and slowing.' },
+  mending: { name: 'Wild Mending', icon: '💚', cd: 45, kind: 'heal', bonus: 20, perLvl: 6, apc: 0.6, self: true, talent: true, desc: 'Heal yourself with the strength of the wild.' },
+});
+// ---- Mage
+A_('mage', {
+  fireball: { name: 'Fireball', icon: '🔥', cost: 12, range: 9, kind: 'spell', cast: 2.0, bonus: 10, perLvl: 3.6, spc: 0.5, dot: 'burn', fxk: 'fire', desc: 'Hurl a fireball that also burns the target.' },
+  frostbolt: { name: 'Frostbolt', icon: '❄️', cost: 10, range: 9, kind: 'spell', cast: 1.8, bonus: 8, perLvl: 3, spc: 0.42, debuff: 'chill', fxk: 'frost', desc: 'A bolt of frost that slows the target by 40%.' },
+  arcanemissiles: { name: 'Arcane Missiles', icon: '✨', lvl: 2, cost: 15, range: 9, kind: 'spell', bonus: 4, perLvl: 1.4, spc: 0.2, hits: 3, fxk: 'arcane', train: 20, desc: 'Three instant arcane missiles.' },
+  frostnova: { name: 'Frost Nova', icon: '🧊', lvl: 4, cost: 15, cd: 20, kind: 'spell', bonus: 4, perLvl: 1.2, spc: 0.15, aoeSelf: 3.2, debuff: 'root', fxk: 'frost', train: 60, desc: 'Freeze every enemy around you in place for 4 seconds.' },
+  blink: { name: 'Blink', icon: '💨', lvl: 6, cost: 8, cd: 15, kind: 'blink', offGcd: true, train: 150, desc: 'Teleport 7 yards in the direction you are moving (or away from your target).' },
+  polymorph: { name: 'Polymorph', icon: '🐑', lvl: 8, cost: 12, cd: 0, range: 9, kind: 'spell', cast: 1.5, debuff: 'poly', fxk: 'arcane', train: 300, desc: 'Turn an enemy into a harmless sheep for 10 seconds. Damage breaks it.' },
+  arcaneintellect: { name: 'Arcane Intellect', icon: '🧠', lvl: 10, cost: 10, kind: 'buff', buff: 'intellect', train: 500, desc: '+15% Intellect for 30 minutes.' },
+  flamestrike: { name: 'Flamestrike', icon: '🌋', lvl: 12, cost: 30, cd: 10, range: 9, kind: 'spell', cast: 2.0, bonus: 12, perLvl: 3, spc: 0.4, aoeAt: 3.2, fxk: 'fire', train: 700, desc: 'Engulf an area around your target in flames.' },
+  conecold: { name: 'Cone of Cold', icon: '🌨️', lvl: 14, cost: 25, cd: 10, kind: 'spell', bonus: 10, perLvl: 2.5, spc: 0.3, aoeSelf: 4, debuff: 'chill', fxk: 'frost', train: 900, desc: 'Blast nearby enemies with cold, damaging and slowing them.' },
+  evocation: { name: 'Evocation', icon: '🔮', lvl: 16, cd: 120, kind: 'manaregen', offGcd: true, train: 1100, desc: 'Restore 50% of your mana.' },
+  iceblock: { name: 'Ice Block', icon: '🧊', lvl: 18, cd: 180, kind: 'buff', buff: 'iceblock', offGcd: true, train: 1400, desc: 'Encase yourself in ice: you take no damage for 6 seconds.' },
+  pyroblast: { name: 'Pyroblast', icon: '☄️', lvl: 20, cost: 30, cd: 12, range: 10, kind: 'spell', cast: 3.0, bonus: 30, perLvl: 6, spc: 1.0, dot: 'burn', fxk: 'fire', train: 2000, desc: 'A massive fireball that burns for more.' },
+  combustion: { name: 'Combustion', icon: '💥', cd: 90, kind: 'buff', buff: 'combust', offGcd: true, talent: true, desc: '+40% critical strike chance with spells for 10 seconds.' },
+  livingbomb: { name: 'Living Bomb', icon: '💣', cost: 18, cd: 6, range: 9, kind: 'spell', bonus: 6, perLvl: 2, spc: 0.3, dot: 'bomb', aoeAt: 2.5, fxk: 'fire', talent: true, desc: 'The target burns, and fire bursts onto enemies around it.' },
+  icelance: { name: 'Ice Lance', icon: '🔱', cost: 8, range: 9, kind: 'spell', bonus: 8, perLvl: 2.2, spc: 0.3, frozenBonus: 2, fxk: 'frost', talent: true, desc: 'An instant shard of ice. Triple damage against frozen or slowed enemies.' },
+  icybarrier: { name: 'Ice Barrier', icon: '🛡️', cost: 15, cd: 25, kind: 'heal', shield: 1, bonus: 30, perLvl: 8, spc: 0.8, self: true, talent: true, desc: 'A barrier of ice absorbs damage for 30 seconds.' },
+  arcanepower: { name: 'Arcane Power', icon: '🌀', cd: 90, kind: 'buff', buff: 'arcpower', offGcd: true, talent: true, desc: 'Spells deal 30% more damage for 15 seconds.' },
+  arcanebarrage: { name: 'Arcane Barrage', icon: '💠', cost: 20, cd: 4, range: 9, kind: 'spell', bonus: 14, perLvl: 3.5, spc: 0.5, multi: 2, fxk: 'arcane', talent: true, desc: 'Arcane bolts hit your target and 2 enemies near it.' },
+  scorch: { name: 'Scorch', icon: '🔥', cost: 10, range: 9, kind: 'spell', cast: 1.0, bonus: 8, perLvl: 2.4, spc: 0.32, fxk: 'fire', talent: true, desc: 'A quick burst of flame.' },
+  dragonbreath: { name: 'Dragon\'s Breath', icon: '🐲', cost: 25, cd: 20, kind: 'spell', bonus: 12, perLvl: 3, spc: 0.4, aoeSelf: 4, debuff: 'poly', fxk: 'fire', talent: true, desc: 'Breathe fire on nearby enemies, disorienting them (damage breaks it).' },
+  meteor: { name: 'Meteor', icon: '☄️', cost: 40, cd: 30, range: 10, kind: 'spell', cast: 1.5, bonus: 30, perLvl: 6, spc: 0.9, aoeAt: 3.5, fxk: 'fire', talent: true, desc: 'Call down a meteor on your target and everything around it.' },
+  blizzard: { name: 'Blizzard', icon: '❄️', cost: 35, cd: 15, range: 10, kind: 'spell', bonus: 10, perLvl: 2.6, spc: 0.4, aoeAt: 3.5, hits: 2, debuff: 'chill', fxk: 'frost', talent: true, desc: 'Ice shards pelt an area twice, slowing enemies.' },
+  frozenorb: { name: 'Frozen Orb', icon: '🔵', cost: 25, cd: 20, range: 9, kind: 'spell', bonus: 16, perLvl: 4, spc: 0.5, multi: 4, debuff: 'chill', fxk: 'frost', talent: true, desc: 'An orb of frost strikes your target and up to 4 more.' },
+  deepfreeze: { name: 'Deep Freeze', icon: '🥶', cost: 15, cd: 25, range: 9, kind: 'spell', bonus: 18, perLvl: 4, spc: 0.5, stun: 4, fxk: 'frost', talent: true, desc: 'Freeze the target solid, stunning it for 4 seconds.' },
+  slow: { name: 'Slow', icon: '🐢', cost: 8, range: 9, kind: 'spell', debuff: 'chill', fxk: 'arcane', talent: true, desc: 'Slow the target\'s movement by 40%.' },
+  presence: { name: 'Presence of Mind', icon: '⏳', cd: 60, kind: 'buff', buff: 'presence', offGcd: true, talent: true, desc: 'Your next spell is instant.' },
+  supernova: { name: 'Supernova', icon: '🌟', cost: 30, cd: 20, kind: 'spell', bonus: 18, perLvl: 4, spc: 0.55, aoeSelf: 4.5, fxk: 'arcane', talent: true, desc: 'An arcane burst blasts every enemy around you.' },
+});
+// ---- Cleric
+A_('cleric', {
+  smite: { name: 'Smite', icon: '☀️', cost: 8, range: 9, kind: 'spell', cast: 1.8, bonus: 9, perLvl: 3, spc: 0.42, fxk: 'holy', desc: 'Smite an enemy with holy light.' },
+  flashheal: { name: 'Flash Heal', icon: '✨', cost: 14, range: 10, kind: 'heal', cast: 1.5, bonus: 20, perLvl: 6, spc: 0.8, desc: 'A fast heal on your friendly target (tap a party frame), or yourself.' },
+  renew: { name: 'Renew', icon: '🌿', lvl: 2, cost: 12, range: 10, kind: 'heal', hot: 'renew', bonus: 30, perLvl: 9, spc: 0.9, train: 20, desc: 'Heal your target over 12 seconds.' },
+  shieldp: { name: 'Power Word: Shield', icon: '🔆', lvl: 4, cost: 15, cd: 6, range: 10, kind: 'heal', shield: 1, bonus: 25, perLvl: 7, spc: 0.8, train: 60, desc: 'Shield your target, absorbing damage for 30 seconds.' },
+  purify: { name: 'Purify', icon: '💧', lvl: 6, cost: 8, range: 10, kind: 'heal', cleanse: true, train: 150, desc: 'Remove poisons, slows and harmful effects from your target.' },
+  swpain: { name: 'Shadow Word: Pain', icon: '🌑', lvl: 6, cost: 12, range: 9, kind: 'spell', dot: 'swp', fxk: 'shadow', train: 150, desc: 'Shadow damage over 18 seconds.' },
+  fortitude: { name: 'Word of Fortitude', icon: '💪', lvl: 8, cost: 15, kind: 'partybuff', buff: 'fortitude', train: 300, desc: 'Grant your whole group +15% Stamina for 30 minutes.' },
+  greaterheal: { name: 'Greater Heal', icon: '💛', lvl: 10, cost: 25, range: 10, kind: 'heal', cast: 2.5, bonus: 45, perLvl: 12, spc: 1.4, train: 500, desc: 'A slow, very large heal.' },
+  prayer: { name: 'Prayer of Healing', icon: '🙏', lvl: 12, cost: 35, range: 10, kind: 'heal', cast: 2.5, group: 12, bonus: 20, perLvl: 6, spc: 0.7, train: 700, desc: 'Heal your whole group.' },
+  holynova: { name: 'Holy Nova', icon: '💫', lvl: 14, cost: 25, cd: 6, kind: 'spell', bonus: 8, perLvl: 2, spc: 0.25, aoeSelf: 4, novaHeal: true, fxk: 'holy', train: 900, desc: 'Burst of light: damages nearby enemies and heals nearby allies.' },
+  fade: { name: 'Fade', icon: '👻', lvl: 16, cd: 30, kind: 'feign', offGcd: true, train: 1100, desc: 'Fade from enemies\' minds, losing their attention.' },
+  guardian: { name: 'Guardian Spirit', icon: '👼', lvl: 18, cost: 15, cd: 120, range: 10, kind: 'heal', bonus: 0, buffOn: 'guardian', train: 1400, desc: 'Your target takes 40% less damage for 10 seconds.' },
+  divinehymn: { name: 'Divine Hymn', icon: '🎶', lvl: 20, cost: 40, cd: 180, kind: 'heal', group: 15, bonus: 60, perLvl: 15, spc: 1.6, train: 2000, desc: 'A hymn that greatly heals your whole group.' },
+  circle: { name: 'Circle of Healing', icon: '⭕', cost: 25, cd: 8, kind: 'heal', group: 10, bonus: 18, perLvl: 5, spc: 0.6, talent: true, desc: 'An instant heal on your whole group.' },
+  holyword: { name: 'Holy Word: Serenity', icon: '🕊️', cost: 20, cd: 30, range: 10, kind: 'heal', bonus: 60, perLvl: 14, spc: 1.6, talent: true, desc: 'An instant, very large heal.' },
+  penance: { name: 'Penance', icon: '🔆', cost: 16, cd: 8, range: 10, kind: 'heal', bonus: 15, perLvl: 4, spc: 0.5, hits: 3, talent: true, desc: 'Three bursts of healing on your target.' },
+  painsupp: { name: 'Pain Suppression', icon: '🛡️', cost: 10, cd: 90, range: 10, kind: 'heal', bonus: 0, buffOn: 'painsupp', talent: true, desc: 'Your target takes 50% less damage for 8 seconds.' },
+  mindblast: { name: 'Mind Blast', icon: '🧠', cost: 15, cd: 6, range: 9, kind: 'spell', cast: 1.5, bonus: 16, perLvl: 4, spc: 0.65, fxk: 'shadow', talent: true, desc: 'A blast of shadow to the mind.' },
+  shadowform: { name: 'Shadowform', icon: '🌒', cd: 10, kind: 'buff', buff: 'shadowform', talent: true, desc: 'Shadow spells deal 25% more damage and you take 15% less, but you cannot heal others. Lasts 30 minutes.' },
+  // signature skills
+  lightwell: { name: 'Lightwell Burst', icon: '🌞', cost: 30, cd: 20, kind: 'heal', group: 12, hot: 'renew', bonus: 15, perLvl: 4, spc: 0.5, talent: true, desc: 'Renew your whole group at once.' },
+  sanctify: { name: 'Sanctify', icon: '⛪', cost: 20, cd: 15, range: 10, kind: 'heal', bonus: 30, perLvl: 8, spc: 1.0, cleanse: true, talent: true, desc: 'Heal and cleanse your target in one prayer.' },
+  apotheosis: { name: 'Apotheosis', icon: '😇', cd: 120, kind: 'buff', buff: 'apotheosis', offGcd: true, talent: true, desc: 'Healing +40% and spells cost half for 15 seconds.' },
+  radiance: { name: 'Radiance', icon: '🔆', cost: 30, cd: 15, kind: 'heal', group: 12, shield: 1, bonus: 15, perLvl: 4, spc: 0.5, talent: true, desc: 'Shield your whole group.' },
+  smitefury: { name: 'Holy Fire', icon: '🔥', cost: 15, cd: 8, range: 9, kind: 'spell', bonus: 14, perLvl: 4, spc: 0.55, dot: 'holyfire', fxk: 'holy', talent: true, desc: 'Burn the target with holy fire, plus more over time.' },
+  barrier: { name: 'Power Word: Barrier', icon: '🏛️', cost: 30, cd: 90, kind: 'partybuff', buff: 'barrier', talent: true, desc: 'Your whole group takes 25% less damage for 10 seconds.' },
+  vampiric: { name: 'Vampiric Touch', icon: '🧛', cost: 15, range: 9, kind: 'spell', dot: 'vamp', fxk: 'shadow', talent: true, desc: 'Shadow damage over time; you heal for part of it.' },
+  mindsear: { name: 'Mind Sear', icon: '🌀', cost: 30, cd: 10, range: 9, kind: 'spell', bonus: 10, perLvl: 3, spc: 0.4, aoeAt: 3.5, hits: 2, fxk: 'shadow', talent: true, desc: 'Sear the minds of your target and everything around it, twice.' },
+  voidform: { name: 'Void Eruption', icon: '🌌', cost: 25, cd: 60, kind: 'spell', bonus: 24, perLvl: 5, spc: 0.8, aoeSelf: 5, fxk: 'shadow', talent: true, desc: 'Erupt with void energy, blasting everything around you.' },
+});
+Object.assign(BUFFS, {
+  mark: { name: 'Hunter\'s Mark', icon: '🔺', dur: 30, taken: 1.1 }, sting: { name: 'Serpent Sting', icon: '🐍', dur: 15, tick: 3, dmg: l => 6 + l * 3 }, concuss: { name: 'Dazed', icon: '💫', dur: 6, speed: 0.5 },
+  root: { name: 'Rooted', icon: '🧊', dur: 4, speed: 0.02 }, trapped: { name: 'Trapped', icon: '🪤', dur: 6, speed: 0.02 }, hawk: { name: 'Aspect of the Hawk', icon: '🦅', dur: 600, apMult: 0.15 },
+  rapid: { name: 'Rapid Fire', icon: '⚡', dur: 12, hasteAdd: 0.4 }, wild: { name: 'Call of the Wild', icon: '🐺', dur: 15, apMult: 0.25, regenMult: 2 }, trueshot: { name: 'Trueshot', icon: '🌟', dur: 12, critAdd: 0.3 },
+  survival: { name: 'Survival Instincts', icon: '🛡️', dur: 8, dmgTaken: 0.6 }, thorns: { name: 'Thornlash', icon: '🌿', dur: 9, tick: 3, dmg: l => 5 + l * 2.5 },
+  burn: { name: 'Burning', icon: '🔥', dur: 6, tick: 2, dmg: l => 3 + l * 1.6 }, chill: { name: 'Chilled', icon: '❄️', dur: 6, speed: 0.6 }, poly: { name: 'Polymorphed', icon: '🐑', dur: 10 },
+  intellect: { name: 'Arcane Intellect', icon: '🧠', dur: 1800, intMult: 0.15 }, iceblock: { name: 'Ice Block', icon: '🧊', dur: 6, dmgTaken: 0 }, combust: { name: 'Combustion', icon: '💥', dur: 10, critAdd: 0.4 },
+  bomb: { name: 'Living Bomb', icon: '💣', dur: 9, tick: 3, dmg: l => 5 + l * 2.2 }, arcpower: { name: 'Arcane Power', icon: '🌀', dur: 15, spellDmg: 1.3 }, presence: { name: 'Presence of Mind', icon: '⏳', dur: 30 },
+  absorb: { name: 'Shielded', icon: '🔆', dur: 30 }, renew: { name: 'Renew', icon: '🌿', dur: 12, tick: 3 }, swp: { name: 'Shadow Word: Pain', icon: '🌑', dur: 18, tick: 3, dmg: l => 6 + l * 2.8 },
+  fortitude: { name: 'Word of Fortitude', icon: '💪', dur: 1800, staMult: 0.15 }, guardian: { name: 'Guardian Spirit', icon: '👼', dur: 10, dmgTaken: 0.6 }, painsupp: { name: 'Pain Suppression', icon: '🛡️', dur: 8, dmgTaken: 0.5 },
+  shadowform: { name: 'Shadowform', icon: '🌒', dur: 1800, dmgTaken: 0.85, spellDmg: 1.25 }, apotheosis: { name: 'Apotheosis', icon: '😇', dur: 15, healMult: 1.4 }, holyfire: { name: 'Holy Fire', icon: '🔥', dur: 9, tick: 3, dmg: l => 5 + l * 2.4 },
+  barrier: { name: 'Power Word: Barrier', icon: '🏛️', dur: 10, dmgTaken: 0.75 }, vamp: { name: 'Vampiric Touch', icon: '🧛', dur: 15, tick: 3, dmg: l => 7 + l * 3, leech: 0.4 },
+});
+const tl = (id, tier, name, icon, max, fx, desc, ability) => ({ id, tier, name, icon, max, fx, desc: typeof desc === 'function' ? desc : r => desc.replace(/\{(\d+(?:\.\d+)?)\}/g, (m, n) => String(Math.round(+n * r * 10) / 10)), ability });
+const CLASS_TREES = {
+  warrior: TREES,
+  ranger: {
+    marksman: { name: 'Marksmanship', role: 'dps', icon: '🎯', desc: 'Damage: precise, powerful shots from far away.', talents: [
+      tl('lethalshots', 1, 'Lethal Shots', '🎯', 3, { crit: 1 }, '+{1}% critical strike chance.'), tl('impsteady', 1, 'Improved Steady Shot', '🎯', 2, { dmg: { steadyshot: 10 } }, 'Steady Shot deals {10}% more damage.'),
+      tl('mortalshots', 2, 'Mortal Shots', '☠️', 3, { critDmg: 12 }, 'Critical strikes deal {12}% more damage.'), tl('carefulaim', 2, 'Careful Aim', '🔍', 2, { ap: 4 }, '+{4}% attack power.'),
+      tl('aimed', 3, 'Aimed Shot', '🎯', 1, {}, () => 'Ability: a powerful aimed shot for 240% weapon damage.', 'aimedshot'), tl('trueshotaura', 4, 'Trueshot Aura', '🌟', 2, { ap: 5, hit: 1 }, '+{5}% attack power and +{1}% hit.'),
+      tl('chimeratal', 5, 'Chimera Shot', '🐉', 1, {}, () => 'Ability: a strong shot that also refreshes Serpent Sting.', 'chimera'), tl('readiness', 6, 'Master Marksman', '🏹', 1, { crit: 4, dmg: { aimedshot: 20 } }, () => '+4% critical strike chance; Aimed Shot deals 20% more damage.') ] },
+    survival: { name: 'Survival', role: 'dps', icon: '🪤', desc: 'Damage: traps, explosives and close-range skill.', talents: [
+      tl('toughhide', 1, 'Tough Hide', '🛡️', 3, { sta: 4 }, '+{4}% Stamina.'), tl('lightningreflex', 1, 'Lightning Reflexes', '⚡', 3, { agi: 3 }, '+{3}% Agility.'),
+      tl('wingcliptal', 2, 'Wing Clip', '🪶', 1, {}, () => 'Ability: a close-range strike that roots the target.', 'wingclip'), tl('savagestrikes', 2, 'Savage Strikes', '🗡️', 2, { dmg: { arcaneshot: 10, multishot: 10 } }, 'Arcane Shot and Multi-Shot deal {10}% more damage.'),
+      tl('surefooted', 3, 'Surefooted', '🦶', 2, { hit: 1, haste: 2 }, '+{1}% hit and +{2}% haste.'), tl('explosivetal', 4, 'Explosive Shot', '💥', 1, {}, () => 'Ability: a shot that explodes around the target.', 'explosive'),
+      tl('killerinstinct', 5, 'Killer Instinct', '🐾', 3, { crit: 1.5 }, '+{1.5}% critical strike chance.'), tl('wyvern', 6, 'Expert Survivalist', '🏕️', 1, { sta: 8, dmg: { explosive: 25 } }, () => '+8% Stamina; Explosive Shot deals 25% more damage.') ] },
+    wild: { name: 'Wildcraft', role: 'dps', icon: '🌿', desc: 'Damage: thorns, nature magic and the call of the wild.', talents: [
+      tl('naturesgrasp', 1, 'Nature\'s Touch', '🌿', 3, { dot: 10 }, 'Damage over time effects deal {10}% more damage.'), tl('focusedfire', 1, 'Focused Fire', '🔥', 2, { regen: 10 }, '+{10}% focus regeneration.'),
+      tl('thornstal', 2, 'Thornlash', '🌿', 1, {}, () => 'Ability: thorns lash the target for nature damage and more over time.', 'thorns'), tl('ferocity', 2, 'Ferocity', '🐺', 3, { crit: 1 }, '+{1}% critical strike chance.'),
+      tl('animalspirit', 3, 'Animal Spirit', '🦌', 2, { ap: 5 }, '+{5}% attack power.'), tl('callwildtal', 4, 'Call of the Wild', '🐺', 1, {}, () => 'Ability: +25% attack power and double focus regeneration for 15 seconds.', 'callwild'),
+      tl('serpentspread', 5, 'Serpent\'s Bite', '🐍', 2, { dmg: { serpent: 30, thorns: 20 } }, 'Serpent Sting deals {30}% and Thornlash {20}% more damage.'), tl('wildheart', 6, 'Heart of the Wild', '💚', 1, { ap: 8, sta: 5 }, () => '+8% attack power and +5% Stamina.') ] },
+  },
+  mage: {
+    fire: { name: 'Fire', role: 'dps', icon: '🔥', desc: 'Damage: huge fireballs, burning and explosive critical strikes.', talents: [
+      tl('impfireball', 1, 'Improved Fireball', '🔥', 2, { dmg: { fireball: 8 } }, 'Fireball deals {8}% more damage.'), tl('ignite', 1, 'Ignite', '🔥', 3, { dot: 12 }, 'Burning effects deal {12}% more damage.'),
+      tl('scorchtal', 2, 'Scorch', '🔥', 1, {}, () => 'Ability: a quick 1-second burst of flame.', 'scorch'), tl('criticalmass', 2, 'Critical Mass', '💥', 3, { crit: 1.5 }, '+{1.5}% critical strike chance.'),
+      tl('masterofflame', 3, 'Master of Flame', '🌋', 2, { dmg: { flamestrike: 15, pyroblast: 10 } }, 'Flamestrike +{15}% and Pyroblast +{10}% damage.'), tl('combusttal', 4, 'Combustion', '💥', 1, {}, () => 'Ability: +40% critical strike chance with spells for 10 seconds.', 'combustion'),
+      tl('firepower', 5, 'Fire Power', '🔥', 3, { sp: 4 }, '+{4}% spell power.'), tl('livingbombtal', 6, 'Living Bomb', '💣', 1, {}, () => 'Ability: the target burns and fire bursts onto enemies around it.', 'livingbomb') ] },
+    frost: { name: 'Frost', role: 'dps', icon: '❄️', desc: 'Damage and control: slow, freeze and shatter your enemies.', talents: [
+      tl('impfrostbolt', 1, 'Improved Frostbolt', '❄️', 2, { dmg: { frostbolt: 10 } }, 'Frostbolt deals {10}% more damage.'), tl('icefloes', 1, 'Ice Floes', '🧊', 2, { sta: 5 }, '+{5}% Stamina.'),
+      tl('icelancetal', 2, 'Ice Lance', '🔱', 1, {}, () => 'Ability: an instant ice shard, triple damage on frozen or slowed enemies.', 'icelance'), tl('shatter', 2, 'Shatter', '💎', 3, { crit: 2 }, '+{2}% critical strike chance.'),
+      tl('icybarriertal', 3, 'Ice Barrier', '🛡️', 1, {}, () => 'Ability: a barrier of ice absorbs damage.', 'icybarrier'), tl('wintersgrasp', 4, 'Winter\'s Chill', '🌨️', 3, { critDmg: 10 }, 'Critical strikes deal {10}% more damage.'),
+      tl('arcticwinds', 5, 'Arctic Winds', '🌬️', 3, { sp: 4 }, '+{4}% spell power.'), tl('deepfreezetal', 6, 'Deep Freeze', '🥶', 1, {}, () => 'Ability: freeze the target solid, stunning it.', 'deepfreeze') ] },
+    arcane: { name: 'Arcane', role: 'dps', icon: '✨', desc: 'Damage: raw arcane power, mana mastery and swift missiles.', talents: [
+      tl('arcanefocus', 1, 'Arcane Focus', '✨', 3, { hit: 1 }, '+{1}% hit chance.'), tl('arcanemind', 1, 'Arcane Mind', '🧠', 3, { int: 4 }, '+{4}% Intellect.'),
+      tl('slowtal', 2, 'Slow', '🐢', 1, {}, () => 'Ability: slow the target by 40%.', 'slow'), tl('missilebarrage', 2, 'Missile Barrage', '✨', 2, { dmg: { arcanemissiles: 15 } }, 'Arcane Missiles deal {15}% more damage.'),
+      tl('presencetal', 3, 'Presence of Mind', '⏳', 1, {}, () => 'Ability: your next spell is instant.', 'presence'), tl('arcaneflows', 4, 'Arcane Flows', '🔮', 3, { regen: 15 }, '+{15}% mana regeneration.'),
+      tl('arcpowertal', 5, 'Arcane Power', '🌀', 1, {}, () => 'Ability: spells deal 30% more damage for 15 seconds.', 'arcanepower'), tl('barragetal', 6, 'Arcane Barrage', '💠', 1, {}, () => 'Ability: arcane bolts hit your target and 2 enemies near it.', 'arcanebarrage') ] },
+  },
+  cleric: {
+    holy: { name: 'Holy', role: 'heal', icon: '✚', desc: 'Healer: big heals and group healing.', talents: [
+      tl('spiritualheal', 1, 'Spiritual Healing', '💛', 3, { heal: 4 }, 'Your heals are {4}% stronger.'), tl('holyspec', 1, 'Holy Specialization', '✨', 2, { crit: 2 }, '+{2}% critical strike chance.'),
+      tl('impprayer', 2, 'Improved Prayer', '🙏', 2, { cost: { prayer: 6 } }, 'Prayer of Healing costs {6} less mana.'), tl('circletal', 2, 'Circle of Healing', '⭕', 1, {}, () => 'Ability: an instant heal on your whole group.', 'circle'),
+      tl('serendipity', 3, 'Serendipity', '⏳', 3, { haste: 3 }, '+{3}% haste: faster casts.'), tl('meditation', 4, 'Meditation', '🧘', 3, { regen: 15 }, '+{15}% mana regeneration.'),
+      tl('holywordtal', 5, 'Holy Word: Serenity', '🕊️', 1, {}, () => 'Ability: an instant, very large heal.', 'holyword'), tl('guardianangel', 6, 'Divine Grace', '👼', 1, { heal: 10, int: 5 }, () => 'Heals +10% and +5% Intellect.') ] },
+    discipline: { name: 'Discipline', role: 'heal', icon: '🔆', desc: 'Healer: shields, damage prevention and smart burst healing.', talents: [
+      tl('impshield', 1, 'Improved Shield', '🔆', 3, { dmg: { shieldp: 10, icybarrier: 10 } }, 'Power Word: Shield absorbs {10}% more.'), tl('innerfocus', 1, 'Inner Focus', '🧠', 3, { int: 3 }, '+{3}% Intellect.'),
+      tl('penancetal', 2, 'Penance', '🔆', 1, {}, () => 'Ability: three bursts of healing on your target.', 'penance'), tl('twinsdisc', 2, 'Twin Disciplines', '☯️', 2, { heal: 3, sp: 3 }, 'Heals +{3}% and spell power +{3}%.'),
+      tl('focusedwill', 3, 'Focused Will', '🛡️', 3, { sta: 4 }, '+{4}% Stamina.'), tl('painsupptal', 4, 'Pain Suppression', '🛡️', 1, {}, () => 'Ability: your target takes 50% less damage for 8 seconds.', 'painsupp'),
+      tl('borrowedtime', 5, 'Borrowed Time', '⏳', 3, { haste: 3 }, '+{3}% haste.'), tl('grace', 6, 'Grace', '🕊️', 1, { heal: 12 }, () => 'Your heals are 12% stronger.') ] },
+    shadow: { name: 'Shadow', role: 'dps', icon: '🌑', desc: 'Damage: shadow magic, draining and maddening your enemies.', talents: [
+      tl('darkness', 1, 'Darkness', '🌑', 3, { sp: 3 }, '+{3}% spell power.'), tl('impswp', 1, 'Improved Pain', '🌑', 2, { dot: 15 }, 'Damage over time effects deal {15}% more.'),
+      tl('mindblasttal', 2, 'Mind Blast', '🧠', 1, {}, () => 'Ability: a blast of shadow to the mind.', 'mindblast'), tl('shadowfocus', 2, 'Shadow Focus', '🎯', 3, { hit: 1 }, '+{1}% hit chance.'),
+      tl('veiledshadows', 3, 'Veiled Shadows', '👤', 3, { crit: 1.5 }, '+{1.5}% critical strike chance.'), tl('shadowformtal', 4, 'Shadowform', '🌒', 1, {}, () => 'Ability: shadow spells +25% damage, you take 15% less.', 'shadowform'),
+      tl('mindflay', 5, 'Twisted Faith', '🌀', 3, { dmg: { mindblast: 10, smite: 10 } }, 'Mind Blast and Smite deal {10}% more.'), tl('misery', 6, 'Misery', '😈', 1, { sp: 8, crit: 3 }, () => '+8% spell power and +3% critical strike chance.') ] },
+  },
+};
+const CLASS_TREE_SKILLS = { warrior: TREE_SKILLS,
+  ranger: { marksman: [['piercing', 1], ['barrage', 5], ['trueshot', 10]], survival: [['snaptrap', 1], ['flanking', 5], ['survivor', 10]], wild: [['natureswrath', 1], ['bramble', 5], ['mending', 10]] },
+  mage: { fire: [['scorch', 1], ['dragonbreath', 5], ['meteor', 10]], frost: [['frostnova', 1], ['blizzard', 5], ['frozenorb', 10]], arcane: [['slow', 1], ['presence', 5], ['supernova', 10]] },
+  cleric: { holy: [['lightwell', 1], ['sanctify', 5], ['apotheosis', 10]], discipline: [['radiance', 1], ['barrier', 5], ['painsupp', 10]], shadow: [['smitefury', 1], ['vampiric', 5], ['mindsear', 10]] },
+};
+// a few signature skills repeat a talent ability (both routes unlock it), which is fine
+const treesOf = p => CLASS_TREES[(p && p.cls) || 'warrior'];
+const treeSkillsOf = p => CLASS_TREE_SKILLS[(p && p.cls) || 'warrior'];
+for (const k in ABILITIES) if (!ABILITIES[k].cls) ABILITIES[k].cls = 'warrior';
+// class gear names
+const CLASS_ITEM_NAMES = {
+  ranger: { weapon: ['Shortbow', 'Longbow', 'Recurve Bow', 'Hunting Bow'], head: ['Hood', 'Cap', 'Coif'], chest: ['Jerkin', 'Tunic', 'Vest'], legs: ['Leggings', 'Breeches'], hands: ['Gloves', 'Bracers'], feet: ['Boots', 'Moccasins'] },
+  mage: { weapon: ['Staff', 'Spellstaff', 'Rod', 'Battle Staff'], head: ['Hood', 'Cowl', 'Circlet'], chest: ['Robe', 'Vestments', 'Mantle'], legs: ['Trousers', 'Leggings'], hands: ['Gloves', 'Handwraps'], feet: ['Sandals', 'Slippers'] },
+  cleric: { weapon: ['Mace', 'Scepter', 'Hammer'], twohand: ['Staff', 'Holy Staff'], shield: ['Tome', 'Holy Relic', 'Prayer Book'], head: ['Hood', 'Cowl', 'Circlet'], chest: ['Robe', 'Vestments', 'Raiment'], legs: ['Trousers', 'Leggings'], hands: ['Gloves', 'Handwraps'], feet: ['Sandals', 'Boots'] },
+};
+const CLASS_SLOTS = { warrior: SLOTS, ranger: SLOTS.filter(s => s !== 'shield'), mage: SLOTS.filter(s => s !== 'shield'), cleric: SLOTS };
+const NO_ICON_YET = new Set(['fade', 'guardian', 'circle', 'holyword', 'penance', 'painsupp', 'mindblast', 'lightwell', 'apotheosis', 'radiance', 'smitefury', 'barrier', 'mindsear', 'voidform']); // painted icons still to come; these use their emoji
+for (const k in ABILITIES) if (ABILITIES[k].cls !== 'warrior' && !NO_ICON_YET.has(k)) ICON_ART.add(k);
+
+// ===================== Dungeons, version 2: big generated layouts, packs, champions and four bosses =====================
+Object.assign(MOBS, {
+  gutterjaw: { name: 'Gutterjaw the Houndmaster', art: 'units/bandit.webp', h: 2.4, hp: 170, hpL: 40, dmg: 7.5, dmgL: 2.5, speed: 3.8, aggro: 8, swing: 2.0, loot: 'humanoid', elite: true, mech: ['summon', 'frenzy'], adds: 'wolf' },
+  mama: { name: 'Old Mother Redcap', art: 'units/soothsayer.webp', h: 2.4, hp: 180, hpL: 40, dmg: 7.5, dmgL: 2.6, speed: 3.6, aggro: 8, swing: 2.2, loot: 'humanoid', elite: true, mech: ['heal', 'burn'] },
+  webweaver: { name: 'Webweaver Sssith', art: 'units/drider.webp', h: 2.8, hp: 210, hpL: 44, dmg: 8.5, dmgL: 2.8, speed: 3.6, aggro: 8, swing: 2.1, loot: 'spider', elite: true, poison: 0.35, webber: true, mech: ['summon', 'spray'], adds: 'spider' },
+  husk: { name: 'The Cocooned Husk', art: 'units/ghast.webp', h: 2.8, hp: 220, hpL: 46, dmg: 8.5, dmgL: 2.9, speed: 3.2, aggro: 8, swing: 2.4, loot: 'undead', elite: true, mech: ['spray', 'slam'] },
+  bonebreaker: { name: 'Bonebreaker Ugg', art: 'units/trollwarrior.webp', h: 3.2, hp: 250, hpL: 50, dmg: 10.5, dmgL: 3.3, speed: 3.4, aggro: 9, swing: 2.6, loot: 'orc', elite: true, mech: ['slam', 'cleave'] },
+  firecaller: { name: 'Embermaw Firecaller', art: 'units/shaman.webp', h: 2.8, hp: 230, hpL: 48, dmg: 10, dmgL: 3.2, speed: 3.6, aggro: 9, swing: 2.4, loot: 'orc', elite: true, mech: ['burn', 'summon'], adds: 'raider' },
+  pyreguard: { name: 'Pyreguard Ignar', art: 'units/inferno.webp', h: 3.4, hp: 280, hpL: 56, dmg: 11.5, dmgL: 3.5, speed: 3.4, aggro: 9, swing: 2.5, loot: 'demon', elite: true, mech: ['slam', 'burn', 'cleave'] },
+  soulreaver: { name: 'Soulreaver Vex', art: 'units/wraith.webp', h: 3.2, hp: 270, hpL: 54, dmg: 11.5, dmgL: 3.5, speed: 3.8, aggro: 9, swing: 2.2, loot: 'undead', elite: true, mech: ['summon', 'spray', 'frenzy'], adds: 'shade' },
+});
+Object.assign(MOBS.skeev, { mech: ['frenzy'] }); Object.assign(MOBS.varn, { mech: ['slam', 'cleave', 'summon'], adds: 'enforcer' });
+Object.assign(MOBS.broodkeeper, { mech: ['summon'], adds: 'spider' }); Object.assign(MOBS.arachnis, { mech: ['spray', 'summon', 'slam'], adds: 'webspinner' });
+Object.assign(MOBS.grok, { mech: ['cleave', 'frenzy'] }); Object.assign(MOBS.zul, { mech: ['heal', 'burn', 'summon'], adds: 'skullsplitter' });
+Object.assign(MOBS.ashra, { mech: ['spray', 'summon'], adds: 'voidling' }); Object.assign(MOBS.warden, { mech: ['slam', 'burn', 'cleave', 'summon'], adds: 'fiend' });
+const DUNGEON_PLAN = {
+  hideout: { trash: ['thug', 'cutter', 'enforcer'], bosses: ['skeev', 'gutterjaw', 'mama', 'varn'], rooms: ['Smugglers\' Tunnel', 'The Tunnels', 'Stolen Stores', 'Dice Den', 'Barracks', 'Kennels', 'Counting Room', 'The Pit', 'Rope Bridge', 'Brewery', 'Mother\'s Parlour', 'Varn\'s Hall'] },
+  silkweb: { trash: ['spider', 'webspinner', 'spider'], bosses: ['broodkeeper', 'webweaver', 'husk', 'arachnis'], rooms: ['Webbed Mouth', 'The Nest', 'The Larder', 'Silken Deep', 'Egg Chamber', 'Hanging Gallery', 'Husk Pit', 'Weaver\'s Loom', 'Drip Cavern', 'Spinner\'s Ledge', 'Cocoon Hall', 'Queen\'s Lair'] },
+  stronghold: { trash: ['raider', 'skullsplitter', 'shaman', 'skarnbrute'], bosses: ['grok', 'bonebreaker', 'firecaller', 'zul'], rooms: ['Back Gate', 'War Yard', 'The Pens', 'Fire Shrine', 'Armoury', 'Mess Hall', 'Bone Pit', 'Drum Hall', 'Training Pit', 'Ember Forge', 'Totem Hall', 'Zul\'s Sanctum'] },
+  sanctum: { trash: ['fiend', 'voidling', 'shade', 'wailer'], bosses: ['ashra', 'pyreguard', 'soulreaver', 'warden'], rooms: ['Rift Gate', 'Hall of Embers', 'Void Gallery', 'Burning Cloister', 'Ash Library', 'Chamber of Echoes', 'Molten Stair', 'Reliquary', 'Soul Well', 'Pyre Court', 'Shattered Nave', 'Heart of the Sanctum'] },
+};
+(function genDungeons() {
+  const SZ = 110;
+  for (const id of DUNGEONS) {
+    const D = ZONES[id], P = DUNGEON_PLAN[id]; for (const k of Object.keys(AREAS)) if (AREAS[k].zone === id) delete AREAS[k];
+    let rooms, links, mainCount, s, rnd; for (let attempt = 0; attempt < 40; attempt++) { // try seeds until the layout is big enough
+    s = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) & 0x7fffff, 17 + attempt * 7919); rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+    rooms = [{ x: 14, y: 55, r: 5.5 }]; links = []; const ok = (x, y, r) => x > r + 4 && y > r + 4 && x < SZ - r - 4 && y < SZ - r - 4 && rooms.every(o => Math.hypot(o.x - x, o.y - y) > o.r + r + 3.5);
+    let dir = 0; // a winding main route east, with side rooms off it
+    for (let i = 1; i < 9; i++) { const prev = rooms[rooms.length - 1]; let placed = false;
+      for (let tries = 0; tries < 200 && !placed; tries++) { const a = dir + (rnd() - 0.5) * (1.6 + tries * 0.03), d = 14 + rnd() * 5, r = i === 8 ? 8.5 : 5.5 + rnd() * 2, x = prev.x + Math.cos(a) * d, y = prev.y + Math.sin(a) * d;
+        if (ok(x, y, r)) { rooms.push({ x, y, r, main: true }); links.push([rooms.length - 2, rooms.length - 1]); dir = a * 0.5; placed = true; } }
+      if (!placed) break; }
+    mainCount = rooms.length;
+    for (let k = 0; k < 4; k++) { const from = 1 + Math.floor(rnd() * (mainCount - 2)), o = rooms[from];
+      for (let tries = 0; tries < 120; tries++) { const a = (rnd() < 0.5 ? -1 : 1) * (Math.PI / 2 + (rnd() - 0.5) * 0.8), d = 14 + rnd() * 4, r = 5.5 + rnd() * 1.5, x = o.x + Math.cos(a) * d, y = o.y + Math.sin(a) * d;
+        if (ok(x, y, r)) { rooms.push({ x, y, r }); links.push([from, rooms.length - 1]); break; } } }
+    if (mainCount >= 9 && rooms.length >= 12) break; }
+    const bossAt = [Math.max(2, Math.round(mainCount * 0.33)), Math.round(mainCount * 0.55), Math.round(mainCount * 0.78), mainCount - 1];
+    const keys = rooms.map((r, i) => `${id}_r${i}`); const [lo, hi] = D.lv;
+    rooms.forEach((r, i) => {
+      const a = { zone: id, name: P.rooms[i % P.rooms.length], x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, r: Math.round(r.r * 10) / 10, packs: [] };
+      if (i > 0) { const bi = bossAt.indexOf(i), packs = bi >= 0 ? (bi === 3 ? 2 : 1) : 2 + (rnd() < 0.5 ? 1 : 0), depth = i / (rooms.length - 1);
+        for (let k = 0; k < packs; k++) { const n = 2 + Math.floor(rnd() * 3), lvl = Math.round(lo + (hi - lo) * Math.min(1, depth + rnd() * 0.25)), champ = rnd() < 0.3 + depth * 0.25;
+          a.packs.push({ types: Array.from({ length: champ ? Math.max(2, n - 1) : n }, () => P.trash[Math.floor(rnd() * P.trash.length)]), lvl, champ }); }
+        if (bi >= 0) { const b = P.bosses[bi]; a.boss = [b, bi === 3 ? hi : Math.round(lo + (hi - lo) * (0.35 + bi * 0.2)), a.x + 2, a.y - 1]; } }
+      AREAS[keys[i]] = a;
+    });
+    D.size = SZ; D.links = links.map(([u, v]) => [keys[u], keys[v]]); D.bosses = P.bosses; D.arrive = [rooms[0].x + 1.5, rooms[0].y + 1]; D.spawn = D.arrive; D.exitAt = [rooms[0].x - 2.5, rooms[0].y - 1.5];
+  }
+})();
+// ===================== Difficulties, legendaries, travel =====================
+const DIFF = [
+  { k: 'normal', name: 'Normal', hp: 1, dmg: 1, lv: 0, ilvl: 0, epic: [0.15, 0.33], leg: [0, 0], color: '#e8e8e8' },
+  { k: 'heroic', name: 'Heroic', hp: 1.7, dmg: 1.45, lv: 1, ilvl: 3, epic: [0.3, 0.6], leg: [0, 0], color: '#5fb0ff' },
+  { k: 'mythic', name: 'Mythic', hp: 2.6, dmg: 2, lv: 2, ilvl: 6, epic: [0.5, 1], leg: [0.01, 0.05], color: '#ff8000' },
+];
+RARITY.push({ name: 'Legendary', color: '#ff8000', mult: 3 });
+ITEM_ADJ[5] = ['Ancient'];
+const LEGENDARY = {
+  flame: { name: 'Emberheart', desc: 'Your hits can burst into flame for extra fire damage.', roles: ['dps', 'tank'] },
+  storm: { name: 'Stormcaller', desc: 'Your hits can chain lightning to nearby enemies.', roles: ['dps'] },
+  lifesteal: { name: 'Bloodthorn', desc: 'You heal for 6% of the damage you deal.', roles: ['dps', 'tank'] },
+  swift: { name: 'Windrunner', desc: '+10% haste and 15% faster movement.', roles: ['dps', 'heal'] },
+  bloom: { name: 'Lifebloom', desc: 'Your heals are 20% stronger and can spill onto the whole party.', roles: ['heal'] },
+  bulwark: { name: 'Unbreakable', desc: 'You take 10% less damage and cause 20% more threat.', roles: ['tank'] },
+};
+Object.assign(BUFFS, {
+  bossburn: { name: 'Burning', icon: '🔥', dur: 8, tick: 2, dmg: lvl => 2 + lvl },
+  bossfrenzy: { name: 'Frenzy', icon: '💢', dur: 8 },
+  mounted: { name: 'Mounted', icon: '🐎', dur: 1e9, speed: 1.7 },
+});
+const WAYSTONES = {
+  brightwater: { name: 'Brightwater', zone: 'thornvale', area: 'town' },
+  mill: { name: 'Millbrook', zone: 'thornvale', area: 'mill' },
+  silkwood: { name: 'Silkwood Edge', zone: 'thornvale', area: 'silk' },
+  tower: { name: 'Old Watchtower', zone: 'thornvale', area: 'tower' },
+  fort: { name: 'Fort Dawnwatch', zone: 'emberreach', area: 'fort' },
+  ashfields: { name: 'The Ashfields', zone: 'emberreach', area: 'ashfields' },
+  hollowmere: { name: 'Hollowmere Ruins', zone: 'emberreach', area: 'hollowmere' },
+  sootmere: { name: 'Sootmere', zone: 'emberreach', area: 'sootmere' },
+};
+const MOUNT_LEVEL = 5, HEARTH_CD = 300;
+const TRAVEL_KEYS = {
+  hearth: { name: 'Hearthstone', icon: '🏠', desc: 'Return to the inn where you last rested. 5 second cast, 5 minute cooldown.' },
+  mount: { name: 'Summon Horse', icon: '🐎', desc: 'Ride at 170% speed. Not in combat or dungeons; taking damage or attacking dismounts you.' },
+};

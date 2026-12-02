@@ -12,7 +12,7 @@ SETS = {
     'Yeti': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
     'Hywirl': ['Flying_Idle', 'Fast_Flying', 'Headbutt', 'Punch', 'HitReact', 'Death'],
     'Orc_Skull': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
-    'Horse': ['Idle', 'Eating', 'Idle_2'],
+    'Horse': ['Idle', 'Eating', 'Idle_2', 'Walk', 'Gallop'],
     'Fox': ['Idle', 'Walk', 'Gallop', 'Attack', 'Idle_HitReact1', 'Death'],
     'Orc': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],
     'Tribal': ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact', 'Death'],

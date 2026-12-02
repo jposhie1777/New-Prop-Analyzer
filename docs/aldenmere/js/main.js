@@ -18,7 +18,7 @@ const Main = {
   last: 0, acc: 0, joy: { x: 0, y: 0, id: null }, keys: {},
   async start(json) {
     if (json) Sim.load(json); else { Sim.newWorld(); }
-    if (!json) Sim.newPlayer(this.newName || 'Aldren');
+    if (!json) Sim.newPlayer(this.newName || 'Aldren', this.newClass || 'warrior');
     $('#title').hidden = true; $('#game').hidden = false;
     await R2.init($('#world')); const p = Sim.player(); R2.cam.x = p.x; R2.cam.y = p.y;
     UI.build(); this.bindInput(); this.save();
@@ -67,7 +67,7 @@ const Main = {
   },
   // abilities that need a target: use them at once on a good target, otherwise arm them and wait for a tap on an enemy
   armed: null,
-  needsTarget(k) { const A = ABILITIES[k]; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion', 'taunt', 'sunder', 'shieldbash', 'overpower', 'smash', 'leap', 'ragingblow', 'onslaught'].includes(A.kind); },
+  needsTarget(k) { const A = ABILITIES[k]; if (A && (A.kind === 'shot' || A.kind === 'spell')) return !A.aoeSelf; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion', 'taunt', 'sunder', 'shieldbash', 'overpower', 'smash', 'leap', 'ragingblow', 'onslaught'].includes(A.kind); },
   press(k) {
     const p = Sim.player(); if (!p || p.dead) return;
     if (this.armed === k) { this.disarm(); return; }
@@ -84,6 +84,7 @@ const Main = {
     if (this.armed) { const k = this.armed; this.disarm(); if (e && e.kind === 'mob' && e.state !== 'dead') { p.target = e.id; Sim.use(k); return; } if (!e) return; }
     if (!e) { p.target = null; return; }
     if (e.kind === 'mob' && e.state !== 'dead') { Sim.interact(e); return; } // one tap targets and attacks
+    if (e.kind === 'ally') { p.target = e.id; p.auto = false; return; }
     p.target = e.kind === 'npc' ? e.id : p.target; Sim.interact(e);
   },
   save() { try { if (Sim.s && Sim.player()) localStorage.setItem(SAVE_KEY, Sim.save()); } catch (e) { /* storage full or blocked */ } },
@@ -104,24 +105,26 @@ const Main = {
       <li><b>Abilities:</b> the bar at the bottom. Heroic Strike spends rage; you build rage by hitting and being hit. Charge rushes a distant enemy.</li><li><b>Talk and loot:</b> tap villagers (a yellow ! means a quest) and sparkling corpses.</li>
       <li><b>Recover:</b> eat Honey Bread out of combat, or rest at the inn. If you die, you return to Brightwater.</li><li><b>Grow:</b> earn XP from quests and kills, then learn new skills from Weaponmaster Bram.</li>
       <li><b>Talents (🌟):</b> from level 3 you earn a talent point each level. Weapons makes you a damage dealer, Bulwark a tank.</li>
+      <li><b>Getting around:</b> 🏠 Hearthstone takes you back to the inn where you last rested. From level ${MOUNT_LEVEL}, 🐎 Summon Horse lets you ride 70% faster. Walk up to 🗿 waystones to discover them, then travel between them from the world map. In a dungeon, 🚪 Leave (under the minimap) takes you straight out.</li>
+      <li><b>Dungeons:</b> long crawls of monster packs, gold champions and four bosses. Step out of red circles before they explode, and stun bosses that try to heal. Clear Normal to unlock Heroic, then Mythic, where legendary items can drop. A green ▲ on an item means it is likely better than what you wear.</li>
       <li><b>Two setups:</b> keep a damage setup and a tank setup, each with its own talents, action bar and gear. Switch between them from the talent screen when out of combat.</li>
       <li><b>Dungeons (🏰 in your portrait menu):</b> walk into a cave entrance to go alone, or queue from anywhere for a group of five (tank, healer, three damage). The guide shows which dungeons suit your level. Bosses drop two rare items and can drop epics. In a group, the enemy list on the right shows who each enemy is attacking and your threat; as the tank, Taunt anything marked ⚠ loose.</li><li><b>Gear roles:</b> items are marked 🛡️ tank (Stamina, Dodge, Parry, Block) or ⚔️ damage (Strength, Crit, Hit, Haste). Quest rewards let you choose.</li></ul>`, 'wide');
   },
   arrange() {
-    const p = Sim.player(); const opts = [...new Set([...p.known, ...Object.values(TREES).flatMap(t => t.talents.filter(x => x.ability && Sim.tal(p, x.id)).map(x => x.ability)), 'bread', 'potion'])];
-    const w = UI.panel(`<h2>⌨️ Action bar</h2><p class="muted">Pick what goes in each slot. Slots 1–5 are the bottom row, 6–10 the row above. Each setup has its own bar.</p>${p.bar.map((k, i) => `<div class="arr"><b>${i + 1}</b><select data-i="${i}"><option value="">(empty)</option>${opts.map(o => `<option value="${o}" ${o === k ? 'selected' : ''}>${o === 'potion' ? '🧪 Healing Draught' : o === 'bread' ? '🍞 Honey Bread' : ABILITIES[o].icon + ' ' + ABILITIES[o].name}</option>`).join('')}</select></div>`).join('')}`);
+    const p = Sim.player(); const opts = [...new Set([...p.known, ...Object.values(treesOf(p)).flatMap(t => t.talents.filter(x => x.ability && Sim.tal(p, x.id)).map(x => x.ability)), 'bread', 'potion', 'hearth', ...(p.level >= MOUNT_LEVEL ? ['mount'] : [])])];
+    const w = UI.panel(`<h2>⌨️ Action bar</h2><p class="muted">Pick what goes in each slot. Slots 1–5 are the bottom row, 6–10 the row above. Each setup has its own bar.</p>${p.bar.map((k, i) => `<div class="arr"><b>${i + 1}</b><select data-i="${i}"><option value="">(empty)</option>${opts.map(o => `<option value="${o}" ${o === k ? 'selected' : ''}>${o === 'potion' ? '🧪 Healing Draught' : o === 'bread' ? '🍞 Honey Bread' : TRAVEL_KEYS[o] ? TRAVEL_KEYS[o].icon + ' ' + TRAVEL_KEYS[o].name : ABILITIES[o].icon + ' ' + ABILITIES[o].name}</option>`).join('')}</select></div>`).join('')}`);
     w.querySelectorAll('select').forEach(s => s.onchange = () => { p.bar[+s.dataset.i] = s.value || null; this.save(); });
   },
   title() {
     let has = null; try { has = localStorage.getItem(SAVE_KEY); } catch (e) { /* storage blocked */ }
-    let info = ''; if (has) { try { const d = JSON.parse(has).p; info = `${esc(d.name)} · level ${d.level} warrior`; } catch (e) { has = null; } }
+    let info = ''; if (has) { try { const d = JSON.parse(has).p; info = `${esc(d.name)} · level ${d.level} ${(CLASSES[d.cls] || CLASSES.warrior).name.toLowerCase()}`; } catch (e) { has = null; } }
     $('#title').innerHTML = `<div class="t-in"><span class="t-sm">Shards of</span><h1>Aldenmere</h1><p class="t-sub">A solo fantasy adventure</p>
       ${has ? `<button class="btn primary big" id="t-cont">Continue <small>${info}</small></button>` : ''}
-      <div class="newchar"><h3>${has ? 'Or start a new hero' : 'Create your hero'}</h3><div class="cls"><button class="clsb on"><span>⚔️</span><b>Warrior</b><small>A tough fighter who thrives in melee and builds rage in battle.</small></button>
-      <button class="clsb" disabled><span>🏹</span><b>Ranger</b><small>Coming soon</small></button><button class="clsb" disabled><span>🔥</span><b>Mage</b><small>Coming soon</small></button><button class="clsb" disabled><span>✨</span><b>Cleric</b><small>Coming soon</small></button></div>
+      <div class="newchar"><h3>${has ? 'Or start a new hero' : 'Create your hero'}</h3><div class="cls">${[['warrior', '⚔️', 'A tough fighter who thrives in melee and builds rage in battle. Tank or damage.'], ['ranger', '🏹', CLASSES.ranger.blurb + ' Damage.'], ['mage', '🔥', CLASSES.mage.blurb + ' Damage.'], ['cleric', '✨', CLASSES.cleric.blurb + ' Healer or damage.']].map(([k, ic, d]) => `<button class="clsb${(this.newClass || 'warrior') === k ? ' on' : ''}" data-cls="${k}"><span>${ic}</span><b>${CLASSES[k].name}</b><small>${d}</small></button>`).join('')}</div>
       <input id="t-name" maxlength="16" placeholder="Name your hero" value="Aldren"><button class="btn ${has ? '' : 'primary'} big" id="t-new">Begin your journey</button></div>
       <a class="t-back" href="../">← All games</a></div>`;
     const c = $('#t-cont'); if (c) c.onclick = () => this.start(has);
+    document.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { this.newClass = b.dataset.cls; document.querySelectorAll('[data-cls]').forEach(x => x.classList.toggle('on', x === b)); });
     $('#t-new').onclick = () => { if (has && !confirm('Start a new hero? Your current hero will be replaced.')) return; this.newName = ($('#t-name').value || 'Aldren').trim().slice(0, 16); this.start(null); };
   },
 };

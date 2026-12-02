@@ -22,7 +22,7 @@ const CHAR = {
   yeti: { file: 'yeti', s: 0.75, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } },
   orc: { file: 'orc_skull', s: 0.85, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Weapon', 'Punch'], hit: 'HitReact', death: 'Death' } },
   hywirl: { file: 'hywirl', s: 0.43, a: { idle: 'Flying_Idle', walk: 'Fast_Flying', run: 'Fast_Flying', atk: ['Headbutt', 'Punch'], hit: 'HitReact', death: 'Death' } },
-  horse: { file: 'horse', s: 0.41, a: { idle: 'Idle', eat: 'Eating' } },
+  horse: { file: 'horse', s: 0.41, a: { idle: 'Idle', eat: 'Eating', walk: 'Walk', run: 'Gallop' } },
   fox: { file: 'fox', s: 0.37, a: { idle: 'Idle', walk: 'Walk', run: 'Gallop', atk: ['Attack'], hit: 'Idle_HitReact1', death: 'Death' } },
   goblin: { file: 'orc', s: 0.56, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } }, orc2: { file: 'orc_skull', s: 0.62, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } }, tribal: { file: 'tribal', s: 0.5, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } },
   ghost: { file: 'ghost', s: 0.61, a: { idle: 'Flying_Idle', walk: 'Fast_Flying', run: 'Fast_Flying', atk: ['Headbutt', 'Punch'], hit: 'HitReact', death: 'Death' } }, ghostskull: { file: 'ghost_skull', s: 0.61, a: { idle: 'Flying_Idle', walk: 'Fast_Flying', run: 'Fast_Flying', atk: ['Headbutt', 'Punch'], hit: 'HitReact', death: 'Death' } }, frog: { file: 'frog', s: 0.55, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Punch', 'Weapon'], hit: 'HitReact', death: 'Death' } },
@@ -49,11 +49,16 @@ Object.assign(LOOK, {
   croaker: { m: 'frog', h: 1.5 }, mycelid: { m: 'mushking', h: 3.2 }, fiend: { m: 'demon', h: 2.2 }, voidling: { m: 'bluedemon', h: 1.9 }, cindermaw: { m: 'dragon', h: 4.6 },
 });
 Object.assign(LOOK, {
+  player_warrior: { m: 'warrior', h: 1.95 }, player_ranger: { m: 'ranger', h: 1.95 }, player_mage: { m: 'wizard', h: 1.95 }, player_cleric: { m: 'cleric', h: 1.95 },
   ally_guardian: { m: 'warrior', h: 2.0, size: [1.08, 1.06, 1.08], tint: [0.75, 0.88, 1.2] }, ally_cleric: { m: 'cleric', h: 1.95 }, ally_ranger: { m: 'ranger', h: 1.95, tint: [0.9, 1.05, 0.9] },
   ally_rogue: { m: 'rogue', h: 1.95, tint: [0.75, 0.75, 0.95] }, ally_mage: { m: 'wizard', h: 1.95, tint: [1.1, 0.85, 1.1] },
   enforcer: { m: 'monk', h: 2.1, size: [1.15, 1.1, 1.15], tint: [0.75, 0.38, 0.38] }, skeev: { m: 'rogue', h: 2.2, size: [1.2, 1.2, 1.2], tint: [1.2, 1.0, 0.6] }, varn: { m: 'warrior', h: 2.6, size: [1.4, 1.4, 1.4], tint: [0.8, 0.42, 0.42] },
   webspinner: { m: 'hywirl', h: 1.5, tint: [0.6, 0.9, 0.55] }, broodkeeper: { m: 'hywirl', h: 2.8, size: [1.9, 1.9, 1.9], tint: [0.65, 0.52, 0.4] }, arachnis: { m: 'hywirl', h: 3.4, size: [2.3, 2.3, 2.3], tint: [0.5, 0.22, 0.32] },
   skarnbrute: { m: 'orc2', h: 2.4, size: [1.2, 1.2, 1.2], tint: [0.9, 1.0, 0.8] }, grok: { m: 'orc2', h: 3.3, size: [1.7, 1.7, 1.7], tint: [1.0, 0.7, 0.65] }, zul: { m: 'tribal', h: 3.0, size: [1.5, 1.5, 1.5], tint: [0.85, 0.7, 1.15] },
+  gutterjaw: { m: 'monk', h: 2.4, size: [1.3, 1.3, 1.3], tint: [0.9, 0.6, 0.45] }, mama: { m: 'cleric', h: 2.3, size: [1.25, 1.2, 1.25], tint: [1.25, 0.5, 0.5] },
+  webweaver: { m: 'hywirl', h: 3.0, size: [2.0, 2.0, 2.0], tint: [0.45, 0.6, 0.95] }, husk: { m: 'ghostskull', h: 3.0, size: [1.8, 1.8, 1.8], tint: [0.9, 0.95, 0.7] },
+  bonebreaker: { m: 'yeti', h: 3.4, size: [1.5, 1.5, 1.5], tint: [0.8, 0.72, 0.62] }, firecaller: { m: 'tribal', h: 3.0, size: [1.5, 1.5, 1.5], tint: [1.3, 0.6, 0.4] },
+  pyreguard: { m: 'demon', h: 3.6, size: [1.7, 1.7, 1.7], tint: [1.3, 0.6, 0.35] }, soulreaver: { m: 'ghost', h: 3.4, size: [2.0, 2.0, 2.0], tint: [0.6, 0.5, 1.2] },
   ashra: { m: 'bluedemon', h: 3.0, size: [1.6, 1.6, 1.6], tint: [0.8, 0.7, 1.2] }, warden: { m: 'demon', h: 3.8, size: [1.8, 1.8, 1.8], tint: [1.15, 0.85, 0.7] },
 });
 const CS = 0.58; // characters relative to the map, so houses and trees tower over them like in the demo
@@ -113,7 +118,7 @@ const R3 = {
     const ld = document.createElement('div'); ld.className = 'load3d'; ld.innerHTML = '<b>Thornvale</b><div class="lbar"><i></i></div><small>Loading the valley…</small>'; cv.parentElement.appendChild(ld);
     this.ld = ld; const files = ['assets', ...this.filesForZone()], got = {}, tot = {};
     const loader = this.loader = new GLTFLoader(); this.gl = {}; this.loading = {};
-    await Promise.all(files.map(f => new Promise((res, rej) => loader.load(`${MODELS_DIR}${f}.glb?v=4`, g => { this.gl[f] = g; res(); }, x => {
+    await Promise.all(files.map(f => new Promise((res, rej) => loader.load(`${MODELS_DIR}${f}.glb?v=5`, g => { this.gl[f] = g; res(); }, x => {
       got[f] = x.loaded; tot[f] = x.total || 6e5; const a = Object.values(got).reduce((s, v) => s + v, 0), b = files.reduce((s, k) => s + (tot[k] || 6e5), 0);
       ld.querySelector('i').style.width = Math.min(100, a / b * 100) + '%'; ld.querySelector('small').textContent = `Loading the valley… ${(a / 1e6).toFixed(1)} / ${(b / 1e6).toFixed(1)} MB`;
     }, rej))));
@@ -139,14 +144,15 @@ const R3 = {
   },
   // model files needed for the current zone: the hero, its villagers and its creatures
   filesForZone() {
-    const z = Sim.s.zoneId, keys = new Set(['warrior', 'horse']);
+    const z = Sim.s.zoneId, pc = Sim.player(), keys = new Set(['warrior', 'horse', (LOOK['player_' + (pc ? pc.cls : 'warrior')] || LOOK.player).m]);
     for (const k in NPCS) if (zoneOf(NPCS[k]) === z && LOOK[k]) keys.add(LOOK[k].m);
     const pl = Sim.player(); if (pl && pl.party) for (const m of pl.party) keys.add(LOOK['ally_' + m.kit].m);
-    for (const k in AREAS) { const a = AREAS[k]; if (zoneOf(a) !== z) continue; for (const sp of a.spawns || []) if (LOOK[sp[0]]) keys.add(LOOK[sp[0]].m); if (a.boss && LOOK[a.boss[0]]) keys.add(LOOK[a.boss[0]].m); }
+    for (const k in AREAS) { const a = AREAS[k]; if (zoneOf(a) !== z) continue; for (const sp of a.spawns || []) if (LOOK[sp[0]]) keys.add(LOOK[sp[0]].m); if (a.boss && LOOK[a.boss[0]]) keys.add(LOOK[a.boss[0]].m);
+      for (const P of a.packs || []) for (const t of P.types) if (LOOK[t]) keys.add(LOOK[t].m); if (a.boss && MOBS[a.boss[0]].adds && LOOK[MOBS[a.boss[0]].adds]) keys.add(LOOK[MOBS[a.boss[0]].adds].m); }
     return [...new Set([...keys].map(k => CHAR[k].file))];
   },
   loadModel(f) {
-    if (this.gl[f] || this.loading[f]) return this.loading[f]; this.loading[f] = new Promise(res => this.loader.load(`${MODELS_DIR}${f}.glb?v=4`, g => { this.gl[f] = g; res(); }, undefined, () => res()));
+    if (this.gl[f] || this.loading[f]) return this.loading[f]; this.loading[f] = new Promise(res => this.loader.load(`${MODELS_DIR}${f}.glb?v=5`, g => { this.gl[f] = g; res(); }, undefined, () => res()));
     return this.loading[f];
   },
   look() { return ZONES[Sim.s.zoneId].look; },
@@ -325,18 +331,22 @@ const R3 = {
     if (u.cur && u.cur !== a) a.crossFadeFrom(u.cur, fade, false);
     a.play(); u.cur = a; u.curRole = role; return a.getClip().duration / speed;
   },
-  lookOf(e) { return e.kind === 'player' ? LOOK.player : e.kind === 'npc' ? LOOK[e.key] : e.kind === 'mob' ? LOOK[e.type] : e.kind === 'ally' ? LOOK['ally_' + e.kit] : null; },
+  lookOf(e) { return e.kind === 'player' ? (LOOK['player_' + e.cls] || LOOK.player) : e.kind === 'npc' ? LOOK[e.key] : e.kind === 'mob' ? LOOK[e.type] : e.kind === 'ally' ? LOOK['ally_' + e.kit] : null; },
   viewFor(e) {
     let v = this.views.get(e.id); if (v) return v;
     if (e.kind === 'portal') { const o = this.cloneAsset(e.exit ? 'dungeon_exit' : 'cave_entrance'); o.scale.setScalar(e.exit ? 0.62 : 0.72); this.world.add(o); v = { e, node: o, portal: true, tag: this.makeTag(e) }; }
+    else if (e.kind === 'waystone') { const o = new THREE.Group(), pil = this.cloneAsset('ruin_pillar'), cr = this.cloneAsset('crystal_cluster'); if (pil) { pil.scale.setScalar(0.42); o.add(pil); } if (cr) { cr.scale.setScalar(0.32); cr.position.y = 0.05; cr.position.x = 0.7; o.add(cr); }
+      const glow = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 40), new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.55, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.06; o.add(glow); o.userData.glow = glow;
+      this.world.add(o); v = { e, node: o, portal: true, way: true, tag: this.makeTag(e) }; }
     else if (e.kind === 'node') { const o = this.cloneAsset(e.m3 || 'crate'); o.scale.setScalar(e.m3 ? 0.3 : 0.55); this.scene.add(o); v = { e, node: o, tag: this.makeTag(e) }; }
     else { const L = this.lookOf(e); if (!L) return null; if (!this.gl[CHAR[L.m].file]) { this.loadModel(CHAR[L.m].file); return null; } const u = this.spawnUnit(L.m, L); v = { e, u, L, tag: this.makeTag(e), px: e.x, py: e.y, spd: 0, hp: e.hp, deadShown: false, hitT: 0 };
+      if (e.champ || (e.boss && !L.size)) u.g.scale.multiplyScalar(e.boss ? 1.3 : 1.15);
       u.heading = e.kind === 'npc' ? 0 : (e.facing < 0 ? -Math.PI / 2 : Math.PI / 2); this.playAnim(u, 'idle'); if (u.cur) u.cur.time = Math.random() * 2; }
     this.views.set(e.id, v); return v;
   },
   dropView(id) {
     const v = this.views.get(id); if (!v) return;
-    if (v.u) { this.scene.remove(v.u.g); v.u.mixer.stopAllAction(); } if (v.node && v.node.parent) v.node.parent.remove(v.node);
+    if (v.u) { this.scene.remove(v.u.g); v.u.mixer.stopAllAction(); } if (v.horse) { this.scene.remove(v.horse.g); v.horse = null; } if (v.node && v.node.parent) v.node.parent.remove(v.node);
     if (v.tag) v.tag.remove(); this.views.delete(id);
   },
 
@@ -357,15 +367,15 @@ const R3 = {
     const s = Sim.s, p = s.player; if (!p || !this.camera) return;
     const dt = Math.min(0.1, (now - (this.lastNow || now)) / 1000); this.lastNow = now;
     this.cam.x += (p.x - this.cam.x) * 0.18; this.cam.y += (p.y - this.cam.y) * 0.18;
-    const cx = this.cam.x, cz = this.cam.y, inCave = !!this.look().cave; let want = 5.6 / this.zoom; if (inCave) want = Math.min(want, 7.5);
+    const cx = this.cam.x, cz = this.cam.y, inCave = !!this.look().cave; let want = 5.6 / this.zoom; if (inCave) want = Math.min(want, 9);
     let pitch = inCave ? Math.max(this.pitch, 1.0) : this.pitch; pitch += (1.38 - pitch) * (this.camLift || 0);
     // keep the camera out of the mountain wall: slide it in until the ground behind the hero is open
     const z = Sim.s.zone, open = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y); if (xi < 1 || yi < 1 || xi >= z.W - 1 || yi >= z.H - 1) return false; return z.obs[yi * z.W + xi] !== OB.MOUNTAIN; };
-    const hx = Math.sin(this.yaw) * Math.cos(pitch), hz = Math.cos(this.yaw) * Math.cos(pitch);
+    const full = want, hx = Math.sin(this.yaw) * Math.cos(pitch), hz = Math.cos(this.yaw) * Math.cos(pitch);
     for (let d = 1.5; d <= want; d += 0.5) { let ok = true; for (const m of inCave ? [0, 1, 2] : [0, 1.5]) if (!open(cx + hx * (d + m), cz + hz * (d + m))) ok = false; if (!ok) { want = Math.max(2.2, d - 0.5); break; } }
-    this.camD = this.camD ? this.camD + (want - this.camD) * Math.min(1, dt * 6) : want; const dist = this.camD;
-    // boxed in (a cave corner, a mountain edge): swing overhead instead of into the rock
+    // boxed in (a cave corner, a mountain edge): swing overhead instead of into the rock, and once overhead pull back out again
     const lift = Math.max(0, Math.min(1, (5 - want) / 2.5)); this.camLift = (this.camLift || 0) + (lift - (this.camLift || 0)) * Math.min(1, dt * 5);
+    const tw = want + (full - want) * this.camLift * 0.8; this.camD = this.camD ? this.camD + (tw - this.camD) * Math.min(1, dt * 6) : tw; const dist = this.camD;
     this.camera.position.set(cx + Math.sin(this.yaw) * Math.cos(pitch) * dist, 0.75 + Math.sin(pitch) * dist, cz + Math.cos(this.yaw) * Math.cos(pitch) * dist);
     this.camera.lookAt(cx, 0.75, cz); this.camera.updateMatrixWorld();
     this.sky.position.copy(this.camera.position);
@@ -396,6 +406,13 @@ const R3 = {
       if (f.heal) { f.m.position.set(f.to.x, 0.1 + t * 0.6, f.to.y); f.m.scale.setScalar(0.6 + t * 0.5); f.m.material.opacity = 1 - t; return true; }
       f.m.scale.setScalar(f.r * (0.4 + t * 0.6)); f.m.material.opacity = 1 - t; return true; });
 
+    this.teleMeshes = this.teleMeshes || new Map(); const live = new Set(Sim.s.teles || []);
+    for (const [T, m] of this.teleMeshes) if (!live.has(T)) { this.scene.remove(m); this.teleMeshes.delete(T); }
+    for (const T of live) { let m = this.teleMeshes.get(T);
+      if (!m) { m = new THREE.Group(); const disc = new THREE.Mesh(this.teleDisc || (this.teleDisc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ color: 0xff2a14, transparent: true, opacity: 0.22, depthWrite: false }));
+        const edge = new THREE.Mesh(this.aoeGeo, new THREE.MeshBasicMaterial({ color: 0xff4a2a, transparent: true, opacity: 0.95, depthWrite: false })); const fill = new THREE.Mesh(this.teleDisc, new THREE.MeshBasicMaterial({ color: 0xff7a3a, transparent: true, opacity: 0.35, depthWrite: false }));
+        m.add(disc, edge, fill); m.userData.fill = fill; m.position.set(T.x, 0.09, T.y); m.scale.setScalar(T.r); m.renderOrder = 3; this.scene.add(m); this.teleMeshes.set(T, m); }
+      const k = 1 - T.t / T.dur; m.userData.fill.scale.setScalar(Math.max(0.02, k)); m.children[0].material.opacity = 0.18 + 0.2 * k * (0.6 + 0.4 * Math.sin(now / 60)); }
     this.fadeTrees(p);
     this.renderer.render(this.scene, this.camera);
     this.updateTags(p, tgt, now);
@@ -404,13 +421,17 @@ const R3 = {
 
   updateView(v, dt, now, targeted, p) {
     const e = v.e;
-    if (v.node) { v.node.visible = v.portal || !(e.ready > Sim.s.t); v.node.position.set(e.x, 0, v.portal && !e.exit ? e.y - 0.6 : e.y); return; }
+    if (v.node) { v.node.visible = v.portal || !(e.ready > Sim.s.t); v.node.position.set(e.x, 0, v.portal && !e.exit && !v.way ? e.y - 0.6 : e.y); if (v.way) { const g = v.node.userData.glow; g.material.opacity = (p.waystones || {})[e.key] ? 0.45 + 0.25 * Math.sin(now / 400) : 0.15; } return; }
     const u = v.u, mv = Math.hypot(e.x - v.px, e.y - v.py);
     this.sph = this.sph || new THREE.Sphere(); this.sph.center.set(e.x, 1, e.y); this.sph.radius = 1.6 * (v.L.size ? v.L.size[1] : 1) + (e.kind === 'mob' && e.elite ? 1.5 : 0);
     const onScreen = this.frustum.intersectsSphere(this.sph); u.g.visible = onScreen;
     v.spd = v.spd * 0.7 + (dt > 0 ? mv / dt : 0) * 0.3;
     const dx = e.x - v.px, dy = e.y - v.py; v.px = e.x; v.py = e.y;
-    u.g.position.set(e.x, 0, e.y);
+    const riding = e.kind === 'player' && !!(e.buffs && e.buffs.find(b => b.k === 'mounted'));
+    u.g.position.set(e.x, riding ? 0.78 : 0, e.y);
+    if (riding && !v.horse && this.gl.horse) { v.horse = this.spawnUnit('horse', {}); v.horse.heading = u.heading; }
+    if (!riding && v.horse) { this.scene.remove(v.horse.g); v.horse.mixer.stopAllAction(); v.horse = null; }
+    if (riding && !this.gl.horse) this.loadModel('horse');
     const dead = e.kind === 'mob' ? e.state === 'dead' : !!e.dead;
     if (u.lock > 0) u.lock -= dt;
     // heading: where it walks, else toward what it fights, villagers toward a nearby hero
@@ -423,13 +444,15 @@ const R3 = {
     }
     if (want !== null) { let d = want - u.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); u.heading += d * Math.min(1, dt * 10); }
     u.g.rotation.y = u.heading;
+    if (v.horse) { const h = v.horse; h.g.position.set(e.x, 0, e.y); h.g.rotation.y = u.heading; this.playAnim(h, v.spd > 4 ? 'run' : v.spd > 0.25 ? 'walk' : 'idle', { speed: v.spd > 4 ? Math.min(1.5, v.spd / 7) : 1 }); h.mixer.update(dt); this.playAnim(u, 'idle'); u.mixer.update(dt); v.hp = e.hp; return; }
     if (dead) { if (!v.deadShown) { v.deadShown = true; this.playAnim(u, 'death', { once: true, fade: 0.1 }); u.lock = 99; } }
     else {
       if (v.deadShown) { v.deadShown = false; u.lock = 0; this.playAnim(u, 'idle', { fade: 0.01 }); }
       if (e.hp < v.hp - 0.5 && u.lock <= 0 && v.spd < 0.5 && now - v.hitT > 900) { v.hitT = now; const d = this.playAnim(u, 'hit', { once: true, fade: 0.06 }); u.lock = Math.min(0.5, d); }
       if (u.lock <= 0) {
         const fight = e.kind === 'player' && ((e.target && Sim.ent(e.target)?.kind === 'mob' && Sim.ent(e.target).state !== 'dead') || e.auto);
-        if (e.kind === 'player' && e.charging) this.playAnim(u, 'crun', { speed: 1.7 });
+        if (e.kind === 'player' && e.casting && e.casting.k === 'spell' && u.C.a.atk) this.playAnim(u, 'atk', { speed: 0.7 });
+        else if (e.kind === 'player' && e.charging) this.playAnim(u, 'crun', { speed: 1.7 });
         else if (v.spd > 2.3) this.playAnim(u, fight && u.C.a.crun ? 'crun' : (u.C.a.run ? 'run' : 'walk'), { speed: Math.min(1.4, Math.max(0.8, v.spd / 5)) });
         else if (v.spd > 0.25) this.playAnim(u, 'walk', { speed: Math.max(0.7, Math.min(1.5, v.spd / 1.6)) });
         else this.playAnim(u, fight && u.C.a.cidle ? 'cidle' : 'idle');
@@ -442,7 +465,7 @@ const R3 = {
   updateTags(p, tgt, now) {
     for (const v of this.views.values()) {
       const e = v.e, el = v.tag; if (!el) continue;
-      const h = v.portal ? 2.4 : v.node ? 1.0 : v.L.h; const [sx, sy, sz] = this.screen(e.x, e.y, h + 0.15);
+      const h = v.way ? 2.6 : v.portal ? 2.4 : v.node ? 1.0 : v.L.h * (e.boss && !v.L.size ? 1.3 : e.champ ? 1.15 : 1) + (e.kind === 'player' && v.horse ? 0.78 : 0); const [sx, sy, sz] = this.screen(e.x, e.y, h + 0.15);
       const far = Math.hypot(e.x - p.x, e.y - p.y) > 30;
       if (sz > 1 || far || e === p) { el.style.display = 'none'; continue; }
       let name = '', mark = '', bar = null, color = '', show = true;
@@ -450,11 +473,12 @@ const R3 = {
       else if (e.kind === 'ally') { name = e.name; color = '#9fd0ff'; bar = e.dead ? null : e.hp / e.hpMax; }
       else if (e.kind === 'npc') { name = NPCS[e.key].name; color = '#9cff9c'; mark = UI.npcMark(e.key) || ''; if (mark === '…') { mark = '?'; el.classList.add('wait'); } else el.classList.remove('wait'); el.classList.toggle('train', mark === '📖'); }
       else if (e.kind === 'node') { show = !(e.ready > Sim.s.t); mark = '✦'; }
+      else if (e.kind === 'waystone') { const ok = (p.waystones || {})[e.key]; name = ok ? `🗿 ${WAYSTONES[e.key].name}` : '🗿 Waystone'; color = ok ? '#bfefff' : '#aab4bc'; }
       else if (e.kind === 'mob') {
         if (e.state === 'dead') { show = !!e.loot; mark = e.loot ? '✨' : ''; }
         else { const M = MOBS[e.type], t = e === tgt;
           if (t || e.elite || e.state === 'chase' || e.hp < e.hpMax) { bar = e.hp / e.hpMax; }
-          if (t || e.elite) { name = M.name + (e.elite ? ' (Elite)' : ''); color = this.conColor(e.level - p.level); }
+          if (t || e.elite) { name = (e.champ ? 'Champion ' : '') + M.name + (e.boss ? ' (Boss)' : e.elite && !e.champ ? ' (Elite)' : ''); color = e.champ && !t ? '#ffcf5a' : this.conColor(e.level - p.level); }
           show = !!(bar !== null || name); }
       }
       if (!show) { el.style.display = 'none'; continue; }
@@ -511,7 +535,8 @@ const R3 = {
     }
     if (ev.t === 'swing') { const v = this.views.get(ev.who); if (v && v.u && v.u.C.a.atk) { const d = this.playAnim(v.u, 'atk', { once: true, fade: 0.06, speed: 1.25, idx: v.u.atkN++ }); v.u.lock = Math.min(0.75, d * 0.85); } }
     if (ev.t === 'cast') { const a = Sim.ent(ev.who), b = Sim.ent(ev.at); if (a && b) {
-      const heal = ev.k === 'heal', m = new THREE.Mesh(heal ? this.aoeGeo : new THREE.SphereGeometry(ev.k === 'bolt' ? 0.16 : 0.07, 8, 6), new THREE.MeshBasicMaterial({ color: heal ? 0x7dff8a : ev.k === 'bolt' ? 0xff8a3a : 0xffe7b0, transparent: true, depthWrite: false }));
+      const heal = ev.k === 'heal', COL = { bolt: 0xff8a3a, fire: 0xff7a2a, frost: 0x8fd8ff, arcane: 0xd28cff, holy: 0xffe68a, shadow: 0x9a5cff, nature: 0x7dff8a, arrow: 0xffe7b0 };
+      const m = new THREE.Mesh(heal ? this.aoeGeo : new THREE.SphereGeometry(ev.k === 'arrow' ? 0.07 : 0.16, 8, 6), new THREE.MeshBasicMaterial({ color: heal ? 0x7dff8a : COL[ev.k] || 0xffe7b0, transparent: true, depthWrite: false }));
       this.scene.add(m); this.fx.push({ m, r: heal ? 0.9 : 1, t0: now, dur: heal ? 600 : 260, from: heal ? null : [a.x, a.y], to: b, heal }); } }
     if (ev.t === 'loot') { const v = this.views.get(Sim.s.player.id); if (v && v.spd < 0.3) { const d = this.playAnim(v.u, 'loot', { once: true, fade: 0.1, speed: 1.6 }); v.u.lock = Math.min(0.7, d); } }
     if (ev.t === 'aoe') { const m = new THREE.Mesh(this.aoeGeo, new THREE.MeshBasicMaterial({ color: 0xbfdcff, transparent: true, depthWrite: false })); m.position.set(ev.x, 0.1, ev.y); this.scene.add(m); this.fx.push({ m, r: ev.r, t0: now, dur: 500 }); }

@@ -21,11 +21,11 @@ const Zone = {
   },
   // ===== a dungeon: rooms joined by tunnels, cut out of solid rock =====
   buildDungeon(id) {
-    const D = ZONES[id], W = 64, H = 64, N = W * H, rng = rngSeed(id.length * 977 + id.charCodeAt(0));
+    const D = ZONES[id], W = D.size || 64, H = D.size || 64, N = W * H, rng = rngSeed(id.length * 977 + id.charCodeAt(0));
     const terr = new Array(N).fill('grass'), obs = new Uint8Array(N).fill(OB.MOUNTAIN), road = new Uint8Array(N), props = [], decos = [];
     const at = (x, y) => y * W + x, inb = (x, y) => x > 1 && y > 1 && x < W - 2 && y < H - 2, nz = valueNoise(rng, W, H, 4);
     const rooms = Object.keys(AREAS).filter(k => AREAS[k].zone === id).map(k => AREAS[k]);
-    for (const r of rooms) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inb(x, y) && Math.hypot(x + 0.5 - r.x, y + 0.5 - r.y) < r.r + (nz(x, y) - 0.5) * 2.4) obs[at(x, y)] = 0;
+    for (const r of rooms) for (let y = Math.max(0, Math.floor(r.y - r.r - 3)); y < Math.min(H, r.y + r.r + 3); y++) for (let x = Math.max(0, Math.floor(r.x - r.r - 3)); x < Math.min(W, r.x + r.r + 3); x++) if (inb(x, y) && Math.hypot(x + 0.5 - r.x, y + 0.5 - r.y) < r.r + (nz(x, y) - 0.5) * 2.4) obs[at(x, y)] = 0;
     for (const [a, b] of D.links) { const A = AREAS[a], B = AREAS[b], n = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) * 2);
       for (let s = 0; s <= n; s++) { const t = s / n, cx = A.x + (B.x - A.x) * t + Math.sin(t * 6 + a.length) * 1.2, cy = A.y + (B.y - A.y) * t;
         for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = Math.floor(cx + dx), y = Math.floor(cy + dy); if (inb(x, y) && Math.hypot(dx, dy) < 2.1) { obs[at(x, y)] = 0; road[at(x, y)] = 1; } } } }

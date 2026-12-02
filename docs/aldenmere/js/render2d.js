@@ -42,6 +42,7 @@ const R2 = {
     }
     // effects on the ground
     this.fx = this.fx.filter(f => now - f.t0 < f.dur);
+    for (const T of Sim.s.teles || []) { const [sx, sy] = this.toScreen(T.x, T.y), k = 1 - T.t / T.dur; x.fillStyle = `rgba(255,40,20,${0.16 + 0.2 * k})`; x.strokeStyle = 'rgba(255,70,40,.95)'; x.lineWidth = 3; x.beginPath(); x.ellipse(sx, sy, T.r * px, T.r * px * 0.55, 0, 0, 7); x.fill(); x.stroke(); x.fillStyle = 'rgba(255,120,60,.35)'; x.beginPath(); x.ellipse(sx, sy, T.r * px * k, T.r * px * 0.55 * k, 0, 0, 7); x.fill(); }
     for (const f of this.fx) if (f.k === 'aoe') { const t = (now - f.t0) / f.dur; const [sx, sy] = this.toScreen(f.x, f.y); x.strokeStyle = `rgba(190,220,255,${1 - t})`; x.lineWidth = 4 * (1 - t) + 1; x.beginPath(); x.ellipse(sx, sy, f.r * px * (0.4 + t * 0.6), f.r * px * 0.55 * (0.4 + t * 0.6), 0, 0, 7); x.stroke(); }
     if (this.ring) { const [sx, sy] = this.toScreen(p.x, p.y); x.save(); x.setLineDash([8, 7]); x.lineWidth = 2.5;
       x.strokeStyle = 'rgba(255,215,106,0.85)'; x.beginPath(); x.ellipse(sx, sy, this.ring.max * px, this.ring.max * px * 0.62, 0, 0, 7); x.stroke();
@@ -79,7 +80,7 @@ const R2 = {
   },
   drawEnt(e, now, targeted) {
     const x = this.ctx, px = this.px, p = Sim.s.player;
-    let art, h; if (e.kind === 'player') { art = CLASSES[e.cls].sprite; h = 2.3; } else if (e.kind === 'npc') { art = NPCS[e.key].art; h = 2.3; } else if (e.kind === 'node') { art = e.art; h = 0.9; } else if (e.kind === 'ally') { art = ALLY_KIT[e.kit].art; h = 2.2; } else if (e.kind === 'portal') { art = e.exit ? 'decals/shrine.webp' : 'decals/mine_ore.webp'; h = 2.8; } else { art = MOBS[e.type].art; h = MOBS[e.type].h * (e.elite ? 1 : 1); }
+    let art, h; if (e.kind === 'player') { art = CLASSES[e.cls].sprite; h = 2.3; } else if (e.kind === 'npc') { art = NPCS[e.key].art; h = 2.3; } else if (e.kind === 'node') { art = e.art; h = 0.9; } else if (e.kind === 'ally') { art = ALLY_KIT[e.kit].art; h = 2.2; } else if (e.kind === 'portal') { art = e.exit ? 'decals/shrine.webp' : 'decals/mine_ore.webp'; h = 2.8; } else if (e.kind === 'waystone') { art = 'decals/shrine.webp'; h = 2.4; } else { art = MOBS[e.type].art; h = MOBS[e.type].h * (e.boss ? 1.3 : e.champ ? 1.12 : 1); }
     if (e.kind === 'node' && e.ready > Sim.s.t) return;
     const im = this.img[art]; let [sx, sy] = this.toScreen(e.x, e.y);
     // ring under the target and the player
@@ -100,7 +101,7 @@ const R2 = {
     // name, level and health
     if (e.kind === 'mob' && (targeted || e.state === 'chase' || e.hp < e.hpMax)) {
       const bw = px * 1.1, by = sy - hh - 10; x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(sx - bw / 2 - 1, by - 1, bw + 2, 7); x.fillStyle = e.elite ? '#ff9a3a' : '#e0453a'; x.fillRect(sx - bw / 2, by, bw * e.hp / e.hpMax, 5);
-      if (targeted || e.elite) { x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.fillStyle = this.conColor(e.level - p.level); x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 3; const n = `${MOBS[e.type].name}${e.elite ? ' (Elite)' : ''}`; x.strokeText(n, sx, by - 4); x.fillText(n, sx, by - 4); }
+      if (targeted || e.elite) { x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.fillStyle = this.conColor(e.level - p.level); x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 3; const n = `${e.champ ? 'Champion ' : ''}${MOBS[e.type].name}${e.boss ? ' (Boss)' : e.elite && !e.champ ? ' (Elite)' : ''}`; if (e.champ) x.fillStyle = '#ffcf5a'; x.strokeText(n, sx, by - 4); x.fillText(n, sx, by - 4); }
     }
     if (e.kind === 'npc') {
       x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#9cff9c'; x.strokeText(NPCS[e.key].name, sx, sy - hh - 4); x.fillText(NPCS[e.key].name, sx, sy - hh - 4);
@@ -109,13 +110,14 @@ const R2 = {
     if (e.kind === 'ally' || e.kind === 'portal') { x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = e.kind === 'ally' ? '#9fd0ff' : '#e2ccff';
       const n = e.kind === 'ally' ? e.name : e.exit ? 'Exit' : `${ZONES[e.dest].name} (${ZONES[e.dest].levels})`; x.strokeText(n, sx, sy - hh - 4); x.fillText(n, sx, sy - hh - 4);
       if (e.kind === 'ally') { const bw = px * 0.9, by = sy - hh - 18; x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(sx - bw / 2, by, bw, 5); x.fillStyle = '#5fd35a'; x.fillRect(sx - bw / 2, by, bw * e.hp / e.hpMax, 5); } }
+    if (e.kind === 'waystone') { const ok = (p.waystones || {})[e.key]; x.fillStyle = ok ? 'rgba(110,210,255,.9)' : 'rgba(170,180,190,.8)'; x.beginPath(); x.arc(sx, sy - hh - 4 + Math.sin(now / 400) * 3, 5, 0, 7); x.fill(); x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#bfefff'; const n = ok ? `Waystone: ${WAYSTONES[e.key].name}` : 'Waystone'; x.strokeText(n, sx, sy - hh - 14); x.fillText(n, sx, sy - hh - 14); }
     if (e.kind === 'node') { const t = now / 300; x.fillStyle = `rgba(255,236,150,${0.5 + 0.4 * Math.sin(t)})`; x.beginPath(); x.arc(sx, sy - hh - 6, 3, 0, 7); x.fill(); }
   },
   conColor(diff) { return diff >= 5 ? '#ff3b3b' : diff >= 3 ? '#ff8c2a' : diff >= -2 ? '#ffe14a' : diff >= -5 ? '#42d442' : '#a0a0a0'; },
   // what is under a screen point (tap to target or talk)
   pick(sx, sy) {
     const s = Sim.s; let best = null, bd = 1e9;
-    for (const e of s.ents) { if (e.kind === 'node' && e.ready > s.t) continue; const [ex, ey] = this.toScreen(e.x, e.y); const h = (e.kind === 'mob' ? MOBS[e.type].h : e.kind === 'node' ? 0.9 : e.kind === 'portal' ? 2.8 : 2.3) * this.px;
+    for (const e of s.ents) { if (e.kind === 'node' && e.ready > s.t) continue; const [ex, ey] = this.toScreen(e.x, e.y); const h = (e.kind === 'mob' ? MOBS[e.type].h : e.kind === 'node' ? 0.9 : e.kind === 'portal' ? 2.8 : e.kind === 'waystone' ? 2.4 : 2.3) * this.px;
       if (sx > ex - this.px * 0.7 && sx < ex + this.px * 0.7 && sy > ey - h && sy < ey + this.px * 0.3) { const dd = Math.hypot(sx - ex, sy - (ey - h / 2)); if (dd < bd) { bd = dd; best = e; } } }
     return best;
   },
