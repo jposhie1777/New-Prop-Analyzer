@@ -1,7 +1,7 @@
 'use strict';
 // ===== 2D renderer: draws the simulation's state. Swap this file for a 3D renderer later. =====
 const R2 = {
-  cv: null, ctx: null, img: {}, cam: { x: 0, y: 0 }, zoom: 1, px: 46, chunks: new Map(), floats: [], fx: [], lunges: {},
+  cv: null, ctx: null, img: {}, cam: { x: 0, y: 0 }, zoom: (() => { try { return +localStorage.getItem('aldenmere-zoom') || 0.68; } catch (e) { return 0.68; } })(), px: 46, chunks: new Map(), floats: [], fx: [], lunges: {},
   CH: 16, TEX: 40, // tiles per ground chunk; texture pixels per tile in the cache
   async init(cv) {
     this.cv = cv; this.ctx = cv.getContext('2d'); this.resize(); addEventListener('resize', () => this.resize());
@@ -11,6 +11,7 @@ const R2 = {
     await Promise.all([...files].map(f => new Promise(res => { const i = new Image(); i.onload = () => { this.img[f] = i; res(); }; i.onerror = res; i.src = ART + f; })));
   },
   resize() { const d = Math.min(2, devicePixelRatio || 1); this.dpr = d; const r = this.cv.getBoundingClientRect(); this.w = r.width; this.h = r.height; this.cv.width = r.width * d; this.cv.height = r.height * d; this.px = Math.max(38, Math.min(58, Math.min(r.width, r.height) / 9)) * this.zoom; },
+  setZoom(z) { this.zoom = Math.max(0.42, Math.min(1.5, z)); try { localStorage.setItem('aldenmere-zoom', this.zoom.toFixed(2)); } catch (e) { /* storage blocked */ } const r = this.cv.getBoundingClientRect(); this.px = Math.max(38, Math.min(58, Math.min(r.width, r.height) / 9)) * this.zoom; },
   toScreen(x, y) { return [(x - this.cam.x) * this.px + this.w / 2, (y - this.cam.y) * this.px + this.h / 2]; },
   toWorld(sx, sy) { return [(sx - this.w / 2) / this.px + this.cam.x, (sy - this.h / 2) / this.px + this.cam.y]; },
   // ---------- ground, cached in chunks

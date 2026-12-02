@@ -8,14 +8,14 @@ const UI = {
     $('#hud').innerHTML = `
       <div class="uf me"><div class="pt" id="mepic"></div><div class="bars"><span class="nm" id="mename"></span><div class="bar hp"><i id="mehp"></i><span id="mehpt"></span></div><div class="bar rage"><i id="merage"></i></div><div class="buffs" id="mebuffs"></div></div></div>
       <div class="uf tg" id="tgframe" hidden><div class="pt" id="tgpic"></div><div class="bars"><span class="nm" id="tgname"></span><div class="bar ehp"><i id="tghp"></i><span id="tghpt"></span></div><div class="buffs" id="tgbuffs"></div></div></div>
-      <div class="mini" id="minibtn"><canvas id="mini" width="200" height="200"></canvas></div>
+      <div class="mini" id="minibtn"><canvas id="mini" width="200" height="200"></canvas></div><div class="zoom"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">－</button></div>
       <div class="qtrack" id="qtrack"></div>
       <div class="sidebtns"><button class="sb" id="b-tal" aria-label="Talents">🌟<b class="dot" id="taldot" hidden></b></button><button class="sb" id="b-char" aria-label="Character and bags">🎒</button><button class="sb" id="b-quests" aria-label="Quest log">📜</button><button class="sb" id="b-menu" aria-label="Menu">☰</button></div>
       <div class="abar" id="abar"></div><div class="castbar" id="castbar" hidden><i></i><span></span></div>
       <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
       <div class="log" id="log"></div><div class="banner" id="banner"></div>
       <div class="death" id="death" hidden><h2>You have died</h2><button class="btn primary" id="release">Release spirit</button></div>`;
-    $('#minibtn').onclick = () => this.worldMap(); $('#b-tal').onclick = () => this.talents(); $('#b-char').onclick = () => this.character(); $('#b-quests').onclick = () => this.questLog(); $('#b-menu').onclick = () => Main.menu();
+    $('#minibtn').onclick = () => this.worldMap(); $('#b-tal').onclick = () => this.talents(); $('#zin').onclick = () => R2.setZoom(R2.zoom * 1.15); $('#zout').onclick = () => R2.setZoom(R2.zoom / 1.15); $('#b-char').onclick = () => this.character(); $('#b-quests').onclick = () => this.questLog(); $('#b-menu').onclick = () => Main.menu();
     $('#release').onclick = () => { Sim.release(); Main.save(); };
     const ab = $('#abar'); ab.innerHTML = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i + 1}</small></button>`).join('');
     ab.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().bar[+b.dataset.slot]; if (k) { Sim.use(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } }));

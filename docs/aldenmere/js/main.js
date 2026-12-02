@@ -38,14 +38,23 @@ const Main = {
   bindInput() {
     const cv = $('#world'), joy = $('#joy'), knob = joy.querySelector('i');
     // left side of the screen: a floating joystick; a short tap anywhere targets or talks
+    const pts = new Map(); let pinch = null;
+    const pinchDist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    cv.addEventListener('wheel', e => { e.preventDefault(); R2.setZoom(R2.zoom * (e.deltaY > 0 ? 0.9 : 1.11)); }, { passive: false });
     cv.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { pinch = { d: pinchDist(), z: R2.zoom }; this.touch = null; joy.hidden = true; knob.style.transform = ''; this.joy.x = this.joy.y = 0; return; }
+      if (pinch) return;
       e.preventDefault(); const st = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, moved: false };
       this.touch = st; cv.setPointerCapture(e.pointerId);
       if (e.clientX < innerWidth * 0.55) { joy.style.left = (e.clientX - 50) + 'px'; joy.style.top = (e.clientY - 50) + 'px'; joy.hidden = false; }
     });
-    cv.addEventListener('pointermove', e => { const st = this.touch; if (!st || st.id !== e.pointerId) return; const dx = e.clientX - st.x, dy = e.clientY - st.y, L = Math.hypot(dx, dy);
+    cv.addEventListener('pointermove', e => { if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size === 2) { R2.setZoom(pinch.z * pinchDist() / Math.max(10, pinch.d)); return; }
+      const st = this.touch; if (!st || st.id !== e.pointerId) return; const dx = e.clientX - st.x, dy = e.clientY - st.y, L = Math.hypot(dx, dy);
       if (L > 12 && !joy.hidden) { st.moved = true; const k = Math.min(1, L / 50); this.joy.x = dx / L * k; this.joy.y = dy / L * k; knob.style.transform = `translate(${dx / L * Math.min(L, 40)}px, ${dy / L * Math.min(L, 40)}px)`; } });
-    const end = e => { const st = this.touch; if (!st || st.id !== e.pointerId) return; this.touch = null; joy.hidden = true; knob.style.transform = ''; this.joy.x = this.joy.y = 0;
+    const end = e => { pts.delete(e.pointerId); if (pinch) { if (!pts.size) pinch = null; return; }
+      const st = this.touch; if (!st || st.id !== e.pointerId) return; this.touch = null; joy.hidden = true; knob.style.transform = ''; this.joy.x = this.joy.y = 0;
       if (!st.moved && performance.now() - st.t < 400) this.tap(e.clientX, e.clientY); };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     addEventListener('keydown', e => { const k = e.key.toLowerCase(); this.keys[k] = true; const p = Sim.player();
@@ -72,7 +81,7 @@ const Main = {
     w.querySelector('[data-m=home]').onclick = () => { this.save(); location.href = '../'; };
   },
   help() {
-    UI.panel(`<h2>❔ How to play</h2><ul class="help"><li><b>Move:</b> drag anywhere on the left side of the screen (or WASD).</li><li><b>Target:</b> tap a creature once. Tap it again to attack; you swing automatically when close.</li>
+    UI.panel(`<h2>❔ How to play</h2><ul class="help"><li><b>Move:</b> drag anywhere on the left side of the screen (or WASD).</li><li><b>Zoom:</b> pinch with two fingers, or use ＋ and － under the minimap.</li><li><b>Target:</b> tap a creature once. Tap it again to attack; you swing automatically when close.</li>
       <li><b>Abilities:</b> the bar at the bottom. Heroic Strike spends rage; you build rage by hitting and being hit. Charge rushes a distant enemy.</li><li><b>Talk and loot:</b> tap villagers (a yellow ! means a quest) and sparkling corpses.</li>
       <li><b>Recover:</b> eat Honey Bread out of combat, or rest at the inn. If you die, you return to Brightwater.</li><li><b>Grow:</b> earn XP from quests and kills, then learn new skills from Weaponmaster Bram.</li>
       <li><b>Talents (🌟):</b> from level 3 you earn a talent point each level. Weapons makes you a damage dealer, Bulwark a tank.</li>
