@@ -1,0 +1,128 @@
+'use strict';
+// ===== Main loop, controls, sound and saving =====
+const SAVE_KEY = 'aldenmere-save-v1';
+const Snd = {
+  ctx: null, on: true,
+  unlock() { if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (A) try { this.ctx = new A(); } catch (e) { /* no audio */ } },
+  tone(f, t, d, type = 'sine', v = 0.12, slide = 1) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide !== 1) o.frequency.exponentialRampToValueAtTime(f * slide, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + 0.05); },
+  play(k) { if (!this.ctx || !this.on) return; const t = this.ctx.currentTime + 0.01; try {
+    ({ hit: () => this.tone(140, t, 0.12, 'triangle', 0.2, 0.5), swing: () => this.tone(520, t, 0.07, 'sawtooth', 0.04, 0.4), level: () => [523, 659, 784, 1046].forEach((f, i) => this.tone(f, t + i * 0.09, 0.4, 'triangle', 0.12)),
+      quest: () => [659, 880].forEach((f, i) => this.tone(f, t + i * 0.1, 0.3, 'sine', 0.1)), complete: () => [523, 659, 784].forEach((f, i) => this.tone(f, t + i * 0.12, 0.5, 'triangle', 0.12)),
+      coin: () => { this.tone(1318, t, 0.08, 'square', 0.04); this.tone(1760, t + 0.07, 0.15, 'square', 0.04); }, loot: () => this.tone(880, t, 0.12, 'sine', 0.08, 1.5), heal: () => [523, 784].forEach((f, i) => this.tone(f, t + i * 0.08, 0.35, 'sine', 0.1)),
+      charge: () => this.tone(180, t, 0.3, 'sawtooth', 0.08, 2.5), buff: () => this.tone(440, t, 0.4, 'triangle', 0.1, 1.5), equip: () => this.tone(300, t, 0.1, 'square', 0.05), click: () => this.tone(900, t, 0.04, 'triangle', 0.05) }[k] || (() => {}))();
+  } catch (e) { /* audio hiccup */ } },
+};
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => Snd.unlock(), { capture: true }));
+
+const Main = {
+  last: 0, acc: 0, joy: { x: 0, y: 0, id: null }, keys: {},
+  async start(json) {
+    if (json) Sim.load(json); else { Sim.newWorld(); }
+    if (!json) Sim.newPlayer(this.newName || 'Aldren');
+    $('#title').hidden = true; $('#game').hidden = false;
+    await R2.init($('#world')); const p = Sim.player(); R2.cam.x = p.x; R2.cam.y = p.y;
+    UI.build(); this.bindInput(); this.save();
+    if (!json) setTimeout(() => UI.log('Welcome to Brightwater. Speak with Elder Maren (yellow !) to begin.', 'quest'), 600);
+    requestAnimationFrame(t => this.loop(t)); setInterval(() => this.save(), 20000);
+  },
+  loop(now) {
+    const dt = Math.min(0.1, (now - (this.last || now)) / 1000); this.last = now;
+    const p = Sim.player(); const kx = (this.keys.d || this.keys.arrowright ? 1 : 0) - (this.keys.a || this.keys.arrowleft ? 1 : 0), ky = (this.keys.s || this.keys.arrowdown ? 1 : 0) - (this.keys.w || this.keys.arrowup ? 1 : 0);
+    const jx = this.joy.x || kx, jy = this.joy.y || ky; p.input = R2.inputXform ? R2.inputXform(jx, jy) : { x: jx, y: jy };
+    this.acc += dt; while (this.acc >= 1 / 30) { Sim.update(1 / 30); this.acc -= 1 / 30; }
+    for (const ev of Sim.s.events) { R2.onEvent(ev, now); UI.onEvent(ev); if (ev.t === 'swing') Snd.play('swing'); }
+    Sim.s.events.length = 0;
+    R2.draw(now); UI.update();
+    requestAnimationFrame(t => this.loop(t));
+  },
+  bindInput() {
+    const cv = $('#world'), joy = $('#joy'), knob = joy.querySelector('i');
+    // left side of the screen: a floating joystick; a short tap anywhere targets or talks
+    const pts = new Map(); let pinch = null;
+    const pinchDist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    cv.addEventListener('wheel', e => { e.preventDefault(); R2.setZoom(R2.zoom * (e.deltaY > 0 ? 0.9 : 1.11)); }, { passive: false });
+    cv.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { pinch = { d: pinchDist(), z: R2.zoom }; this.touch = null; joy.hidden = true; knob.style.transform = ''; this.joy.x = this.joy.y = 0; return; }
+      if (pinch) return;
+      e.preventDefault(); const st = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, moved: false };
+      this.touch = st; cv.setPointerCapture(e.pointerId);
+      if (e.clientX < innerWidth * 0.55) { joy.style.left = (e.clientX - 50) + 'px'; joy.style.top = (e.clientY - 50) + 'px'; joy.hidden = false; }
+    });
+    cv.addEventListener('pointermove', e => { if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size === 2) { R2.setZoom(pinch.z * pinchDist() / Math.max(10, pinch.d)); return; }
+      const st = this.touch; if (!st || st.id !== e.pointerId) return; const dx = e.clientX - st.x, dy = e.clientY - st.y, L = Math.hypot(dx, dy);
+      if (joy.hidden && R2.rotate && (L > 10 || st.moved)) { st.moved = true; R2.rotate(e.clientX - (st.lx ?? st.x), e.clientY - (st.ly ?? st.y)); st.lx = e.clientX; st.ly = e.clientY; return; }
+      if (L > 12 && !joy.hidden) { st.moved = true; const k = Math.min(1, L / 50); this.joy.x = dx / L * k; this.joy.y = dy / L * k; knob.style.transform = `translate(${dx / L * Math.min(L, 40)}px, ${dy / L * Math.min(L, 40)}px)`; } });
+    const end = e => { pts.delete(e.pointerId); if (pinch) { if (!pts.size) pinch = null; return; }
+      const st = this.touch; if (!st || st.id !== e.pointerId) return; this.touch = null; joy.hidden = true; knob.style.transform = ''; this.joy.x = this.joy.y = 0;
+      if (!st.moved && performance.now() - st.t < 400) this.tap(e.clientX, e.clientY); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    addEventListener('keydown', e => { const k = e.key.toLowerCase(); this.keys[k] = true; const p = Sim.player();
+      if (/^[0-9]$/.test(k)) { const i = k === '0' ? 9 : +k - 1; if (p.bar[i]) this.press(p.bar[i]); }
+      if (k === 'tab') { e.preventDefault(); const t = Sim.nearestEnemy(p, 15); if (t) { p.target = t.id; } }
+      if (k === 'escape') { UI.close(); this.disarm(); } if (k === 'c' || k === 'b') UI.character(); if (k === 'l') UI.questLog(); if (k === 'n' || k === 't') UI.talents(); if (k === 'm') UI.worldMap(); });
+    addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
+  },
+  // abilities that need a target: use them at once on a good target, otherwise arm them and wait for a tap on an enemy
+  armed: null,
+  needsTarget(k) { const A = ABILITIES[k]; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam'].includes(A.kind); },
+  press(k) {
+    const p = Sim.player(); if (!p || p.dead) return;
+    if (this.armed === k) { this.disarm(); return; }
+    if (!this.needsTarget(k)) { this.disarm(); Sim.use(k); return; }
+    const A = ABILITIES[k], t = p.target && Sim.ent(p.target), ok = t && t.kind === 'mob' && t.hp > 0 && t.state !== 'dead';
+    const inRange = ok && (A.kind === 'charge' ? (() => { const d = Math.hypot(t.x - p.x, t.y - p.y); return d >= A.minRange && d <= A.range; })() : true);
+    if (ok && inRange) { this.disarm(); Sim.use(k); return; }
+    if ((p.cds[k] || 0) > 0) { UI.log(`${A.name} is not ready yet.`, 'bad'); return; }
+    this.armed = k; R2.ring = A.kind === 'charge' ? { min: A.minRange, max: A.range } : null; UI.hint(`Tap an enemy to use ${A.name}`);
+  },
+  disarm() { this.armed = null; R2.ring = null; UI.hint(''); },
+  tap(sx, sy) {
+    const r = $('#world').getBoundingClientRect(), e = R2.pick(sx - r.left, sy - r.top), p = Sim.player(); if (!p || p.dead) return;
+    if (this.armed) { const k = this.armed; this.disarm(); if (e && e.kind === 'mob' && e.state !== 'dead') { p.target = e.id; Sim.use(k); return; } if (!e) return; }
+    if (!e) { p.target = null; return; }
+    if (e.kind === 'mob' && e.state !== 'dead') { Sim.interact(e); return; } // one tap targets and attacks
+    p.target = e.kind === 'npc' ? e.id : p.target; Sim.interact(e);
+  },
+  save() { try { if (Sim.s && Sim.player()) localStorage.setItem(SAVE_KEY, Sim.save()); } catch (e) { /* storage full or blocked */ } },
+  menu() {
+    const w = UI.panel(`<h2>☰ Menu</h2><div class="opts"><button class="opt" data-m="save">💾 Save now</button><button class="opt" data-m="snd">🔊 Sound: ${Snd.on ? 'On' : 'Off'}</button><button class="opt" data-m="ret">⚔️ Fight back automatically: ${Sim.player().autoRetaliate ? 'On' : 'Off'}</button><button class="opt" data-m="loot">💰 Auto-loot: ${Sim.player().autoLoot !== false ? 'On' : 'Off'}</button>
+      ${R2.setQuality ? `<button class="opt" data-m="gfx">🖥️ Graphics: ${R2.hq ? 'High' : 'Battery saver'}</button>` : ''}<button class="opt" data-m="bar">⌨️ Arrange action bar</button><button class="opt" data-m="help">❔ How to play</button><button class="opt" data-m="home">🏠 Back to the game list</button></div>`);
+    w.querySelector('[data-m=save]').onclick = () => { this.save(); UI.log('Game saved.', 'good'); UI.close(); };
+    w.querySelector('[data-m=snd]').onclick = () => { Snd.on = !Snd.on; this.menu(); };
+    w.querySelector('[data-m=loot]').onclick = () => { const p = Sim.player(); p.autoLoot = p.autoLoot === false; this.save(); this.menu(); };
+    w.querySelector('[data-m=ret]').onclick = () => { const p = Sim.player(); p.autoRetaliate = !p.autoRetaliate; this.save(); this.menu(); };
+    w.querySelector('[data-m=help]').onclick = () => this.help();
+    const gfx = w.querySelector('[data-m=gfx]'); if (gfx) gfx.onclick = () => { R2.setQuality(!R2.hq); this.menu(); };
+    w.querySelector('[data-m=bar]').onclick = () => this.arrange();
+    w.querySelector('[data-m=home]').onclick = () => { this.save(); location.href = '../'; };
+  },
+  help() {
+    UI.panel(`<h2>❔ How to play</h2><ul class="help"><li><b>Move:</b> drag anywhere on the left side of the screen (or WASD).</li><li><b>Zoom:</b> pinch with two fingers, or use ＋ and － under the minimap.</li>${R2.rotate ? '<li><b>Camera:</b> drag on the right side of the screen to turn and tilt the view.</li>' : ''}<li><b>Attack:</b> tap a creature to target and attack it; you swing automatically when close. If something attacks you, you fight back on your own (switch this off in the menu).</li>
+      <li><b>Abilities:</b> the bar at the bottom. Heroic Strike spends rage; you build rage by hitting and being hit. Charge rushes a distant enemy.</li><li><b>Talk and loot:</b> tap villagers (a yellow ! means a quest) and sparkling corpses.</li>
+      <li><b>Recover:</b> eat Honey Bread out of combat, or rest at the inn. If you die, you return to Brightwater.</li><li><b>Grow:</b> earn XP from quests and kills, then learn new skills from Weaponmaster Bram.</li>
+      <li><b>Talents (🌟):</b> from level 3 you earn a talent point each level. Weapons makes you a damage dealer, Bulwark a tank.</li>
+      <li><b>Two setups:</b> keep a damage setup and a tank setup, each with its own talents, action bar and gear. Switch between them from the talent screen when out of combat.</li>
+      <li><b>Gear roles:</b> items are marked 🛡️ tank (Stamina, Dodge, Parry, Block) or ⚔️ damage (Strength, Crit, Hit, Haste). Quest rewards let you choose.</li></ul>`, 'wide');
+  },
+  arrange() {
+    const p = Sim.player(); const opts = [...new Set([...p.known, ...Object.values(TREES).flatMap(t => t.talents.filter(x => x.ability && Sim.tal(p, x.id)).map(x => x.ability)), 'bread', 'potion'])];
+    const w = UI.panel(`<h2>⌨️ Action bar</h2><p class="muted">Pick what goes in each slot. Slots 1–5 are the bottom row, 6–10 the row above. Each setup has its own bar.</p>${p.bar.map((k, i) => `<div class="arr"><b>${i + 1}</b><select data-i="${i}"><option value="">(empty)</option>${opts.map(o => `<option value="${o}" ${o === k ? 'selected' : ''}>${o === 'potion' ? '🧪 Healing Draught' : o === 'bread' ? '🍞 Honey Bread' : ABILITIES[o].icon + ' ' + ABILITIES[o].name}</option>`).join('')}</select></div>`).join('')}`);
+    w.querySelectorAll('select').forEach(s => s.onchange = () => { p.bar[+s.dataset.i] = s.value || null; this.save(); });
+  },
+  title() {
+    let has = null; try { has = localStorage.getItem(SAVE_KEY); } catch (e) { /* storage blocked */ }
+    let info = ''; if (has) { try { const d = JSON.parse(has).p; info = `${esc(d.name)} · level ${d.level} warrior`; } catch (e) { has = null; } }
+    $('#title').innerHTML = `<div class="t-in"><span class="t-sm">Shards of</span><h1>Aldenmere</h1><p class="t-sub">A solo fantasy adventure</p>
+      ${has ? `<button class="btn primary big" id="t-cont">Continue <small>${info}</small></button>` : ''}
+      <div class="newchar"><h3>${has ? 'Or start a new hero' : 'Create your hero'}</h3><div class="cls"><button class="clsb on"><span>⚔️</span><b>Warrior</b><small>A tough fighter who thrives in melee and builds rage in battle.</small></button>
+      <button class="clsb" disabled><span>🏹</span><b>Ranger</b><small>Coming soon</small></button><button class="clsb" disabled><span>🔥</span><b>Mage</b><small>Coming soon</small></button><button class="clsb" disabled><span>✨</span><b>Cleric</b><small>Coming soon</small></button></div>
+      <input id="t-name" maxlength="16" placeholder="Name your hero" value="Aldren"><button class="btn ${has ? '' : 'primary'} big" id="t-new">Begin your journey</button></div>
+      <a class="t-back" href="../">← All games</a></div>`;
+    const c = $('#t-cont'); if (c) c.onclick = () => this.start(has);
+    $('#t-new').onclick = () => { if (has && !confirm('Start a new hero? Your current hero will be replaced.')) return; this.newName = ($('#t-name').value || 'Aldren').trim().slice(0, 16); this.start(null); };
+  },
+};
+Main.title();

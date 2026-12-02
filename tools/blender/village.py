@@ -21,7 +21,7 @@ def mat(name, col, col2=None, scale=4, rough=.75, metal=0, bump=0.0, emit=None, 
     try: m.use_nodes = True
     except Exception: pass
     nt = m.node_tree; b = nt.nodes['Principled BSDF']
-    if MODE == 'export' and col2:
+    if MODE in ('export', 'assets') and col2:
         c1, c2 = C(col), C(col2); b.inputs['Base Color'].default_value = (*[(x + y) / 2 for x, y in zip(c1, c2)], 1); col2 = None
     else: b.inputs['Base Color'].default_value = (*C(col), 1)
     b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
@@ -75,6 +75,10 @@ mat('banner', '#2c4f92', '#203b70', 4, .7)
 mat('red', '#a3282a', '#7d1c1e', 4, .7)
 mat('leather', '#4a2f1e', '#33200f', 6, .7)
 mat('dark', '#151210', rough=.9)
+mat('canvas', '#d2c09a', '#b39f78', 5, .95, bump=.3)
+mat('canvasred', '#8e2f25', '#6e2219', 5, .95, bump=.3)
+mat('hay', '#d6b85a', '#b8963c', 10, .95, bump=.6)
+mat('fire', '#ffb347', emit='#ff7a1a', emit_str=10)
 
 def M(loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
     return Matrix.Translation(Vector(loc)) @ Euler(rot).to_matrix().to_4x4() @ Matrix.Diagonal((*scale, 1))
@@ -483,6 +487,109 @@ def ground():
             A['blade'].cyl((x + math.cos(a) * .08, y + math.sin(a) * .08, h / 2), .025, 0, h, 3, (rng.uniform(-.35, .35), rng.uniform(-.35, .35), a))
     return A.done()
 
+def tent(name, seed=13, red=False):
+    A = Asset(name); rng = random.Random(seed); L, W, Hh = 3.6, 3.0, 2.2
+    a = math.atan2(Hh, W / 2); s = math.hypot(W / 2, Hh)
+    cl = 'canvasred' if red else 'canvas'
+    for side in (1, -1):
+        A[cl].box((0, side * W / 4, Hh / 2), (L, s, .05), (-side * a, 0, 0))
+    # back wall triangle and the front flaps
+    A[cl].poly([(L / 2, -W / 2, 0), (L / 2, W / 2, 0), (L / 2, 0, Hh)], [(0, 1, 2)])
+    A['dark'].poly([(-L / 2 - .01, -W / 2 + .5, 0), (-L / 2 - .01, W / 2 - .5, 0), (-L / 2 - .01, 0, Hh - .35)], [(0, 2, 1)])
+    for sgn in (-1, 1): A[cl].box((-L / 2 - .15, sgn * .62, .85), (.05, .9, 1.7), (sgn * .35, 0, sgn * -.5))
+    A['timber'].cyl((0, 0, Hh + .02), .06, .06, L + .5, 8, (0, math.pi / 2, 0))
+    for sx in (-1, 1): A['timber'].box((sx * (L / 2 + .2), 0, Hh / 2), (.1, .1, Hh + .1))
+    for sx in (-1, 1):
+        for sy in (-1, 1): A['wood'].box((sx * L / 2, sy * (W / 2 + .35), .1), (.06, .06, .3), (sy * .4, 0, 0))
+    if not red: A['canvasred'].box((0, 0, Hh + .06), (L + .1, .35, .04))
+    return A
+
+def campfire(name, seed=14):
+    A = Asset(name); rng = random.Random(seed)
+    for i in range(9):
+        th = 2 * math.pi * i / 9; A['stone'].blob((.62 * math.cos(th), .62 * math.sin(th), .1), .16, .35, 1.2, seed + i, (1.2, 1, .8), 1)
+    for k in range(4): A['bark'].cyl((0, 0, .18), .07, .07, 1.0, 8, (math.pi / 2 - .5, 0, k * math.pi / 4))
+    A['fire'].lathe([(.32, .05), (.22, .35), (.1, .65), (0, .9)], 8)
+    A['dark'].cyl((0, 0, .02), .5, .5, .03, 12)
+    return A
+
+def windmill(name, seed=15):
+    A = Asset(name); rng = random.Random(seed)
+    A['stone'].lathe([(2.3, 0), (2.15, 1.0), (1.75, 6.2), (1.7, 6.4)], 20)
+    for k in range(18):
+        th = 2 * math.pi * k / 18; z = .5 + (k % 6) * 1.0; r = 2.25 - z * .08
+        A['stone2'].box((r * math.cos(th), r * math.sin(th), z), (.7, .2, .4), (0, 0, th + math.pi / 2))
+    A['timber'].lathe([(1.95, 6.3), (1.95, 6.55)], 20)
+    A['door'].box((0, -2.2, 1.0), (1.0, .2, 2.0)); A['door'].cyl((0, -2.2, 2.0), .5, .5, .2, 14, (math.pi / 2, 0, 0))
+    window(A, 0, -1.95, 4.0, (0, -1), w=.55, h=.7, shutters=False)
+    window(A, 1.9, 0, 3.0, (1, 0), w=.5, h=.6, shutters=False)
+    R, Hr, z0 = 2.25, 2.6, 6.5; S = math.hypot(R, Hr)
+    A['roofdark'].lathe([(R - .05, z0), (.01, z0 + Hr)], 24)
+    s_ = 0; row = 0
+    while s_ < S - .25:
+        sc = s_ + .25; rad = R * (1 - sc / S); zz = z0 + Hr * sc / S; n = max(6, round(2 * math.pi * rad / .4))
+        for i in range(n):
+            th = 2 * math.pi * (i + (.5 if row % 2 else 0)) / n
+            t = (-math.sin(th), math.cos(th), 0); v = (-math.cos(th) * R, -math.sin(th) * R, Hr * 1.25)
+            nrm = Vector((math.cos(th) * Hr, math.sin(th) * Hr, R)).normalized() * .03
+            A[rng.choice(('tile', 'tile2'))].boxm(frame(Vector((rad * math.cos(th), rad * math.sin(th), zz)) + nrm, t, v, (2 * math.pi * rad / n * .96, .5, .045)))
+        s_ += .3; row += 1
+    A['timber'].cyl((0, -1.9, 6.6), .22, .22, 1.2, 12, (math.pi / 2, 0, 0))
+    return A
+
+def windmill_blades(name):
+    A = Asset(name)
+    A['iron'].cyl((0, 0, 0), .28, .28, .3, 12, (math.pi / 2, 0, 0))
+    for k in range(4):
+        a = k * math.pi / 2; ca, sa = math.cos(a), math.sin(a)
+        A['timber'].box((ca * 2.3, 0, sa * 2.3), (4.6, .14, .14), (0, -a, 0))
+        A['canvas'].box((ca * 2.7 - sa * .45, .05, sa * 2.7 + ca * .45), (3.2, .03, .8), (0, -a, 0))
+        for j in range(5):
+            d = 1.2 + j * .65; A['timber'].box((ca * d - sa * .45, .08, sa * d + ca * .45), (.05, .05, .86), (0, -a, 0))
+    return A
+
+def stable(name, seed=16):
+    A = Asset(name); rng = random.Random(seed); w, d, h = 5.2, 3.4, 2.6
+    for x in (-w / 2, 0, w / 2):
+        for y in (-d / 2, d / 2): A['timber'].box((x, y, (h if y > 0 else h - .5) / 2), (.2, .2, h if y > 0 else h - .5))
+    for i in range(int(w / .26)): A['wood'].box((-w / 2 + .13 + i * .26, d / 2 - .05, (h - .2) / 2), (.24, .08, h - .2))
+    for sx in (-1, 1):
+        for i in range(int(d / .26)): A['wood'].box((sx * w / 2, -d / 2 + .13 + i * .26, .8), (.08, .24, 1.6))
+    a = math.atan2(.5, d); L = math.hypot(d + .6, .6)
+    A['roofdark'].box((0, 0, h - .2), (w + .6, L, .06), (a, 0, 0))
+    y = -d / 2 - .3
+    for r in range(int(L / .33)):
+        q = -L / 2 + (r + .5) * .33; yy = q * math.cos(a); zz = h - .2 + q * math.sin(a) + .06
+        for i in range(int((w + .6) / .42)):
+            A[rng.choice(('slate', 'slate2'))].box((-(w + .6) / 2 + .21 + i * .42 + (.1 if r % 2 else 0), yy, zz + .02), (.4, .5, .045), (a + .06, 0, rng.uniform(-.02, .02)))
+    for k, (x, yy, zz) in enumerate(((-1.6, .6, .35), (-1.0, .7, .35), (-1.3, .65, .95), (1.5, .8, .35))):
+        A['hay'].box((x, yy, zz), (.9, .55, .55), (0, 0, rng.uniform(-.1, .1)))
+    A['wood'].box((.6, -.4, .35), (1.4, .45, .1)); A['wood'].box((.6, -.4, .2), (1.4, .45, .3)); A['water'].box((.6, -.4, .36), (1.3, .35, .02))
+    return A
+
+def single_crate(name):
+    A = Asset(name); crate(A, (0, 0, 0), .8, 0); A['gold'].box((0, -.42, .55), (.16, .03, .12)); return A
+
+def plaza(name, seed=12, R=4.6):
+    A = Asset(name); rng = random.Random(seed); r = 1.5
+    while r < R:
+        n = round(2 * math.pi * r / .34)
+        for i in range(n):
+            th = 2 * math.pi * i / n + rng.uniform(-.02, .02) + r
+            A[rng.choice(('cobble', 'cobble2'))].box((r * math.cos(th), r * math.sin(th), .03), (.3, .26 + rng.uniform(-.03, .03), .09), (0, 0, th + rng.uniform(-.1, .1)))
+        r += .3
+    return A
+
+def build_assets():
+    plaza('plaza').done()
+    house('house_blue', seed=1).done(); house('house_inn', w=7.0, d=5.0, roof=('tile', 'tile2'), plaster='plaster2', seed=2, sign=True).done()
+    house('house_green', w=5.6, d=4.4, roof=('slate', 'slate2'), plaster='plaster2', seed=9).done()
+    tower('mage_tower').done(); well('well').done(); cart('cart').done(); props('props').done()
+    lamp('lamp').done(); oak('oak_big', 17, H=3.0, spread=1.2).done(); rock('rock_big', 10, 1.4).done()
+    tent('tent', 13).done(); tent('tent_red', 23, True).done(); campfire('campfire').done()
+    windmill('windmill').done(); windmill_blades('windmill_blades').done(); stable('stable').done(); single_crate('crate').done()
+    fence('fence', [(-3, 0), (3, 0)]).done()
+
 def build_scene():
     ground()
     house('house_blue', seed=1).done((-7, 3), .15)
@@ -531,12 +638,14 @@ def render(path, w, h):
     SC.render.filepath = path; SC.render.image_settings.file_format = 'PNG'
     bpy.ops.render.render(write_still=True); print('wrote', path, flush=True)
 
-build_scene()
-if MODE == 'export':
+build_assets() if MODE == 'assets' else build_scene()
+if MODE in ('export', 'assets'):
     for o in SC.objects:
-        for md in o.modifiers:
-            if md.type == 'BEVEL': md.segments = 1
-    bpy.ops.export_scene.gltf(filepath=OUT + '/village.glb', export_format='GLB', export_apply=True, export_yup=True,
+        for md in list(o.modifiers):
+            if md.type == 'BEVEL':
+                if MODE == 'assets': o.modifiers.remove(md)
+                else: md.segments = 1
+    bpy.ops.export_scene.gltf(filepath=OUT + ('/assets.glb' if MODE == 'assets' else '/village.glb'), export_format='GLB', export_apply=True, export_yup=True,
                               export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7)
     tris = 0
     dg = bpy.context.evaluated_depsgraph_get()

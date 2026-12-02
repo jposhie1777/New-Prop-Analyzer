@@ -53,17 +53,38 @@ const Zone = {
       if (!clearing && f > (deep ? 0.47 : 0.69)) obs[i] = OB.TREE;
       else if (rng() < 0.012) obs[i] = OB.ROCK;
     }
-    // buildings and scenery (props are drawn; their footprint blocks movement)
-    const prop = (k, x, y, h, foot = 0, extra = {}) => { props.push({ k, x, y, h, ...extra }); for (let dy = -foot; dy <= 0; dy++) for (let dx = -foot; dx <= foot; dx++) { const xx = Math.round(x + dx), yy = Math.round(y + dy - 0.5); if (inb(xx, yy) && foot >= 0 && (foot > 0 || (dx === 0 && dy === 0))) obs[at(xx, yy)] = OB.BUILDING; } };
-    prop('decals/bld_dawn2.webp', 56, 85, 4.2, 1); prop('decals/bld_dawn1.webp', 69, 82, 3.6, 1); prop('decals/bld_dawn4.webp', 66, 81, 4.2, 1);
-    prop('decals/bld_dawn3.webp', 73, 88, 3.8, 1); prop('decals/bld_dawn1.webp', 58, 93, 3.4, 1); prop('decals/town_dawn2.webp', 74, 73, 5.2, 1);
-    prop('decals/well.webp', 62, 87.6, 1.7, 0); prop('decals/stable.webp', 52, 80, 3, 1);
-    prop('decals/mine_wood.webp', 95, 58, 4.4, 1); prop('decals/bld_dawn1.webp', 88, 57, 3.4, 1);
-    for (const [x, y] of [[108, 47], [116, 54], [110, 57], [118, 46]]) prop('decals/refugees.webp', x, y, 3.2, 1);
-    prop('decals/tower.webp', 21, 19, 6.5, 1); prop('decals/oak.webp', 64, 79, 4, 0);
+    // buildings and scenery. Each has a 2D sprite (k) and a 3D model (m3, scale s, turn rot);
+    // fw x fd is the footprint in tiles, north of (x, y), which blocks movement.
+    const decos = [];
+    const prop = (k, x, y, h, m3, s, fw, fd, rot = 0) => {
+      props.push({ k, x, y, h, m3, s, fw, fd, rot });
+      for (let ty = Math.floor(y - fd); ty <= Math.ceil(y); ty++) for (let tx = Math.floor(x - fw / 2); tx <= Math.ceil(x + fw / 2); tx++) {
+        if (!inb(tx, ty)) continue; const cx = tx + 0.5, cy = ty + 0.5;
+        if (cx > x - fw / 2 && cx < x + fw / 2 && cy > y - fd && cy < y) { obs[at(tx, ty)] = OB.BUILDING; road[at(tx, ty)] = 0; }
+      }
+    };
+    const deco = (m3, x, y, s = 1, rot = 0) => decos.push({ m3, x, y, s, rot });
+    prop('decals/bld_dawn2.webp', 56, 85, 4.2, 'house_inn', 0.62, 4.4, 3.2);
+    prop('decals/bld_dawn4.webp', 65, 81, 4.2, 'house_green', 0.55, 3.2, 2.5);
+    prop('decals/bld_dawn1.webp', 70, 82, 3.6, 'house_blue', 0.5, 3.2, 2.4);
+    prop('decals/bld_dawn3.webp', 73.5, 88, 3.8, 'house_inn', 0.55, 4.0, 2.9);
+    prop('decals/bld_dawn1.webp', 58, 93, 3.4, 'house_blue', 0.55, 3.5, 2.6);
+    prop('decals/town_dawn2.webp', 74, 73, 5.2, 'mage_tower', 0.6, 2.5, 2.5);
+    prop('decals/well.webp', 62, 87.6, 1.7, 'well', 0.6, 1.45, 1.2);
+    prop('decals/stable.webp', 52, 80, 3, 'stable', 0.6, 3.1, 2.0);
+    prop('decals/mine_wood.webp', 95, 58, 4.4, 'windmill', 0.65, 3, 3);
+    prop('decals/bld_dawn1.webp', 88, 57, 3.4, 'house_green', 0.55, 3.2, 2.5);
+    [[108, 47, 0.4], [116, 54, -0.3], [110, 57, 0.15], [118, 46, -0.5]].forEach(([x, y, r], i) => prop('decals/refugees.webp', x, y, 3.2, i % 2 ? 'tent_red' : 'tent', 0.65, 2.4, 2.4, r));
+    prop('decals/tower.webp', 21, 19, 6.5, 'mage_tower', 0.75, 3.2, 3.2);
+    prop('decals/oak.webp', 61.5, 78.5, 4, 'oak_big', 0.8, 1, 1);
+    // small 3D-only dressing; nothing here blocks movement
+    deco('plaza', 62, 87, 0.62); deco('campfire', 112, 51, 0.7); deco('props', 61, 91.2, 0.6, 0.3); deco('cart', 49.5, 82.5, 0.6, 1.2); deco('horse', 53.2, 81.6, 1, -0.4);
+    deco('lamp', 60.2, 89.6, 0.62, 2.2); deco('lamp', 66.6, 84.2, 0.62, -0.6); deco('lamp', 69.5, 78.5, 0.62, 0.9); deco('lamp', 59.6, 79.6, 0.62, 2.6);
+    deco('props', 91.5, 55.6, 0.55, -0.4); deco('cart', 97.5, 61.2, 0.6, 0.5); deco('crate', 70.8, 89.6, 0.6, 0.3); deco('crate', 106.5, 50.5, 0.6, 0.8);
+    deco('fence', 92, 75.5, 0.75, 0); deco('fence', 98, 75.8, 0.75, 0.05); deco('fence', 102.8, 78, 0.75, 1.1);
     const solid = new Set();
     for (let i = 0; i < N; i++) if (obs[i]) solid.add(i);
-    return { W, H, terr, obs, road, props, rng };
+    return { W, H, terr, obs, road, props, decos, rng };
   },
   walk(z, x, y) { const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= z.W || yi >= z.H) return false; return !z.obs[yi * z.W + xi]; },
   areaAt(x, y) { for (const k in AREAS) { const a = AREAS[k]; if (Math.hypot(x - a.x, y - a.y) < a.r) return k; } return null; },

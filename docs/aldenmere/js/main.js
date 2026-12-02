@@ -28,7 +28,7 @@ const Main = {
   loop(now) {
     const dt = Math.min(0.1, (now - (this.last || now)) / 1000); this.last = now;
     const p = Sim.player(); const kx = (this.keys.d || this.keys.arrowright ? 1 : 0) - (this.keys.a || this.keys.arrowleft ? 1 : 0), ky = (this.keys.s || this.keys.arrowdown ? 1 : 0) - (this.keys.w || this.keys.arrowup ? 1 : 0);
-    p.input = { x: this.joy.x || kx, y: this.joy.y || ky };
+    const jx = this.joy.x || kx, jy = this.joy.y || ky; p.input = R2.inputXform ? R2.inputXform(jx, jy) : { x: jx, y: jy };
     this.acc += dt; while (this.acc >= 1 / 30) { Sim.update(1 / 30); this.acc -= 1 / 30; }
     for (const ev of Sim.s.events) { R2.onEvent(ev, now); UI.onEvent(ev); if (ev.t === 'swing') Snd.play('swing'); }
     Sim.s.events.length = 0;
@@ -52,6 +52,7 @@ const Main = {
     cv.addEventListener('pointermove', e => { if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch && pts.size === 2) { R2.setZoom(pinch.z * pinchDist() / Math.max(10, pinch.d)); return; }
       const st = this.touch; if (!st || st.id !== e.pointerId) return; const dx = e.clientX - st.x, dy = e.clientY - st.y, L = Math.hypot(dx, dy);
+      if (joy.hidden && R2.rotate && (L > 10 || st.moved)) { st.moved = true; R2.rotate(e.clientX - (st.lx ?? st.x), e.clientY - (st.ly ?? st.y)); st.lx = e.clientX; st.ly = e.clientY; return; }
       if (L > 12 && !joy.hidden) { st.moved = true; const k = Math.min(1, L / 50); this.joy.x = dx / L * k; this.joy.y = dy / L * k; knob.style.transform = `translate(${dx / L * Math.min(L, 40)}px, ${dy / L * Math.min(L, 40)}px)`; } });
     const end = e => { pts.delete(e.pointerId); if (pinch) { if (!pts.size) pinch = null; return; }
       const st = this.touch; if (!st || st.id !== e.pointerId) return; this.touch = null; joy.hidden = true; knob.style.transform = ''; this.joy.x = this.joy.y = 0;
@@ -88,17 +89,18 @@ const Main = {
   save() { try { if (Sim.s && Sim.player()) localStorage.setItem(SAVE_KEY, Sim.save()); } catch (e) { /* storage full or blocked */ } },
   menu() {
     const w = UI.panel(`<h2>☰ Menu</h2><div class="opts"><button class="opt" data-m="save">💾 Save now</button><button class="opt" data-m="snd">🔊 Sound: ${Snd.on ? 'On' : 'Off'}</button><button class="opt" data-m="ret">⚔️ Fight back automatically: ${Sim.player().autoRetaliate ? 'On' : 'Off'}</button><button class="opt" data-m="loot">💰 Auto-loot: ${Sim.player().autoLoot !== false ? 'On' : 'Off'}</button>
-      <button class="opt" data-m="bar">⌨️ Arrange action bar</button><button class="opt" data-m="help">❔ How to play</button><button class="opt" data-m="home">🏠 Back to the game list</button></div>`);
+      ${R2.setQuality ? `<button class="opt" data-m="gfx">🖥️ Graphics: ${R2.hq ? 'High' : 'Battery saver'}</button>` : ''}<button class="opt" data-m="bar">⌨️ Arrange action bar</button><button class="opt" data-m="help">❔ How to play</button><button class="opt" data-m="home">🏠 Back to the game list</button></div>`);
     w.querySelector('[data-m=save]').onclick = () => { this.save(); UI.log('Game saved.', 'good'); UI.close(); };
     w.querySelector('[data-m=snd]').onclick = () => { Snd.on = !Snd.on; this.menu(); };
     w.querySelector('[data-m=loot]').onclick = () => { const p = Sim.player(); p.autoLoot = p.autoLoot === false; this.save(); this.menu(); };
     w.querySelector('[data-m=ret]').onclick = () => { const p = Sim.player(); p.autoRetaliate = !p.autoRetaliate; this.save(); this.menu(); };
     w.querySelector('[data-m=help]').onclick = () => this.help();
+    const gfx = w.querySelector('[data-m=gfx]'); if (gfx) gfx.onclick = () => { R2.setQuality(!R2.hq); this.menu(); };
     w.querySelector('[data-m=bar]').onclick = () => this.arrange();
     w.querySelector('[data-m=home]').onclick = () => { this.save(); location.href = '../'; };
   },
   help() {
-    UI.panel(`<h2>❔ How to play</h2><ul class="help"><li><b>Move:</b> drag anywhere on the left side of the screen (or WASD).</li><li><b>Zoom:</b> pinch with two fingers, or use ＋ and － under the minimap.</li><li><b>Attack:</b> tap a creature to target and attack it; you swing automatically when close. If something attacks you, you fight back on your own (switch this off in the menu).</li>
+    UI.panel(`<h2>❔ How to play</h2><ul class="help"><li><b>Move:</b> drag anywhere on the left side of the screen (or WASD).</li><li><b>Zoom:</b> pinch with two fingers, or use ＋ and － under the minimap.</li>${R2.rotate ? '<li><b>Camera:</b> drag on the right side of the screen to turn and tilt the view.</li>' : ''}<li><b>Attack:</b> tap a creature to target and attack it; you swing automatically when close. If something attacks you, you fight back on your own (switch this off in the menu).</li>
       <li><b>Abilities:</b> the bar at the bottom. Heroic Strike spends rage; you build rage by hitting and being hit. Charge rushes a distant enemy.</li><li><b>Talk and loot:</b> tap villagers (a yellow ! means a quest) and sparkling corpses.</li>
       <li><b>Recover:</b> eat Honey Bread out of combat, or rest at the inn. If you die, you return to Brightwater.</li><li><b>Grow:</b> earn XP from quests and kills, then learn new skills from Weaponmaster Bram.</li>
       <li><b>Talents (🌟):</b> from level 3 you earn a talent point each level. Weapons makes you a damage dealer, Bulwark a tank.</li>
