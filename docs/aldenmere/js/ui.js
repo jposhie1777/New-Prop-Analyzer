@@ -36,8 +36,10 @@ const UI = {
       if (st === 'ready' && q.turnin === k) return '?';
       if (st === 'available' && q.giver === k) mark = '!';
       if (st === 'active' && q.turnin === k && !mark) mark = '…'; }
+    if ((!mark || mark === '…') && NPCS[k].role === 'trainer' && this.newSkills(p).length) mark = '📖';
     return mark;
   },
+  newSkills(p) { return Object.keys(ABILITIES).filter(a => ABILITIES[a].lvl <= p.level && ABILITIES[a].train !== undefined && !p.known.includes(a)); },
   // ---------- per-frame refresh (cheap DOM updates)
   update() {
     const p = Sim.player(); if (!p) return;
@@ -100,7 +102,7 @@ const UI = {
     const k = 100 / R, k2 = () => k, dot = (e, col, r) => { const dx = (e.x - p.x) * k + 100, dy = (e.y - p.y) * k + 100; x.fillStyle = col; x.beginPath(); x.arc(dx, dy, r, 0, 7); x.fill(); };
     for (const e of Sim.s.ents) { if (Math.abs(e.x - p.x) > R || Math.abs(e.y - p.y) > R) continue;
       if (e.kind === 'mob' && e.state !== 'dead') dot(e, e.elite ? '#ff9a3a' : '#ff5a4a', 3.5);
-      if (e.kind === 'npc') { const mk = this.npcMark(e.key); dot(e, mk === '!' || mk === '?' ? '#ffd23a' : '#9cff9c', mk ? 5 : 3.5); } }
+      if (e.kind === 'npc') { const mk = this.npcMark(e.key); dot(e, mk === '!' || mk === '?' ? '#ffd23a' : mk === '📖' ? '#7fd0ff' : '#9cff9c', mk ? 5 : 3.5); } }
     const act = this.activeQuests(p); const fk = act.includes(this.focus) ? this.focus : act[0];
     for (const k of act) { const g = this.questGoal(k); if (!g) continue; const gx = (g.x - p.x) * k2(), gy = (g.y - p.y) * k2();
       if (Math.abs(g.x - p.x) < R + g.r && Math.abs(g.y - p.y) < R + g.r) { x.fillStyle = k === fk ? 'rgba(255,210,60,0.28)' : 'rgba(255,210,60,0.14)'; x.strokeStyle = 'rgba(255,215,80,0.9)'; x.lineWidth = 2; x.beginPath(); x.arc(gx + 100, gy + 100, Math.max(5, g.r * k), 0, 7); x.fill(); x.stroke(); } }

@@ -101,7 +101,7 @@ const R2 = {
     }
     if (e.kind === 'npc') {
       x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#9cff9c'; x.strokeText(NPCS[e.key].name, sx, sy - hh - 4); x.fillText(NPCS[e.key].name, sx, sy - hh - 4);
-      const mk = UI.npcMark(e.key); if (mk) { x.font = '900 28px Inter, sans-serif'; x.lineWidth = 4; x.strokeStyle = '#3a2a00'; x.fillStyle = mk === '?' ? '#ffd23a' : mk === '!' ? '#ffd23a' : '#bbb'; const yy = sy - hh - 18 + Math.sin(now / 300) * 3; x.strokeText(mk === '…' ? '?' : mk, sx, yy); x.fillText(mk === '…' ? '?' : mk, sx, yy); }
+      const mk = UI.npcMark(e.key); if (mk) { x.font = '900 28px Inter, sans-serif'; x.lineWidth = 4; x.strokeStyle = '#3a2a00'; x.fillStyle = mk === '?' ? '#ffd23a' : mk === '!' ? '#ffd23a' : '#bbb'; if (mk === '📖') x.font = '24px Inter, sans-serif'; const yy = sy - hh - 18 + Math.sin(now / 300) * 3; x.strokeText(mk === '…' ? '?' : mk, sx, yy); x.fillText(mk === '…' ? '?' : mk, sx, yy); }
     }
     if (e.kind === 'node') { const t = now / 300; x.fillStyle = `rgba(255,236,150,${0.5 + 0.4 * Math.sin(t)})`; x.beginPath(); x.arc(sx, sy - hh - 6, 3, 0, 7); x.fill(); }
   },
