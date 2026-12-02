@@ -12,9 +12,9 @@ const rngFrom = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s
 // ---------- which model plays which character ----------
 const CHAR = {
   warrior: { file: 'warrior', s: 0.6, a: { idle: 'Idle', cidle: 'Idle_Weapon', walk: 'Walk', run: 'Run', crun: 'Run_Weapon', atk: ['Sword_Attack', 'Sword_Attack2'], hit: 'RecieveHit', death: 'Death', loot: 'PickUp' } },
-  wizard: { file: 'wizard', s: 0.6, a: { idle: 'Idle', walk: 'Walk' } },
-  cleric: { file: 'cleric', s: 0.6, a: { idle: 'Idle', walk: 'Walk' } },
-  ranger: { file: 'ranger', s: 0.6, a: { idle: 'Idle', walk: 'Walk' } },
+  wizard: { file: 'wizard', s: 0.6, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Spell1', 'Staff_Attack'], hit: 'RecieveHit', death: 'Death' } },
+  cleric: { file: 'cleric', s: 0.6, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Spell1'], hit: 'RecieveHit', death: 'Death' } },
+  ranger: { file: 'ranger', s: 0.6, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Bow_Shoot'], hit: 'RecieveHit', death: 'Death' } },
   rogue: { file: 'rogue', s: 0.6, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Dagger_Attack', 'Dagger_Attack2'], hit: 'RecieveHit', death: 'Death' } },
   monk: { file: 'monk', s: 0.62, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Attack', 'Attack2'], hit: 'RecieveHit', death: 'Death' } },
   wolf: { file: 'wolf', s: 0.37, a: { idle: 'Idle', walk: 'Walk', run: 'Gallop', atk: ['Attack'], hit: 'Idle_HitReact1', death: 'Death' } },
@@ -47,6 +47,14 @@ Object.assign(LOOK, {
   raider: { m: 'goblin', h: 1.9 }, skullsplitter: { m: 'orc2', h: 2.0 }, shaman: { m: 'tribal', h: 2.0 },
   gorrak: { m: 'orc2', h: 3.2, size: [1.55, 1.55, 1.55], tint: [1.1, 0.85, 0.8] }, shade: { m: 'ghost', h: 2.0 }, wailer: { m: 'ghostskull', h: 2.0 },
   croaker: { m: 'frog', h: 1.5 }, mycelid: { m: 'mushking', h: 3.2 }, fiend: { m: 'demon', h: 2.2 }, voidling: { m: 'bluedemon', h: 1.9 }, cindermaw: { m: 'dragon', h: 4.6 },
+});
+Object.assign(LOOK, {
+  ally_guardian: { m: 'warrior', h: 2.0, size: [1.08, 1.06, 1.08], tint: [0.75, 0.88, 1.2] }, ally_cleric: { m: 'cleric', h: 1.95 }, ally_ranger: { m: 'ranger', h: 1.95, tint: [0.9, 1.05, 0.9] },
+  ally_rogue: { m: 'rogue', h: 1.95, tint: [0.75, 0.75, 0.95] }, ally_mage: { m: 'wizard', h: 1.95, tint: [1.1, 0.85, 1.1] },
+  enforcer: { m: 'monk', h: 2.1, size: [1.15, 1.1, 1.15], tint: [0.75, 0.38, 0.38] }, skeev: { m: 'rogue', h: 2.2, size: [1.2, 1.2, 1.2], tint: [1.2, 1.0, 0.6] }, varn: { m: 'warrior', h: 2.6, size: [1.4, 1.4, 1.4], tint: [0.8, 0.42, 0.42] },
+  webspinner: { m: 'hywirl', h: 1.5, tint: [0.6, 0.9, 0.55] }, broodkeeper: { m: 'hywirl', h: 2.8, size: [1.9, 1.9, 1.9], tint: [0.65, 0.52, 0.4] }, arachnis: { m: 'hywirl', h: 3.4, size: [2.3, 2.3, 2.3], tint: [0.5, 0.22, 0.32] },
+  skarnbrute: { m: 'orc2', h: 2.4, size: [1.2, 1.2, 1.2], tint: [0.9, 1.0, 0.8] }, grok: { m: 'orc2', h: 3.3, size: [1.7, 1.7, 1.7], tint: [1.0, 0.7, 0.65] }, zul: { m: 'tribal', h: 3.0, size: [1.5, 1.5, 1.5], tint: [0.85, 0.7, 1.15] },
+  ashra: { m: 'bluedemon', h: 3.0, size: [1.6, 1.6, 1.6], tint: [0.8, 0.7, 1.2] }, warden: { m: 'demon', h: 3.8, size: [1.8, 1.8, 1.8], tint: [1.15, 0.85, 0.7] },
 });
 const CS = 0.58; // characters relative to the map, so houses and trees tower over them like in the demo
 for (const k in LOOK) LOOK[k].h *= CS;
@@ -88,7 +96,8 @@ const R3 = {
       vertexShader: 'varying float vy; void main(){ vy = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying float vy; void main(){ gl_FragColor = vec4(mix(bot, top, smoothstep(0.0, 0.45, vy)), 1.0); }' }));
     sc.add(this.sky);
-    sc.add(new THREE.HemisphereLight(0xd8e6ff, 0x55663a, 0.85));
+    this.hemi = new THREE.HemisphereLight(0xd8e6ff, 0x55663a, 0.85); sc.add(this.hemi);
+    this.lightPool = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xff9a48, 0, 10, 1.5); sc.add(l); this.lightPool.push(l); }
     const sun = this.sun = new THREE.DirectionalLight(0xfff1dc, 3.0); sun.castShadow = true; sc.add(sun, sun.target);
     this.sunDir = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
     // a sky reflection so metal and water are not black
@@ -132,6 +141,7 @@ const R3 = {
   filesForZone() {
     const z = Sim.s.zoneId, keys = new Set(['warrior', 'horse']);
     for (const k in NPCS) if (zoneOf(NPCS[k]) === z && LOOK[k]) keys.add(LOOK[k].m);
+    const pl = Sim.player(); if (pl && pl.party) for (const m of pl.party) keys.add(LOOK['ally_' + m.kit].m);
     for (const k in AREAS) { const a = AREAS[k]; if (zoneOf(a) !== z) continue; for (const sp of a.spawns || []) if (LOOK[sp[0]]) keys.add(LOOK[sp[0]].m); if (a.boss && LOOK[a.boss[0]]) keys.add(LOOK[a.boss[0]].m); }
     return [...new Set([...keys].map(k => CHAR[k].file))];
   },
@@ -142,14 +152,16 @@ const R3 = {
   look() { return ZONES[Sim.s.zoneId].look; },
   buildWorld() {
     const L = this.look(); this.scene.fog.color.set(L.fog); this.sky.material.uniforms.top.value.set(L.skyTop); this.sky.material.uniforms.bot.value.set(L.skyBot);
-    this.spin = []; this.fires = []; this.decoUnits = []; this.ghosts = []; this.trees = []; this.treeAt = new Map();
+    this.clearGhosts(); this.spin = []; this.fires = []; this.decoUnits = []; this.trees = []; this.treeAt = new Map(); this.lightSpots = [];
+    const cave = !!L.cave; this.hemi.intensity = cave ? 0.42 : 0.85; this.hemi.color.set(cave ? 0xffd9b0 : 0xd8e6ff); this.hemi.groundColor.set(cave ? 0x2a2018 : 0x55663a);
+    this.sun.intensity = cave ? 0.4 : 3.0; this.renderer.toneMappingExposure = cave ? 1.35 : 1.15; this.scene.fog.near = L.fogNear || 30; this.scene.fog.far = L.fogFar || 95;
     this.buildGround(); this.buildScenery(); this.buildProps();
   },
   // a new zone: clear the old world and build the new one; models load in the background
   async onZone() {
     for (const id of [...this.views.keys()]) this.dropView(id);
     for (const u of this.decoUnits || []) u.mixer.stopAllAction();
-    for (const g of this.ghosts || []) if (g.mesh) this.scene.remove(g.mesh); this.ghosts = [];
+    this.clearGhosts(); this.treeAt = new Map(); this.trees = [];
     this.scene.remove(this.world); this.world.traverse(o => { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); });
     this.world = new THREE.Group(); this.scene.add(this.world);
     const ld = document.createElement('div'); ld.className = 'load3d'; ld.innerHTML = `<b>${ZONES[Sim.s.zoneId].name}</b><div class="lbar"><i style="width:30%"></i></div><small>The caravan rolls on…</small>`; this.cv.parentElement.appendChild(ld);
@@ -191,7 +203,7 @@ const R3 = {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const gm = new THREE.MeshLambertMaterial({ map: tex }); addNoise(gm, ...NOISE.ground);
     const g = new THREE.Mesh(new THREE.PlaneGeometry(z.W, z.H), gm); g.rotation.x = -Math.PI / 2; g.position.set(z.W / 2, 0, z.H / 2); g.receiveShadow = true; g.renderOrder = -2; this.world.add(g);
-    const om = new THREE.MeshLambertMaterial({ color: 0x5d5a4e });
+    const om = new THREE.MeshLambertMaterial({ color: this.look().cave ? 0x15120f : 0x5d5a4e });
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), om); outer.rotation.x = -Math.PI / 2; outer.position.set(z.W / 2, -0.03, z.H / 2); outer.renderOrder = -1; this.world.add(outer);
     // the lake: a shiny layer whose edge follows the water tiles
     const mk = document.createElement('canvas'); mk.width = z.W * 4; mk.height = z.H * 4; const m = mk.getContext('2d'); m.fillStyle = '#000'; m.fillRect(0, 0, mk.width, mk.height); m.fillStyle = '#fff';
@@ -240,11 +252,12 @@ const R3 = {
     for (let y = 0; y < z.H; y++) for (let x = 0; x < z.W; x++) {
       const i = y * z.W + x, o = z.obs[i];
       if (o === OB.MOUNTAIN) {
-        const d = Math.max(1, depth[i]); if (d > 3 && rnd() < 0.45) continue;
+        const d = Math.max(1, depth[i]); if (this.look().cave) { if (d > 2) continue; const s = 0.75 + rnd() * 0.3 + (d - 1) * 0.25; put('rock' + (i % 3), x + 0.5 + (rnd() - 0.5) * 0.3, y + 0.5 + (rnd() - 0.5) * 0.3, s, 2.4 + rnd() * 1.6 + (d - 1) * 0.8, rnd() * 6.28, new THREE.Color().setHSL(0.07, 0.1, 0.26 + rnd() * 0.1), d < 2); continue; }
+        if (d > 3 && rnd() < 0.45) continue;
         const s = 1.2 + Math.min(d, 7) * 0.75 + rnd() * 0.8; const snow = this.look().snow && y < 12 && rnd() < 0.8 && d > 1;
         put('rock' + (i % 3), x + 0.5 + (rnd() - 0.5) * 0.6, y + 0.5 + (rnd() - 0.5) * 0.6, s, s * (0.9 + rnd() * 0.7), rnd() * 6.28, snow ? snowCol() : stoneCol(), d < 3);
       } else if (o === OB.ROCK) put('rock' + (i % 3), x + 0.5, y + 0.6, 0.45 + rnd() * 0.25, 0.4 + rnd() * 0.2, rnd() * 6.28, stoneCol());
-      else if (o === OB.NONE && !z.road[i] && (z.terr[i] === 'grass' || (z.terr[i] === 'dirt' && rnd() < 0.3))) { for (let k = 0; k < 2; k++) if (rnd() < 0.4) put('tuft', x + rnd(), y + rnd(), 0.55 + rnd() * 0.35, 0.5 + rnd() * 0.4, rnd() * 6.28, new THREE.Color(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4), false); }
+      else if (!this.look().cave && o === OB.NONE && !z.road[i] && (z.terr[i] === 'grass' || (z.terr[i] === 'dirt' && rnd() < 0.3))) { for (let k = 0; k < 2; k++) if (rnd() < 0.4) put('tuft', x + rnd(), y + rnd(), 0.55 + rnd() * 0.35, 0.5 + rnd() * 0.4, rnd() * 6.28, new THREE.Color(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4), false); }
       else if (o === OB.TREE) {
         const t = z.terr[i], r = rnd(); const kind = t === 'dead' || t === 'ash' || t === 'rift' ? (r < 0.75 ? 'dead' : 'pine') : t === 'dirt' ? (r < 0.55 ? 'pine' : 'oak') : (r < 0.55 ? 'oak' : 'pine');
         const s = 0.95 + rnd() * 0.45; let col = new THREE.Color(1, 1, 1);
@@ -254,7 +267,7 @@ const R3 = {
       }
     }
     // a wall of peaks outside the valley so the edge of the world never shows
-    for (let k = 0; k < 420; k++) {
+    for (let k = 0; k < (this.look().cave ? 0 : 420); k++) {
       const side = k % 4, t = rnd(); let x, y; const off = 3 + rnd() * 10;
       if (side === 0) { x = -off; y = t * z.H; } else if (side === 1) { x = z.W + off; y = t * z.H; } else if (side === 2) { x = t * z.W; y = -off; } else { x = t * z.W; y = z.H + off; }
       const s = 6 + rnd() * 6; put('rock' + (k % 3), x, y, s, s * (1 + rnd() * 0.6), rnd() * 6.28, (side === 2 && this.look().snow) ? snowCol() : stoneCol(), false);
@@ -285,7 +298,7 @@ const R3 = {
     for (const d of z.decos || []) {
       if (d.m3 === 'horse') { if (!this.gl.horse) continue; const u = this.spawnUnit('horse', {}); this.scene.remove(u.g); this.world.add(u.g); u.g.position.set(d.x, 0, d.y); u.g.rotation.y = d.rot; this.playAnim(u, 'eat'); this.decoUnits.push(u); continue; }
       const o = this.cloneAsset(d.m3); if (!o) continue; o.scale.setScalar(d.s); o.rotation.y = d.rot; o.position.set(d.x, 0, d.y); this.world.add(o);
-      if (d.m3 === 'campfire') { const l = new THREE.PointLight(0xff8a3a, 6, 9, 1.6); l.position.set(d.x, 1.0, d.y); this.world.add(l); this.fires.push(l); }
+      if (d.m3 === 'campfire' || d.m3 === 'torch') this.lightSpots.push({ x: d.x, y: d.y, h: d.m3 === 'torch' ? 1.6 : 1.0, big: d.m3 === 'campfire' });
     }
   },
 
@@ -312,17 +325,18 @@ const R3 = {
     if (u.cur && u.cur !== a) a.crossFadeFrom(u.cur, fade, false);
     a.play(); u.cur = a; u.curRole = role; return a.getClip().duration / speed;
   },
-  lookOf(e) { return e.kind === 'player' ? LOOK.player : e.kind === 'npc' ? LOOK[e.key] : e.kind === 'mob' ? LOOK[e.type] : null; },
+  lookOf(e) { return e.kind === 'player' ? LOOK.player : e.kind === 'npc' ? LOOK[e.key] : e.kind === 'mob' ? LOOK[e.type] : e.kind === 'ally' ? LOOK['ally_' + e.kit] : null; },
   viewFor(e) {
     let v = this.views.get(e.id); if (v) return v;
-    if (e.kind === 'node') { const o = this.cloneAsset(e.m3 || 'crate'); o.scale.setScalar(e.m3 ? 0.3 : 0.55); this.scene.add(o); v = { e, node: o, tag: this.makeTag(e) }; }
+    if (e.kind === 'portal') { const o = this.cloneAsset(e.exit ? 'dungeon_exit' : 'cave_entrance'); o.scale.setScalar(e.exit ? 0.62 : 0.72); this.world.add(o); v = { e, node: o, portal: true, tag: this.makeTag(e) }; }
+    else if (e.kind === 'node') { const o = this.cloneAsset(e.m3 || 'crate'); o.scale.setScalar(e.m3 ? 0.3 : 0.55); this.scene.add(o); v = { e, node: o, tag: this.makeTag(e) }; }
     else { const L = this.lookOf(e); if (!L) return null; if (!this.gl[CHAR[L.m].file]) { this.loadModel(CHAR[L.m].file); return null; } const u = this.spawnUnit(L.m, L); v = { e, u, L, tag: this.makeTag(e), px: e.x, py: e.y, spd: 0, hp: e.hp, deadShown: false, hitT: 0 };
       u.heading = e.kind === 'npc' ? 0 : (e.facing < 0 ? -Math.PI / 2 : Math.PI / 2); this.playAnim(u, 'idle'); if (u.cur) u.cur.time = Math.random() * 2; }
     this.views.set(e.id, v); return v;
   },
   dropView(id) {
     const v = this.views.get(id); if (!v) return;
-    if (v.u) { this.scene.remove(v.u.g); v.u.mixer.stopAllAction(); } if (v.node) this.scene.remove(v.node);
+    if (v.u) { this.scene.remove(v.u.g); v.u.mixer.stopAllAction(); } if (v.node && v.node.parent) v.node.parent.remove(v.node);
     if (v.tag) v.tag.remove(); this.views.delete(id);
   },
 
@@ -343,18 +357,23 @@ const R3 = {
     const s = Sim.s, p = s.player; if (!p || !this.camera) return;
     const dt = Math.min(0.1, (now - (this.lastNow || now)) / 1000); this.lastNow = now;
     this.cam.x += (p.x - this.cam.x) * 0.18; this.cam.y += (p.y - this.cam.y) * 0.18;
-    const cx = this.cam.x, cz = this.cam.y; let want = 5.6 / this.zoom;
+    const cx = this.cam.x, cz = this.cam.y, inCave = !!this.look().cave; let want = 5.6 / this.zoom; if (inCave) want = Math.min(want, 7.5);
+    let pitch = inCave ? Math.max(this.pitch, 1.0) : this.pitch; pitch += (1.38 - pitch) * (this.camLift || 0);
     // keep the camera out of the mountain wall: slide it in until the ground behind the hero is open
     const z = Sim.s.zone, open = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y); if (xi < 1 || yi < 1 || xi >= z.W - 1 || yi >= z.H - 1) return false; return z.obs[yi * z.W + xi] !== OB.MOUNTAIN; };
-    const hx = Math.sin(this.yaw) * Math.cos(this.pitch), hz = Math.cos(this.yaw) * Math.cos(this.pitch);
-    for (let d = 1.5; d <= want; d += 0.5) { let ok = true; for (const m of [0, 1.5]) if (!open(cx + hx * (d + m), cz + hz * (d + m))) ok = false; if (!ok) { want = Math.max(3, d - 0.5); break; } }
+    const hx = Math.sin(this.yaw) * Math.cos(pitch), hz = Math.cos(this.yaw) * Math.cos(pitch);
+    for (let d = 1.5; d <= want; d += 0.5) { let ok = true; for (const m of inCave ? [0, 1, 2] : [0, 1.5]) if (!open(cx + hx * (d + m), cz + hz * (d + m))) ok = false; if (!ok) { want = Math.max(2.2, d - 0.5); break; } }
     this.camD = this.camD ? this.camD + (want - this.camD) * Math.min(1, dt * 6) : want; const dist = this.camD;
-    this.camera.position.set(cx + Math.sin(this.yaw) * Math.cos(this.pitch) * dist, 0.75 + Math.sin(this.pitch) * dist, cz + Math.cos(this.yaw) * Math.cos(this.pitch) * dist);
+    // boxed in (a cave corner, a mountain edge): swing overhead instead of into the rock
+    const lift = Math.max(0, Math.min(1, (5 - want) / 2.5)); this.camLift = (this.camLift || 0) + (lift - (this.camLift || 0)) * Math.min(1, dt * 5);
+    this.camera.position.set(cx + Math.sin(this.yaw) * Math.cos(pitch) * dist, 0.75 + Math.sin(pitch) * dist, cz + Math.cos(this.yaw) * Math.cos(pitch) * dist);
     this.camera.lookAt(cx, 0.75, cz); this.camera.updateMatrixWorld();
     this.sky.position.copy(this.camera.position);
     this.sun.position.set(cx, 0, cz).addScaledVector(this.sunDir, 50); this.sun.target.position.set(cx, 0, cz);
     for (const b of this.spin) b.rotateZ(dt * 0.5);
-    for (const [i, l] of this.fires.entries()) l.intensity = 6 + Math.sin(now / 90 + i) * 1.2 + Math.sin(now / 37 + i * 3) * 0.8;
+    if (!this._lt || now - this._lt > 300) { this._lt = now; const near = (this.lightSpots || []).map(sp => [sp, Math.hypot(sp.x - p.x, sp.y - p.y)]).filter(a => a[1] < 30).sort((a, b) => a[1] - b[1]).slice(0, this.lightPool.length);
+      this.lightPool.forEach((l, i) => { const sp = near[i] && near[i][0]; l.userData.sp = sp; if (sp) l.position.set(sp.x, sp.h, sp.y); else l.intensity = 0; }); }
+    for (const [i, l] of this.lightPool.entries()) { const sp = l.userData.sp; if (sp) { l.intensity = (sp.big ? 7 : 5) + Math.sin(now / 90 + i) * 1.1 + Math.sin(now / 37 + i * 3) * 0.7; l.distance = sp.big ? 10 : 8; } }
     for (const u of this.decoUnits || []) u.mixer.update(dt);
 
     // entities near the player get a model; far ones are skipped
@@ -372,7 +391,10 @@ const R3 = {
     this.pRing.position.set(p.x, 0.05, p.y); this.pRing.visible = !p.dead;
     const R = this.ring; this.chargeMax.visible = this.chargeMin.visible = !!R;
     if (R) { this.chargeMax.position.set(p.x, 0.07, p.y); this.chargeMax.scale.setScalar(R.max); this.chargeMin.position.set(p.x, 0.07, p.y); this.chargeMin.scale.setScalar(R.min); }
-    this.fx = this.fx.filter(f => { const t = (now - f.t0) / f.dur; if (t >= 1) { this.scene.remove(f.m); return false; } f.m.scale.setScalar(f.r * (0.4 + t * 0.6)); f.m.material.opacity = 1 - t; return true; });
+    this.fx = this.fx.filter(f => { const t = (now - f.t0) / f.dur; if (t >= 1) { this.scene.remove(f.m); return false; }
+      if (f.from) { f.m.position.set(f.from[0] + (f.to.x - f.from[0]) * t, 1.0 + Math.sin(t * Math.PI) * 0.4, f.from[1] + (f.to.y - f.from[1]) * t); return true; }
+      if (f.heal) { f.m.position.set(f.to.x, 0.1 + t * 0.6, f.to.y); f.m.scale.setScalar(0.6 + t * 0.5); f.m.material.opacity = 1 - t; return true; }
+      f.m.scale.setScalar(f.r * (0.4 + t * 0.6)); f.m.material.opacity = 1 - t; return true; });
 
     this.fadeTrees(p);
     this.renderer.render(this.scene, this.camera);
@@ -382,7 +404,7 @@ const R3 = {
 
   updateView(v, dt, now, targeted, p) {
     const e = v.e;
-    if (v.node) { v.node.visible = !(e.ready > Sim.s.t); v.node.position.set(e.x, 0, e.y); return; }
+    if (v.node) { v.node.visible = v.portal || !(e.ready > Sim.s.t); v.node.position.set(e.x, 0, v.portal && !e.exit ? e.y - 0.6 : e.y); return; }
     const u = v.u, mv = Math.hypot(e.x - v.px, e.y - v.py);
     this.sph = this.sph || new THREE.Sphere(); this.sph.center.set(e.x, 1, e.y); this.sph.radius = 1.6 * (v.L.size ? v.L.size[1] : 1) + (e.kind === 'mob' && e.elite ? 1.5 : 0);
     const onScreen = this.frustum.intersectsSphere(this.sph); u.g.visible = onScreen;
@@ -395,7 +417,7 @@ const R3 = {
     let want = null;
     if (mv > 0.004) want = Math.atan2(dx, dy);
     else if (!dead) {
-      const t = e.kind === 'player' ? (e.target && Sim.ent(e.target)) : e.kind === 'mob' && e.target ? Sim.ent(e.target) : e.kind === 'npc' && Math.hypot(p.x - e.x, p.y - e.y) < 5 ? p : null;
+      const t = e.kind === 'player' || e.kind === 'ally' ? (e.target && Sim.ent(e.target)) : e.kind === 'mob' && e.target ? Sim.ent(e.target) : e.kind === 'npc' && Math.hypot(p.x - e.x, p.y - e.y) < 5 ? p : null;
       if (t && t !== e && Math.hypot(t.x - e.x, t.y - e.y) < 6) want = Math.atan2(t.x - e.x, t.y - e.y);
       else if (e.kind === 'npc') want = 0;
     }
@@ -420,11 +442,13 @@ const R3 = {
   updateTags(p, tgt, now) {
     for (const v of this.views.values()) {
       const e = v.e, el = v.tag; if (!el) continue;
-      const h = v.node ? 1.0 : v.L.h; const [sx, sy, sz] = this.screen(e.x, e.y, h + 0.15);
+      const h = v.portal ? 2.4 : v.node ? 1.0 : v.L.h; const [sx, sy, sz] = this.screen(e.x, e.y, h + 0.15);
       const far = Math.hypot(e.x - p.x, e.y - p.y) > 30;
       if (sz > 1 || far || e === p) { el.style.display = 'none'; continue; }
       let name = '', mark = '', bar = null, color = '', show = true;
-      if (e.kind === 'npc') { name = NPCS[e.key].name; color = '#9cff9c'; mark = UI.npcMark(e.key) || ''; if (mark === '…') { mark = '?'; el.classList.add('wait'); } else el.classList.remove('wait'); el.classList.toggle('train', mark === '📖'); }
+      if (e.kind === 'portal') { const D = ZONES[e.exit ? Sim.s.zoneId : e.dest], f = UI.dungeonFit(D, p.level); name = e.exit ? '🚪 Exit' : `🏰 ${D.name} · Lv ${D.levels}`; color = e.exit ? '#cfe6ff' : f.c; }
+      else if (e.kind === 'ally') { name = e.name; color = '#9fd0ff'; bar = e.dead ? null : e.hp / e.hpMax; }
+      else if (e.kind === 'npc') { name = NPCS[e.key].name; color = '#9cff9c'; mark = UI.npcMark(e.key) || ''; if (mark === '…') { mark = '?'; el.classList.add('wait'); } else el.classList.remove('wait'); el.classList.toggle('train', mark === '📖'); }
       else if (e.kind === 'node') { show = !(e.ready > Sim.s.t); mark = '✦'; }
       else if (e.kind === 'mob') {
         if (e.state === 'dead') { show = !!e.loot; mark = e.loot ? '✨' : ''; }
@@ -438,11 +462,12 @@ const R3 = {
       const mk = el.firstChild, nm = mk.nextSibling, hb = nm.nextSibling;
       if (mk.textContent !== mark) mk.textContent = mark; mk.style.display = mark ? '' : 'none';
       if (nm.textContent !== name) nm.textContent = name; nm.style.color = color; nm.style.display = name ? '' : 'none';
-      hb.style.display = bar === null ? 'none' : ''; if (bar !== null) { hb.firstChild.style.width = Math.max(0, bar * 100) + '%'; hb.classList.toggle('elite', !!e.elite); }
+      hb.style.display = bar === null ? 'none' : ''; if (bar !== null) { hb.firstChild.style.width = Math.max(0, bar * 100) + '%'; hb.classList.toggle('elite', !!e.elite); hb.classList.toggle('ally', e.kind === 'ally'); }
     }
   },
 
   // trees standing between the camera and the hero turn see-through
+  clearGhosts() { for (const g of this.ghosts || []) if (g.mesh) this.scene.remove(g.mesh); this.ghosts = []; },
   fadeTrees(p) {
     // trees on the line from the camera to the hero turn see-through; trees right by the lens disappear entirely
     const want = new Map(), cx = this.camera.position.x - p.x, cz = this.camera.position.z - p.y, cl = Math.hypot(cx, cz) || 1, ux = cx / cl, uz = cz / cl;
@@ -485,6 +510,9 @@ const R3 = {
       this.floats.push({ el, x: ev.x, y: ev.y, h: (near ? near.L.h : 1.8) + 0.3, dx: (Math.random() - 0.5) * 30, t0: now });
     }
     if (ev.t === 'swing') { const v = this.views.get(ev.who); if (v && v.u && v.u.C.a.atk) { const d = this.playAnim(v.u, 'atk', { once: true, fade: 0.06, speed: 1.25, idx: v.u.atkN++ }); v.u.lock = Math.min(0.75, d * 0.85); } }
+    if (ev.t === 'cast') { const a = Sim.ent(ev.who), b = Sim.ent(ev.at); if (a && b) {
+      const heal = ev.k === 'heal', m = new THREE.Mesh(heal ? this.aoeGeo : new THREE.SphereGeometry(ev.k === 'bolt' ? 0.16 : 0.07, 8, 6), new THREE.MeshBasicMaterial({ color: heal ? 0x7dff8a : ev.k === 'bolt' ? 0xff8a3a : 0xffe7b0, transparent: true, depthWrite: false }));
+      this.scene.add(m); this.fx.push({ m, r: heal ? 0.9 : 1, t0: now, dur: heal ? 600 : 260, from: heal ? null : [a.x, a.y], to: b, heal }); } }
     if (ev.t === 'loot') { const v = this.views.get(Sim.s.player.id); if (v && v.spd < 0.3) { const d = this.playAnim(v.u, 'loot', { once: true, fade: 0.1, speed: 1.6 }); v.u.lock = Math.min(0.7, d); } }
     if (ev.t === 'aoe') { const m = new THREE.Mesh(this.aoeGeo, new THREE.MeshBasicMaterial({ color: 0xbfdcff, transparent: true, depthWrite: false })); m.position.set(ev.x, 0.1, ev.y); this.scene.add(m); this.fx.push({ m, r: ev.r, t0: now, dur: 500 }); }
   },

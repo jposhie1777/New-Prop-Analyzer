@@ -86,6 +86,10 @@ mat('crystal', '#9b5cff', emit='#a46bff', emit_str=5)
 mat('crystal2', '#5f3bbf', emit='#7d4dff', emit_str=3)
 mat('ruinstone', '#8d8778', '#6a6457', 4, .9, bump=.7)
 mat('moss', '#4d6b2e', '#3a5222', 3, .9, bump=.4)
+mat('cave', '#5a544c', '#3f3a34', 3, .95, bump=.8)
+mat('void', '#050404', rough=1)
+mat('portal', '#6fb8ff', emit='#5fa8ff', emit_str=4)
+mat('webmat', '#e9e6df', rough=.9)
 
 def M(loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
     return Matrix.Translation(Vector(loc)) @ Euler(rot).to_matrix().to_4x4() @ Matrix.Diagonal((*scale, 1))
@@ -644,7 +648,52 @@ def crystal(name, seed=25):
     A['dark'].blob((0, 0, .05), .9, .3, 1.2, seed, (1.2, 1.2, .25), 1)
     return A
 
+def cave_entrance(name, seed=31):
+    A = Asset(name); rng = random.Random(seed)
+    for k in range(13):  # a ring of boulders forming an arch
+        a = math.pi * k / 12; x = math.cos(a) * 2.2; z = math.sin(a) * 2.6
+        A[rng.choice(('cave', 'stone'))].blob((x, 0, z + .2), .8 + rng.uniform(0, .35), .35, 1.1, seed + k, (1.1, 1.3, 1), 2)
+    for k in range(8): A['cave'].blob((rng.uniform(-3.5, 3.5), rng.uniform(.6, 1.8), rng.uniform(.2, 1.6)), rng.uniform(.6, 1.1), .4, 1.1, seed + 40 + k, (1.2, 1.2, 1), 2)
+    A['void'].poly([(-1.6, -.25, 0), (1.6, -.25, 0), (1.5, -.25, 1.8), (.9, -.25, 2.6), (0, -.25, 2.85), (-.9, -.25, 2.6), (-1.5, -.25, 1.8)], [(0, 1, 2, 3, 4, 5, 6)])
+    A['void'].box((0, .6, 1.2), (3.0, 1.4, 2.6))
+    for sx in (-1, 1):
+        A['timber'].cyl((sx * 2.0, -.9, .8), .06, .06, 1.6, 8); A['iron'].lathe([(.08, 1.55), (.16, 1.7), (.17, 1.8)], 8, M((sx * 2.0, -.9, 0)))
+        A['fire'].lathe([(.13, 1.72), (.09, 1.95), (0, 2.2)], 8, M((sx * 2.0, -.9, 0)))
+    return A
+
+def dungeon_exit(name, seed=32):
+    A = Asset(name); rng = random.Random(seed)
+    for sx in (-1, 1): A['ruinstone'].box((sx * 1.25, 0, 1.5), (.55, .6, 3.0))
+    A['ruinstone'].box((0, 0, 3.15), (3.2, .7, .5)); A['ruinstone'].box((0, 0, 3.5), (2.2, .6, .3))
+    A['portal'].box((0, 0, 1.45), (1.95, .06, 2.9))
+    for k in range(5): A['stone'].box((rng.uniform(-1.6, 1.6), rng.uniform(-.8, .8), .08), (.4, .3, .16), (0, 0, rng.uniform(0, 3)))
+    return A
+
+def torch(name):
+    A = Asset(name)
+    A['timber'].cyl((0, 0, .9), .07, .09, 1.8, 8); A['iron'].lathe([(.09, 1.75), (.2, 1.92), (.22, 2.02)], 10)
+    A['fire'].lathe([(.18, 1.95), (.12, 2.25), (0, 2.6)], 8)
+    A['stone'].blob((0, 0, .08), .28, .3, 1.2, 5, (1.2, 1.2, .5), 1)
+    return A
+
+def web(name, seed=33):
+    A = Asset(name); R = 1.6
+    for k in range(8):  # spokes
+        a = 2 * math.pi * k / 8; A['webmat'].box((math.cos(a) * R / 2, 0, 1.6 + math.sin(a) * R / 2), (R, .015, .015), (0, -a, 0))
+    for r in (.4, .8, 1.2, 1.55):
+        for k in range(8):
+            a0, a1 = 2 * math.pi * k / 8, 2 * math.pi * (k + 1) / 8; x0, z0, x1, z1 = math.cos(a0) * r, math.sin(a0) * r, math.cos(a1) * r, math.sin(a1) * r
+            A['webmat'].box(((x0 + x1) / 2, 0, 1.6 + (z0 + z1) / 2), (math.hypot(x1 - x0, z1 - z0), .012, .012), (0, -math.atan2(z1 - z0, x1 - x0), 0))
+    return A
+
+def cocoon(name, seed=34):
+    A = Asset(name)
+    A['webmat'].blob((0, 0, .7), .45, .25, 1.6, seed, (.8, .8, 1.6), 2)
+    A['webmat'].cyl((0, 0, 1.6), .015, .015, 1.2, 4)
+    return A
+
 def build_assets():
+    cave_entrance('cave_entrance').done(); dungeon_exit('dungeon_exit').done(); torch('torch').done(); web('web').done(); cocoon('cocoon').done()
     palisade('palisade').done(); ruin_wall('ruin_wall').done(); ruin_pillar('ruin_pillar').done(); giant_mushroom('giant_mushroom').done(); crystal('crystal_cluster').done()
     plaza('plaza').done()
     house('house_blue', seed=1).done(); house('house_inn', w=7.0, d=5.0, roof=('tile', 'tile2'), plaster='plaster2', seed=2, sign=True).done()

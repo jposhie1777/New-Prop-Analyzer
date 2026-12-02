@@ -4,7 +4,7 @@ from pack import pack
 M = os.path.dirname(os.path.abspath(__file__)) + '/models/'; O = sys.argv[1]; os.makedirs(O, exist_ok=True)
 SETS = {
     'Warrior': ['Idle', 'Idle_Weapon', 'Walk', 'Run', 'Run_Weapon', 'Sword_Attack', 'Sword_Attack2', 'RecieveHit', 'Death', 'PickUp', 'Roll'],
-    'Wizard': ['Idle', 'Walk'], 'Cleric': ['Idle', 'Walk'], 'Ranger': ['Idle', 'Walk'],
+    'Wizard': ['Idle', 'Walk', 'Run', 'Spell1', 'Staff_Attack', 'RecieveHit', 'Death'], 'Cleric': ['Idle', 'Walk', 'Run', 'Spell1', 'Staff_Attack', 'RecieveHit', 'Death'], 'Ranger': ['Idle', 'Walk', 'Run', 'Bow_Shoot', 'RecieveHit', 'Death'],
     'Rogue': ['Idle', 'Walk', 'Run', 'Dagger_Attack', 'Dagger_Attack2', 'RecieveHit', 'Death'],
     'Monk': ['Idle', 'Walk', 'Run', 'Attack', 'Attack2', 'RecieveHit', 'Death'],
     'Wolf': ['Idle', 'Walk', 'Gallop', 'Attack', 'Idle_HitReact1', 'Death', 'Eating'],

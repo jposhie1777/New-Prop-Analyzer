@@ -12,9 +12,11 @@ const Sim = {
   msg(text, kind) { this.emit({ t: 'msg', text, kind }); },
 
   // ---------- setup
-  newWorld(zid = 'thornvale') {
+  newWorld(zid = 'thornvale', opts = {}) {
     const zone = Zone.build(zid);
-    this.s = { zone, zoneId: zid, player: null, ents: [], t: 0, events: [] };
+    this.s = { zone, zoneId: zid, player: null, ents: [], t: 0, events: [], partyRun: !!opts.party };
+    for (const d of DUNGEONS) if (ZONES[d].parent === zid) this.s.ents.push({ id: NEXT_ID++, kind: 'portal', dest: d, x: ZONES[d].entrance[0], y: ZONES[d].entrance[1] });
+    if (ZONES[zid].dungeon) this.s.ents.push({ id: NEXT_ID++, kind: 'portal', dest: ZONES[zid].parent, exit: true, x: ZONES[zid].exitAt[0], y: ZONES[zid].exitAt[1] });
     for (const k in NPCS) if (zoneOf(NPCS[k]) === zid) this.s.ents.push({ id: NEXT_ID++, kind: 'npc', key: k, x: NPCS[k].x, y: NPCS[k].y, facing: 1 });
     for (const k in AREAS) { const a = AREAS[k]; if (zoneOf(a) !== zid) continue;
       for (const [type, n, l0, l1] of a.spawns || []) for (let i = 0; i < n; i++) { let x, y; for (let tries = 0; tries < 14; tries++) { [x, y] = Zone.spotIn(zone, a, Math.random); if (!this.s.ents.some(e => e.kind === 'mob' && Math.hypot(e.x - x, e.y - y) < 3.5)) break; } this.spawnMob(type, Math.round(rnd(l0, l1 + 0.99) - 0.49), x, y); }
@@ -26,8 +28,9 @@ const Sim = {
     return this.s;
   },
   spawnMob(type, level, x, y) {
-    const M = MOBS[type]; const hpMax = Math.round((M.hp + M.hpL * (level - 1)) * (M.elite ? 1 : 1));
-    const m = { id: NEXT_ID++, kind: 'mob', type, level, x, y, home: { x, y }, hp: hpMax, hpMax, state: 'idle', target: null, swingT: 0, buffs: [], facing: Math.random() < 0.5 ? -1 : 1, wanderT: rnd(1, 6), elite: !!M.elite };
+    const M = MOBS[type], dz = ZONES[this.s.zoneId].dungeon, party = this.s.partyRun;
+    const hpMax = Math.round((M.hp + M.hpL * (level - 1)) * (dz ? (party ? (M.elite ? 3.5 : 2.6) : 1.3) : 1));
+    const m = { id: NEXT_ID++, kind: 'mob', type, level, x, y, home: { x, y }, hp: hpMax, hpMax, state: 'idle', target: null, swingT: 0, buffs: [], facing: Math.random() < 0.5 ? -1 : 1, wanderT: rnd(1, 6), elite: !!M.elite, dungeon: !!dz, dmgMult: dz ? (party ? (M.elite ? 1.7 : 1.5) : 1.12) : 1, threat: {} };
     this.s.ents.push(m); return m;
   },
   newPlayer(name, cls = 'warrior') {
@@ -43,11 +46,57 @@ const Sim = {
     p.gear.shield.stats.blockv = 4;
     this.s.player = p; this.recalc(p); p.hp = p.hpMax; return p;
   },
+  leaveDungeon() { const p = this.player(), Z = ZONES[this.s.zoneId]; if (!Z.dungeon) return; const r = p.returnTo || { zone: Z.parent, x: Z.entrance[0], y: Z.entrance[1] + 2.2 }; p.returnTo = null; p.dead = false; this.travel(r.zone, { at: [r.x, r.y] }); },
+  // the Dungeon Finder: you take one role, four companions take the rest (1 tank, 1 healer, 3 damage)
+  makeParty(role) {
+    const pick = a => a[Math.floor(Math.random() * a.length)], dps = ['ranger', 'rogue', 'mage'].sort(() => Math.random() - 0.5);
+    const kits = role === 'tank' ? ['cleric', ...dps] : ['guardian', 'cleric', dps[0], dps[1]];
+    return kits.map(k => ({ kit: k, name: pick(ALLY_NAMES[k]) }));
+  },
+  spawnParty(p) {
+    if (!p.party || !ZONES[this.s.zoneId].dungeon) return;
+    const offs = [[-1.4, 1.2], [1.4, 1.2], [-2.2, 2.4], [2.2, 2.4]];
+    p.party.forEach((m, i) => { const K = ALLY_KIT[m.kit], lv = p.level, hpMax = Math.round(K.hp0 + K.hpL * lv);
+      this.s.ents.push({ id: NEXT_ID++, kind: 'ally', kit: m.kit, role: K.role, name: m.name, level: lv, x: p.x + offs[i][0], y: p.y + offs[i][1], slot: offs[i], hp: hpMax, hpMax, buffs: [], facing: 1,
+        dmg: K.dmg0 ? K.dmg0 + K.dmgL * lv : 0, heal: K.heal0 ? K.heal0 + K.healL * lv : 0, swing: K.swing || 2, swingT: 0, castT: 0, tauntCd: 0, ranged: !!K.ranged, target: null, dead: false }); });
+  },
+  // a companion's turn: tanks protect, healers heal, damage dealers assist and never pull
+  updateAlly(a, dt) {
+    const p = this.s.player; if (!p) return; a.swingT = Math.max(0, a.swingT - dt); a.tauntCd = Math.max(0, a.tauntCd - dt); a.castT = Math.max(0, a.castT - dt);
+    const fighting = this.s.ents.filter(m => m.kind === 'mob' && m.state === 'chase' && m.hp > 0 && this.partyAlive().some(e => e.id === m.target));
+    if (a.dead) { if (!fighting.length && !p.dead) { a.deadT += dt; if (a.deadT > 4) { a.dead = false; a.hp = Math.round(a.hpMax * 0.6); a.x = p.x + a.slot[0]; a.y = p.y + a.slot[1]; this.float(a.x, a.y, 'Back on their feet', '#9cff9c'); } } return; }
+    if (this.stunned(a)) { a.moving = false; return; }
+    if (!fighting.length && a.hp < a.hpMax) a.hp = Math.min(a.hpMax, a.hp + a.hpMax * 0.05 * dt);
+    const tank = this.partyAlive().find(e => this.isTank(e)) || p;
+    if (a.role === 'healer') {
+      const low = this.partyAlive().filter(e => e.hp < e.hpMax * 0.8).sort((x, y) => x.hp / x.hpMax - y.hp / y.hpMax)[0];
+      if (low && a.castT <= 0) { if (dist(a, low) <= 9) { const h = Math.round(a.heal * (low.hp < low.hpMax * 0.4 ? 1.5 : 1) * rnd(0.9, 1.1)); low.hp = Math.min(low.hpMax, low.hp + h); this.float(low.x, low.y - 0.4, `+${h}`, '#6fdc6a'); a.castT = 1.8; a.facing = low.x >= a.x ? 1 : -1; this.emit({ t: 'swing', who: a.id }); this.emit({ t: 'cast', who: a.id, at: low.id, k: 'heal' }); return; } this.seek(a, low.x, low.y, dt); return; }
+      const anchor = fighting.length ? tank : p; if (dist(a, anchor) > (fighting.length ? 6 : 2.6)) this.seek(a, anchor.x + (fighting.length ? 0 : a.slot[0]), anchor.y + (fighting.length ? 0 : a.slot[1]), dt); else a.moving = false; return;
+    }
+    let t = null; const pt = p.target && this.ent(p.target), ptOk = pt && pt.kind === 'mob' && pt.hp > 0 && pt.state !== 'dead' && p.auto && dist(p, pt) < 12;
+    if (a.role === 'tank') {
+      const loose = fighting.filter(m => m.target !== a.id).sort((x, y) => dist(a, x) - dist(a, y))[0];
+      if (loose && a.tauntCd <= 0 && dist(a, loose) < 9) { loose.tauntT = 3; loose.target = a.id; const top = Math.max(0, ...Object.values(loose.threat || {})); loose.threat[a.id] = top * 1.1 + 20; a.tauntCd = 8; this.float(loose.x, loose.y - 0.8, 'Taunted', '#ffd27a'); }
+      t = loose || (ptOk ? pt : null) || fighting.sort((x, y) => dist(a, x) - dist(a, y))[0] || null;
+    } else {
+      const tt = tank !== a && tank.kind === 'ally' && tank.target ? this.ent(tank.target) : null;
+      t = (tt && tt.kind === 'mob' && tt.state === 'chase' && tt.hp > 0) ? tt : (ptOk && pt.state === 'chase' ? pt : null) || fighting.sort((x, y) => dist(a, x) - dist(a, y))[0] || null;
+    }
+    if (t) { a.target = t.id; const range = a.ranged ? 7 : MELEE * 0.9, d = dist(a, t);
+      if (d > range) this.seek(a, t.x, t.y, dt);
+      else { a.moving = false; a.facing = t.x >= a.x ? 1 : -1; if (a.swingT <= 0) { a.swingT = a.swing; this.hurt(a, t, a.dmg * rnd(0.85, 1.15), { melee: !a.ranged }); this.emit({ t: 'swing', who: a.id }); if (a.ranged) this.emit({ t: 'cast', who: a.id, at: t.id, k: a.kit === 'mage' ? 'bolt' : 'arrow' }); } }
+      return; }
+    a.target = null; const fx = p.x + a.slot[0], fy = p.y + a.slot[1];
+    if (Math.hypot(a.x - fx, a.y - fy) > 1.2 && dist(a, p) > 2) this.seek(a, fx, fy, dt); else a.moving = false;
+  },
   townSpawn() { return [...ZONES[(this.s && this.s.zoneId) || 'thornvale'].spawn]; },
   // ride the caravan to another zone: a fresh world, the same hero
-  travel(dest) {
-    const p = this.player(); if (!p || p.dead || !ZONES[dest]) return;
-    this.newWorld(dest); this.s.player = p; p.zone = dest; [p.x, p.y] = ZONES[dest].arrive;
+  travel(dest, opts = {}) {
+    const p = this.player(); if (!p || p.dead || !ZONES[dest]) return; const D = ZONES[dest], from = this.s.zoneId;
+    if (D.dungeon && opts.party) { p.returnTo = { zone: from, x: p.x, y: p.y }; p.partyRole = opts.role || 'dps'; p.party = opts.members || this.makeParty(p.partyRole); }
+    else if (D.dungeon) { p.party = null; p.partyRole = null; p.returnTo = { zone: D.parent, x: D.entrance[0], y: D.entrance[1] + 2.2 }; }
+    else { p.party = null; p.partyRole = null; }
+    this.newWorld(dest, { party: !!(D.dungeon && p.party) }); this.s.player = p; p.zone = dest; [p.x, p.y] = opts.at || D.arrive; this.spawnParty(p);
     Object.assign(p, { target: null, goto: null, chase: null, pending: null, charging: null, auto: false, area: null, path: null, combatT: 0 });
     this.recalc(p); this.msg(`You arrive in ${ZONES[dest].name}.`, 'quest'); this.emit({ t: 'zone', id: dest }); this.emit({ t: 'area', name: ZONES[dest].name, first: true });
   },
@@ -112,7 +161,7 @@ const Sim = {
   armorCut(armor, lvl) { return armor / (armor + 60 + 45 * lvl); },
   buff(e, k) { return e.buffs.find(b => b.k === k); },
   addBuff(e, k, extra = {}) { const B = BUFFS[k]; const old = this.buff(e, k); if (old) { old.left = B.dur; Object.assign(old, extra); return old; } const b = { k, left: B.dur, tickT: B.tick || 0, ...extra }; e.buffs.push(b); if (e.kind === 'player') this.recalc(e); return b; },
-  speedOf(e) { let s = e.kind === 'player' ? 5 : MOBS[e.type].speed * (e.state === 'evade' ? 1.8 : 1); for (const b of e.buffs) if (BUFFS[b.k].speed) s *= BUFFS[b.k].speed; return s; },
+  speedOf(e) { let s = e.kind === 'player' ? 5 : e.kind === 'ally' ? 5.3 : MOBS[e.type].speed * (e.state === 'evade' ? 1.8 : 1); for (const b of e.buffs) if (BUFFS[b.k].speed) s *= BUFFS[b.k].speed; return s; },
   stunned(e) { return !!this.buff(e, 'stun'); },
 
   // ---------- movement with sliding collision
@@ -158,6 +207,7 @@ const Sim = {
   hurt(src, dst, amount, opts = {}) {
     if (dst.hp <= 0) return 0;
     let dmg = amount;
+    if (dst.kind === 'ally') dmg *= dst.role === 'tank' ? 0.55 : 0.85;
     if (dst.kind === 'player') { dmg *= 1 - this.armorCut(dst.stats.armor, src ? src.level : 1); for (const k of ['block', 'wall', 'reckless', 'deathwish']) if (this.buff(dst, k)) dmg *= BUFFS[k].dmgTaken; }
     if (src && src.buffs) { for (const k of ['deathwish', 'demo']) if (this.buff(src, k)) dmg *= BUFFS[k].dmgDealt; if (src.kind === 'player' && this.buff(src, 'enrage')) dmg *= 1 + 0.04 * this.tal(src, 'enrage'); }
     const raw = dmg;
@@ -175,6 +225,8 @@ const Sim = {
     if (dst.kind === 'mob' && !opts.noCrit && dst.buffs.length) dst.buffs = dst.buffs.filter(b => b.k !== 'fear');
     dst.hp = Math.max(0, dst.hp - dmg);
     const p = this.player();
+    if (dst.kind === 'mob' && src && (src.kind === 'player' || src.kind === 'ally')) { this.addThreat(dst, src, dmg); if (src.kind === 'ally' && dst.state === 'idle') this.aggro(dst, src); }
+    if (dst.kind === 'ally') { this.float(dst.x, dst.y, `-${dmg}`, '#ff9a8a', false); if (dst.hp <= 0) { dst.dead = true; dst.deadT = 0; dst.buffs = []; this.msg(`${dst.name} has fallen!`, 'bad'); } return dmg; }
     if (dst.kind === 'player') { this.retaliate(dst, src); p.combatT = 6; p.res = Math.min(100, p.res + dmg / Math.max(1, p.hpMax) * 60 * (1 + 0.15 * this.tal(p, 'defiance'))); this.float(dst.x, dst.y, `-${dmg}`, '#ff6b5a', crit); }
     else { this.float(dst.x, dst.y, `${dmg}${crit ? '!' : ''}`, opts.color || (crit ? '#ffd76a' : '#ffffff'), crit); if (src === p) { p.combatT = 6; if (dst.state === 'idle') this.aggro(dst, p); } }
     if (dst.hp <= 0) this.die(dst, src);
@@ -189,7 +241,7 @@ const Sim = {
   },
   attackers(p) { return this.s.ents.filter(m => m.kind === 'mob' && m.state === 'chase' && m.target === p.id && m.hp > 0); },
   aggro(m, p) {
-    if (m.state === 'dead' || m.state === 'evade') return; m.state = 'chase'; m.target = p.id;
+    if (m.state === 'dead' || m.state === 'evade') return; m.state = 'chase'; m.target = p.id; this.addThreat(m, p, 1);
     let mate = null, md = 2.8; for (const o of this.s.ents) if (o.kind === 'mob' && o !== m && o.state === 'idle' && o.type === m.type && !this.buff(o, 'fear')) { const d = dist(o, m); if (d < md) { md = d; mate = o; } }
     if (mate) { mate.state = 'chase'; mate.target = p.id; } // one packmate joins in, not the whole camp
   },
@@ -197,15 +249,25 @@ const Sim = {
     if (e.kind === 'player') { e.dead = true; e.auto = false; e.target = null; this.msg(`You have died. Release your spirit to return to ${AREAS[ZONES[this.s.zoneId].town].name}.`, 'bad');
       for (const m of this.s.ents) if (m.kind === 'mob' && m.target === e.id) this.evade(m); return; }
     e.state = 'dead'; e.deadAt = this.s.t; e.buffs = [];
-    const p = this.player(); if (!p || killer !== p) { e.respawn = this.s.t + 120; return; }
+    const p = this.player(); if (!p || (killer !== p && !(killer && killer.kind === 'ally'))) { e.respawn = this.s.t + (e.dungeon ? 3600 : 120); return; }
     p.kills++; p.victoryT = BUFFS.victory.dur;
     const xp = this.mobXp(e, p); if (xp) { this.gainXp(p, xp); this.float(e.x, e.y - 1.6, `+${xp} XP`, '#b48cff'); }
-    e.loot = this.rollLoot(e, p); e.respawn = this.s.t + (e.elite ? 420 : 120);
+    e.loot = this.rollLoot(e, p); e.respawn = this.s.t + (e.dungeon ? 3600 : e.elite ? 420 : 120);
     if (p.autoLoot !== false && dist(p, e) < 4) this.lootCorpse(e, 4); // auto-loot: your own kills go straight into your bags
     this.questEvent('kill', e.type, e);
     if (p.target === e.id) { p.auto = false; }
   },
-  evade(m) { m.state = 'evade'; m.target = null; this.float(m.x, m.y, 'Evade', '#cfd8ff'); },
+  // the living party member with the most threat on this monster (switching needs 10% more, like the real thing)
+  topThreat(m, cur) {
+    let best = null, bv = -1; const th = m.threat || {};
+    for (const e of this.partyAlive()) { const v = th[e.id] || 0; if (v > bv) { bv = v; best = e; } }
+    if (cur && !cur.dead && cur.hp > 0 && best && best !== cur && bv < (th[cur.id] || 0) * 1.1) return cur;
+    return bv > 0 ? best : (cur && !cur.dead && cur.hp > 0 ? cur : null);
+  },
+  partyAlive() { const p = this.s.player, out = []; if (p && !p.dead) out.push(p); for (const e of this.s.ents) if (e.kind === 'ally' && !e.dead) out.push(e); return out; },
+  isTank(e) { return e.kind === 'ally' ? e.role === 'tank' : e.partyRole === 'tank'; },
+  addThreat(m, src, amt) { if (!m.threat) m.threat = {}; m.threat[src.id] = (m.threat[src.id] || 0) + amt * (this.isTank(src) ? (src.kind === 'ally' ? 3 : 2.5) : 1); },
+  evade(m) { m.state = 'evade'; m.target = null; m.threat = {}; this.float(m.x, m.y, 'Evade', '#cfd8ff'); },
   mobXp(m, p) { const diff = p.level - m.level; if (diff >= 6) return 0; const base = 45 + 5 * m.level + Math.max(0, m.level - 9) * 14; return Math.round(base * Math.max(0.15, 1 - diff * 0.15) * (diff < 0 ? 1 + -diff * 0.1 : 1) * (m.elite ? 2.5 : 1)); },
   gainXp(p, n) {
     if (p.level >= MAX_LEVEL) return; p.xp += n;
@@ -218,12 +280,25 @@ const Sim = {
   },
   // ---------- loot
   rollLoot(m, p) {
+    if (m.dungeon) return this.rollDungeonLoot(m, p);
     const M = MOBS[m.type], L = { gold: Math.round(rnd(1, 3) * m.level * (m.elite ? 6 : 1)), items: [] };
     if (Math.random() < 0.55) { const j = JUNK[M.loot][Math.floor(Math.random() * JUNK[M.loot].length)]; L.items.push({ name: j.n, junk: true, value: j.v + m.level, n: 1 }); }
     const gearChance = m.elite ? 1 : 0.1;
     if (Math.random() < gearChance) L.items.push(this.makeItem(SLOTS[Math.floor(Math.random() * SLOTS.length)], m.level, m.elite ? (Math.random() < 0.3 ? 3 : 2) : this.rollRarity()));
     if (m.elite) L.items.push(this.makeItem(SLOTS[Math.floor(Math.random() * SLOTS.length)], m.level, 2, L.items.some(i => i.role === 'tank') ? 'dps' : 'tank')); // elites drop one piece for each role
     if (Math.random() < 0.08) L.items.push({ cons: 'potion', n: 1 });
+    for (const qk in p.quests) { const q = QUESTS[qk], st = p.quests[qk]; if (st.state === 'active' && q.kind === 'collect' && q.mob === m.type && st.count < q.n && Math.random() < q.chance) L.items.push({ quest: qk, name: q.item, n: 1 }); }
+    return L;
+  },
+  rollDungeonLoot(m, p) {
+    const M = MOBS[m.type], Z = ZONES[this.s.zoneId], L = { gold: Math.round(rnd(2, 5) * m.level * (m.elite ? 8 : 1)), items: [] }, tag = it => { it.from = Z.name; return it; };
+    if (Math.random() < 0.45) { const j = JUNK[M.loot][Math.floor(Math.random() * JUNK[M.loot].length)]; L.items.push({ name: j.n, junk: true, value: j.v + m.level * 2, n: 1 }); }
+    if (m.elite) { // every boss: two rare pieces, one for each role; a chance that one of them is epic
+      const final = Z.bosses[Z.bosses.length - 1] === m.type, epic = Math.random() < (final ? 0.33 : 0.15), slots = [...SLOTS].sort(() => Math.random() - 0.5);
+      L.items.push(tag(this.makeItem(slots[0], m.level + 1, epic ? 4 : 3, 'dps')), tag(this.makeItem(slots[1], m.level + 1, 3, 'tank')));
+      if (epic) this.msg(`${M.name} dropped something epic!`, 'good');
+    } else if (Math.random() < 0.3) L.items.push(tag(this.makeItem(SLOTS[Math.floor(Math.random() * SLOTS.length)], m.level, Math.max(2, this.rollRarity()))));
+    if (Math.random() < 0.12) L.items.push({ cons: 'potion', n: 1 });
     for (const qk in p.quests) { const q = QUESTS[qk], st = p.quests[qk]; if (st.state === 'active' && q.kind === 'collect' && q.mob === m.type && st.count < q.n && Math.random() < q.chance) L.items.push({ quest: qk, name: q.item, n: 1 }); }
     return L;
   },
@@ -306,7 +381,7 @@ const Sim = {
     if (A.kind === 'revenge' && !this.buff(p, 'revengeok')) { this.msg('Revenge is usable just after you dodge, parry or block.', 'bad'); return; }
     if (A.kind === 'shieldslam' && !p.gear.shield) { this.msg('You need a shield equipped.', 'bad'); return; }
     if (A.kind === 'victory' && p.victoryT <= 0) { this.msg('Victory Rush is only usable after a kill.', 'bad'); return; }
-    const needsTarget = ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion'].includes(A.kind);
+    const needsTarget = ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion', 'taunt'].includes(A.kind);
     let t = p.target ? this.ent(p.target) : null; if (t && (t.kind !== 'mob' || t.state === 'dead')) t = null;
     if (needsTarget && !t) { t = this.nearestEnemy(p, A.kind === 'charge' ? A.range : 6); if (t) p.target = t.id; }
     if (needsTarget && !t) { this.msg('You have no target.', 'bad'); return; }
@@ -332,6 +407,7 @@ const Sim = {
       case 'fear': { const list = this.s.ents.filter(m => m.kind === 'mob' && m.state !== 'dead' && m.hp > 0 && m !== t && !m.elite && m.id !== p.target && dist(m, p) < A.radius).sort((a, b) => dist(a, p) - dist(b, p)).slice(0, 4);
         for (const m of list) { this.addBuff(m, 'fear'); if (m.state === 'idle') { m.state = 'chase'; m.target = p.id; } this.float(m.x, m.y - 0.8, 'Feared', '#d9b8ff'); }
         this.emit({ t: 'aoe', x: p.x, y: p.y, r: A.radius }); this.emit({ t: 'sfx', k: 'buff' }); if (!list.length) this.float(p.x, p.y - 1.2, 'No enemies to scare', '#d9b8ff'); break; }
+      case 'taunt': { t.tauntT = 3; t.target = p.id; if (t.state === 'idle') this.aggro(t, p); const top = Math.max(0, ...Object.values(t.threat || {})); t.threat[p.id] = top * 1.1 + 20; this.float(t.x, t.y - 0.8, 'Taunted', '#ffd27a'); p.auto = true; break; }
       case 'hamstring': this.hurt(p, t, this.weaponHit(p) * 0.35 + 4 + p.level, { melee: true }); if (t.hp > 0) { this.addBuff(t, 'hamstring'); this.float(t.x, t.y - 0.6, 'Hamstrung', '#cfd8ff'); } p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
       case 'cleave': { const dmg = this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level; const o = this.s.ents.find(m => m.kind === 'mob' && m !== t && m.state !== 'dead' && m.hp > 0 && dist(m, t) < 2.6);
         this.hurt(p, t, dmg, { melee: true }); if (o) this.hurt(p, o, dmg, { melee: true, sweep: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break; }
@@ -348,6 +424,7 @@ const Sim = {
     const p = this.player(); if (!e || p.dead) return;
     if (e.kind === 'mob' && e.state === 'dead') { if (e.loot) { if (dist(p, e) > 2.4) { p.goto = { id: e.id }; return; } this.lootNearby(p, 3.5); } return; }
     if (e.kind === 'mob') { p.target = e.id; p.auto = true; p.chase = e.id; return; }
+    if (e.kind === 'portal') { if (dist(p, e) > 2.6) { p.goto = { id: e.id }; return; } this.emit({ t: 'portal', id: e.id }); return; }
     if (e.kind === 'npc' || e.kind === 'node') { if (dist(p, e) > 2.4) { p.goto = { id: e.id }; return; }
       if (e.kind === 'npc') this.emit({ t: 'talk', npc: e.key }); else this.takeNode(e); }
   },
@@ -393,13 +470,14 @@ const Sim = {
   sellJunk() { const p = this.player(); let v = 0; p.bags.forEach((it, i) => { if (it && (it.junk || it.rarity === 0)) v += this.sell(i); }); return v; },
   learn(k) { const p = this.player(), A = ABILITIES[k]; if (p.level < A.lvl || p.gold < A.train || p.known.includes(k)) return false; p.gold -= A.train; p.known.push(k); for (const sp of p.specs) { const e = sp.bar.indexOf(null); if (e >= 0 && e < 5) sp.bar[e] = k; } this.msg(`You have learned ${A.name}.`, 'good'); return true; },
   rest() { const p = this.player(); p.hp = p.hpMax; p.res = 0; this.msg('You rest at the inn. Health restored and your progress is saved.', 'good'); },
-  release() { const p = this.player(); const [x, y] = this.townSpawn(); Object.assign(p, { dead: false, x, y, hp: Math.round(p.hpMax * 0.5), res: 0, target: null, auto: false, buffs: [] }); this.recalc(p); this.msg('You return to Brightwater, weakened but alive.', 'info'); },
+  release() { const p = this.player(); const [x, y] = this.townSpawn(); Object.assign(p, { dead: false, x, y, hp: Math.round(p.hpMax * 0.5), res: 0, target: null, auto: false, buffs: [] }); this.recalc(p); const Z = ZONES[this.s.zoneId]; this.msg(Z.dungeon ? 'You wake at the dungeon entrance, weakened but alive.' : `You return to ${AREAS[Z.town].name}, weakened but alive.`, 'info');
+    for (const e of this.s.ents) if (e.kind === 'ally') { e.dead = false; e.hp = Math.round(e.hpMax * 0.6); e.x = x + e.slot[0]; e.y = y + e.slot[1]; } for (const m of this.s.ents) if (m.kind === 'mob' && m.state === 'chase') this.evade(m); },
 
   // ---------- the tick
   update(dt) {
     const s = this.s, p = s.player; s.t += dt;
     if (p && !p.dead) this.updatePlayer(p, dt);
-    for (const e of s.ents) if (e.kind === 'mob') this.updateMob(e, dt);
+    for (const e of s.ents) if (e.kind === 'mob') this.updateMob(e, dt); else if (e.kind === 'ally') this.updateAlly(e, dt);
     for (const e of [...s.ents, p]) if (e && e.buffs && e.buffs.length) this.tickBuffs(e, dt);
   },
   tickBuffs(e, dt) {
@@ -458,13 +536,16 @@ const Sim = {
       if (m.wander) { if (dist(m, m.wander) < 0.3) { m.wander = null; m.moving = false; } else { const sp = m.buffs; m.buffs = [...sp, { k: 'slow', left: 1 }]; this.move(m, m.wander.x - m.x, m.wander.y - m.y, dt); m.buffs = sp; } }
       return;
     }
-    // chasing and fighting
-    const t = this.ent(m.target); if (!t || t.dead || t.hp <= 0) { this.evade(m); return; }
+    // chasing and fighting: attack whoever has the most threat (a taunt forces the choice for a few seconds)
+    m.tauntT = Math.max(0, (m.tauntT || 0) - dt); m.retT = (m.retT || 0) - dt;
+    let t = this.ent(m.target);
+    if (m.retT <= 0 || !t || t.dead || t.hp <= 0) { m.retT = 0.4; const pick = this.topThreat(m, t); if (pick && (m.tauntT <= 0 || !t || t.dead || t.hp <= 0)) { m.target = pick.id; t = pick; } }
+    if (!t || t.dead || t.hp <= 0) { this.evade(m); return; }
     if (dist(m, m.home) > LEASH) { this.evade(m); return; }
     const d = dist(m, t);
     if (d > MELEE * 0.85) this.seek(m, t.x, t.y, dt);
     else { m.moving = false; m.facing = t.x >= m.x ? 1 : -1;
-      if (m.swingT <= 0) { m.swingT = M.swing; let dmg = (M.dmg + M.dmgL * (m.level - 1)) * rnd(0.8, 1.2) * (m.elite && M.enrage && m.hp < m.hpMax * M.enrage ? 1.5 : 1);
+      if (m.swingT <= 0) { m.swingT = M.swing; let dmg = (M.dmg + M.dmgL * (m.level - 1)) * (m.dmgMult || 1) * rnd(0.8, 1.2) * (m.elite && M.enrage && m.hp < m.hpMax * M.enrage ? 1.5 : 1);
         const r = Math.random(), pl = t.kind === 'player' ? t : null, dg = pl ? pl.dodge : 0.05, pr = pl ? pl.parry : 0;
         if (r < 0.05) this.float(t.x, t.y, 'Miss', '#cfd8ff');
         else if (r < 0.05 + dg) { this.float(t.x, t.y, 'Dodge', '#cfd8ff'); if (pl) this.addBuff(pl, 'revengeok'); }
@@ -480,8 +561,8 @@ const Sim = {
     const p = this.player(); return JSON.stringify({ v: 1, p: { ...p, input: null, goto: null, chase: null, pending: null, charging: null, casting: null, target: null, auto: false, moving: false, path: null }, nextItem: NEXT_ITEM, savedAt: Date.now() });
   },
   load(json) {
-    const d = JSON.parse(json); this.newWorld(ZONES[d.p.zone] ? d.p.zone : 'thornvale'); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.autoRetaliate === undefined) p.autoRetaliate = true; if (p.autoLoot === undefined) p.autoLoot = true; if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
-    p.zone = this.s.zoneId; this.s.player = p; this.recalc(p); if (!Zone.walk(this.s.zone, p.x, p.y)) [p.x, p.y] = this.townSpawn(); return p;
+    const d = JSON.parse(json), zl = ZONES[d.p.zone] ? d.p.zone : 'thornvale'; this.newWorld(zl, { party: !!(ZONES[zl].dungeon && d.p.party) }); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.autoRetaliate === undefined) p.autoRetaliate = true; if (p.autoLoot === undefined) p.autoLoot = true; if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
+    p.zone = this.s.zoneId; this.s.player = p; this.recalc(p); if (!Zone.walk(this.s.zone, p.x, p.y)) [p.x, p.y] = this.townSpawn(); this.spawnParty(p); return p;
   },
 };
 const U3 = { clamp: (v, a, b) => Math.max(a, Math.min(b, v)) };

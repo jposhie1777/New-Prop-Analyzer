@@ -67,7 +67,7 @@ const Main = {
   },
   // abilities that need a target: use them at once on a good target, otherwise arm them and wait for a tap on an enemy
   armed: null,
-  needsTarget(k) { const A = ABILITIES[k]; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion'].includes(A.kind); },
+  needsTarget(k) { const A = ABILITIES[k]; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion', 'taunt'].includes(A.kind); },
   press(k) {
     const p = Sim.player(); if (!p || p.dead) return;
     if (this.armed === k) { this.disarm(); return; }
@@ -105,7 +105,7 @@ const Main = {
       <li><b>Recover:</b> eat Honey Bread out of combat, or rest at the inn. If you die, you return to Brightwater.</li><li><b>Grow:</b> earn XP from quests and kills, then learn new skills from Weaponmaster Bram.</li>
       <li><b>Talents (🌟):</b> from level 3 you earn a talent point each level. Weapons makes you a damage dealer, Bulwark a tank.</li>
       <li><b>Two setups:</b> keep a damage setup and a tank setup, each with its own talents, action bar and gear. Switch between them from the talent screen when out of combat.</li>
-      <li><b>Gear roles:</b> items are marked 🛡️ tank (Stamina, Dodge, Parry, Block) or ⚔️ damage (Strength, Crit, Hit, Haste). Quest rewards let you choose.</li></ul>`, 'wide');
+      <li><b>Dungeons (🏰 in your portrait menu):</b> walk into a cave entrance to go alone, or queue from anywhere for a group of five (tank, healer, three damage). The guide shows which dungeons suit your level. Bosses drop two rare items and can drop epics. In a group, the enemy list on the right shows who each enemy is attacking and your threat; as the tank, Taunt anything marked ⚠ loose.</li><li><b>Gear roles:</b> items are marked 🛡️ tank (Stamina, Dodge, Parry, Block) or ⚔️ damage (Strength, Crit, Hit, Haste). Quest rewards let you choose.</li></ul>`, 'wide');
   },
   arrange() {
     const p = Sim.player(); const opts = [...new Set([...p.known, ...Object.values(TREES).flatMap(t => t.talents.filter(x => x.ability && Sim.tal(p, x.id)).map(x => x.ability)), 'bread', 'potion'])];

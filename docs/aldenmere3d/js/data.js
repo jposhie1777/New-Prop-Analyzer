@@ -310,3 +310,79 @@ const BAG_UPGRADES = [
   { name: 'Frontier Rucksack', slots: 28, price: 400 }, { name: 'Skarnhide Haversack', slots: 32, price: 900 },
 ];
 ICON_ART.add('bag');
+
+// ===================== Dungeons =====================
+// Instanced caves: tougher monsters, two bosses each and much better loot. Entrances sit in the open zones.
+const CAVE = (fog, extra = {}) => ({ cave: true, grass: '#4d463e', dirt: '#584b3d', dead: '#463f37', road: '#5f5446', mountain: '#2d2924', leaf: '#4f8030', autumn: 0, snow: false, fog, skyTop: 0x050403, skyBot: fog, fogNear: 18, fogFar: 55, ...extra });
+Object.assign(ZONES, {
+  hideout: { name: 'Redcap Hideout', levels: '5–8', lv: [5, 8], dungeon: true, parent: 'thornvale', entrance: [104, 61], arrive: [14, 54], exitAt: [10, 51], spawn: [14, 54],
+    where: 'Thornvale · south-west of the Redcap Camp', bosses: ['skeev', 'varn'], blurb: 'The Redcaps hide their loot and their leader in the caves beneath their camp.',
+    links: [['h_entry', 'h_tunnels'], ['h_tunnels', 'h_store'], ['h_tunnels', 'h_barracks'], ['h_barracks', 'h_hall']], look: CAVE(0x1a130d) },
+  silkweb: { name: 'Silkweb Hollow', levels: '8–11', lv: [8, 11], dungeon: true, parent: 'thornvale', entrance: [67, 14], arrive: [12, 15], exitAt: [8, 11], spawn: [12, 15],
+    where: 'Thornvale · the north-east edge of the Silkwood', bosses: ['broodkeeper', 'arachnis'], blurb: 'A cave choked with webs, where the spiders of the Silkwood are born.',
+    links: [['s_entry', 's_nest'], ['s_nest', 's_larder'], ['s_nest', 's_deep'], ['s_deep', 's_throne']], look: CAVE(0x111611, { grass: '#4a4a40', mountain: '#272b24' }) },
+  stronghold: { name: 'Skarn Stronghold', levels: '13–16', lv: [13, 16], dungeon: true, parent: 'emberreach', entrance: [107, 92], arrive: [14, 32], exitAt: [10, 29], spawn: [14, 32],
+    where: 'Emberreach · south-east of the Skarn Warcamp', bosses: ['grok', 'zul'], blurb: 'The Skarn\'s fortress-cave, where their butcher and their high shaman rule.',
+    links: [['k_entry', 'k_yard'], ['k_yard', 'k_pens'], ['k_yard', 'k_shrine'], ['k_shrine', 'k_throne'], ['k_pens', 'k_throne']], look: CAVE(0x1d0f0a, { grass: '#544438', mountain: '#2e231d' }) },
+  sanctum: { name: 'The Ember Sanctum', levels: '18–20', lv: [18, 20], dungeon: true, parent: 'emberreach', entrance: [115, 33], arrive: [32, 54], exitAt: [32, 58], spawn: [32, 54],
+    where: 'Emberreach · east of the Ashen Rift', bosses: ['ashra', 'warden'], blurb: 'An ancient sanctum swallowed by the Rift. Its burning heart feeds the demons above.',
+    links: [['e_entry', 'e_hall'], ['e_hall', 'e_west'], ['e_hall', 'e_east'], ['e_west', 'e_heart'], ['e_east', 'e_heart']], look: CAVE(0x160d1d, { grass: '#463c4c', road: '#584a5e', mountain: '#241d2a' }) },
+});
+const DUNGEONS = Object.keys(ZONES).filter(k => ZONES[k].dungeon);
+Object.assign(AREAS, {
+  h_entry: { zone: 'hideout', name: 'Smugglers\' Tunnel', x: 12, y: 52, r: 5 },
+  h_tunnels: { zone: 'hideout', name: 'The Tunnels', x: 26, y: 44, r: 6, spawns: [['thug', 3, 5, 6], ['cutter', 2, 5, 6]] },
+  h_store: { zone: 'hideout', name: 'Stolen Stores', x: 44, y: 50, r: 6, spawns: [['cutter', 2, 6, 7], ['enforcer', 1, 6, 6]], boss: ['skeev', 7, 47, 52] },
+  h_barracks: { zone: 'hideout', name: 'Barracks', x: 28, y: 24, r: 7, spawns: [['thug', 3, 6, 7], ['enforcer', 2, 6, 7]] },
+  h_hall: { zone: 'hideout', name: 'Varn\'s Hall', x: 46, y: 16, r: 7, spawns: [['enforcer', 2, 7, 8]], boss: ['varn', 8, 48, 13] },
+  s_entry: { zone: 'silkweb', name: 'Webbed Mouth', x: 10, y: 12, r: 5 },
+  s_nest: { zone: 'silkweb', name: 'The Nest', x: 24, y: 22, r: 7, spawns: [['spider', 4, 8, 9], ['webspinner', 2, 8, 9]] },
+  s_larder: { zone: 'silkweb', name: 'The Larder', x: 44, y: 16, r: 6, spawns: [['spider', 3, 9, 10]], boss: ['broodkeeper', 10, 47, 13] },
+  s_deep: { zone: 'silkweb', name: 'Silken Deep', x: 26, y: 44, r: 7, spawns: [['webspinner', 3, 9, 10], ['spider', 2, 10, 10]] },
+  s_throne: { zone: 'silkweb', name: 'Queen\'s Lair', x: 48, y: 48, r: 8, spawns: [['webspinner', 2, 10, 11]], boss: ['arachnis', 11, 51, 51] },
+  k_entry: { zone: 'stronghold', name: 'Back Gate', x: 12, y: 30, r: 5 },
+  k_yard: { zone: 'stronghold', name: 'War Yard', x: 28, y: 30, r: 7, spawns: [['raider', 3, 13, 14], ['skullsplitter', 2, 13, 14]] },
+  k_pens: { zone: 'stronghold', name: 'The Pens', x: 28, y: 50, r: 6, spawns: [['skarnbrute', 2, 14, 14], ['raider', 2, 14, 14]], boss: ['grok', 15, 30, 53] },
+  k_shrine: { zone: 'stronghold', name: 'Fire Shrine', x: 46, y: 18, r: 6, spawns: [['shaman', 3, 14, 15]] },
+  k_throne: { zone: 'stronghold', name: 'Zul\'s Sanctum', x: 50, y: 40, r: 8, spawns: [['skarnbrute', 2, 15, 15], ['shaman', 1, 15, 15]], boss: ['zul', 16, 52, 42] },
+  e_entry: { zone: 'sanctum', name: 'Rift Gate', x: 32, y: 56, r: 5 },
+  e_hall: { zone: 'sanctum', name: 'Hall of Embers', x: 32, y: 40, r: 7, spawns: [['fiend', 3, 18, 19], ['shade', 2, 18, 18]] },
+  e_west: { zone: 'sanctum', name: 'Void Gallery', x: 14, y: 26, r: 6, spawns: [['voidling', 3, 18, 19], ['wailer', 2, 18, 19]], boss: ['ashra', 19, 12, 22] },
+  e_east: { zone: 'sanctum', name: 'Burning Cloister', x: 50, y: 26, r: 6, spawns: [['fiend', 3, 19, 19], ['voidling', 2, 19, 19]] },
+  e_heart: { zone: 'sanctum', name: 'Heart of the Sanctum', x: 32, y: 12, r: 8, spawns: [['fiend', 2, 19, 20]], boss: ['warden', 20, 32, 9] },
+});
+Object.assign(MOBS, {
+  enforcer: { name: 'Redcap Enforcer', art: 'units/berserker.webp', h: 2.2, hp: 70, hpL: 22, dmg: 6, dmgL: 2.1, speed: 3.8, aggro: 7, swing: 2.2, loot: 'humanoid' },
+  skeev: { name: 'Quartermaster Skeev', art: 'units/duelist.webp', h: 2.2, hp: 150, hpL: 36, dmg: 7, dmgL: 2.4, speed: 4.0, aggro: 8, swing: 1.9, loot: 'humanoid', elite: true },
+  varn: { name: 'Brigand Lord Varn', art: 'units/enforcer.webp', h: 2.6, hp: 190, hpL: 42, dmg: 8.5, dmgL: 2.8, speed: 3.8, aggro: 8, swing: 2.2, loot: 'humanoid', elite: true, enrage: 0.3 },
+  webspinner: { name: 'Webspinner', art: 'units/drider.webp', h: 1.6, hp: 55, hpL: 19, dmg: 5.5, dmgL: 2.1, speed: 4.0, aggro: 7, swing: 2.0, loot: 'spider', poison: 0.3 },
+  broodkeeper: { name: 'The Broodkeeper', art: 'units/spider.webp', h: 2.8, hp: 200, hpL: 42, dmg: 8.5, dmgL: 2.8, speed: 3.6, aggro: 8, swing: 2.2, loot: 'spider', elite: true, poison: 0.4 },
+  arachnis: { name: 'Queen Arachnis', art: 'units/drider.webp', h: 3.4, hp: 240, hpL: 48, dmg: 9.5, dmgL: 3, speed: 3.4, aggro: 9, swing: 2.2, loot: 'spider', elite: true, poison: 0.45, webber: true },
+  skarnbrute: { name: 'Skarn Brute', art: 'units/trollwarrior.webp', h: 2.4, hp: 75, hpL: 24, dmg: 6.5, dmgL: 2.3, speed: 3.6, aggro: 7, swing: 2.4, loot: 'orc' },
+  grok: { name: 'Butcher Grok', art: 'units/greattroll.webp', h: 3.2, hp: 230, hpL: 48, dmg: 10, dmgL: 3.2, speed: 3.6, aggro: 9, swing: 2.4, loot: 'orc', elite: true, enrage: 0.3 },
+  zul: { name: 'High Shaman Zul', art: 'units/shaman.webp', h: 2.8, hp: 210, hpL: 46, dmg: 10.5, dmgL: 3.3, speed: 3.6, aggro: 9, swing: 2.4, loot: 'orc', elite: true },
+  ashra: { name: 'Voidcaller Ashra', art: 'units/darksorcerer.webp', h: 3.0, hp: 260, hpL: 52, dmg: 11, dmgL: 3.4, speed: 3.6, aggro: 9, swing: 2.2, loot: 'demon', elite: true },
+  warden: { name: 'The Infernal Warden', art: 'units/inferno.webp', h: 3.8, hp: 330, hpL: 62, dmg: 12.5, dmgL: 3.7, speed: 3.4, aggro: 10, swing: 2.5, loot: 'demon', elite: true, enrage: 0.3 },
+});
+Object.assign(QUESTS, {
+  q40: { name: 'Varn\'s Hideout', giver: 'tamsin', turnin: 'tamsin', lvl: 6, xp: 1400, gold: 60, kind: 'kill', mob: 'varn', n: 1, req: ['q5'], reward: 'chest',
+    text: 'The Redcaps answer to Brigand Lord Varn, who hides in caves beneath their camp. Go in, cut through his men, and end him. Bring friends if you have any. You do not.', done: 'Varn is finished? The Redcaps are leaderless. Outstanding.' },
+  q41: { name: 'Queen of the Silkweb', giver: 'maren', turnin: 'maren', lvl: 9, xp: 2600, gold: 90, kind: 'kill', mob: 'arachnis', n: 1, req: ['q8'], reward: 'weapon',
+    text: 'The spiders keep coming because their queen still breeds in Silkweb Hollow, a cave at the edge of the Silkwood. Kill Queen Arachnis.', done: 'The Silkwood will grow quiet now. Thank you, warrior.' },
+  q42: { name: 'Storm the Stronghold', giver: 'vorna', turnin: 'vorna', lvl: 14, xp: 5600, gold: 200, kind: 'kill', mob: 'zul', n: 1, req: ['q23'], reward: 'shield',
+    text: 'Behind the warcamp the Skarn dug a stronghold into the rock. Their High Shaman Zul blesses every raid from inside. Break in and kill him.', done: 'Zul dead and the stronghold broken. You are a terror, warrior.' },
+  q43: { name: 'The Ember Sanctum', giver: 'elric', turnin: 'elric', lvl: 18, xp: 9000, gold: 350, kind: 'kill', mob: 'warden', n: 1, req: ['q31'], reward: 'chest',
+    text: 'Beneath the Rift lies the Ember Sanctum. Its Infernal Warden keeps the Rift burning. Descend and destroy it, and the Rift will finally close.', done: 'I felt it die. The Rift is cooling. The Dawn is with you.' },
+});
+// party members for dungeon groups (the Dungeon Finder fills the four other spots)
+const ALLY_KIT = {
+  guardian: { role: 'tank', title: 'Guardian', art: 'heroes/iron_2.webp', portrait: 'portraits/hero_iron_2.webp', hp0: 70, hpL: 58, dmg0: 5, dmgL: 2, swing: 2.0 },
+  cleric: { role: 'healer', title: 'Cleric', art: 'heroes/dawn_2.webp', portrait: 'portraits/hero_dawn_2.webp', hp0: 45, hpL: 32, heal0: 12, healL: 5 },
+  ranger: { role: 'dps', title: 'Ranger', art: 'heroes/sylvan_0.webp', portrait: 'portraits/hero_sylvan_0.webp', hp0: 45, hpL: 33, dmg0: 8, dmgL: 3, swing: 2.0, ranged: true },
+  rogue: { role: 'dps', title: 'Rogue', art: 'heroes/dune_2.webp', portrait: 'portraits/hero_dune_2.webp', hp0: 48, hpL: 35, dmg0: 6, dmgL: 2.4, swing: 1.6 },
+  mage: { role: 'dps', title: 'Mage', art: 'heroes/grave_0.webp', portrait: 'portraits/hero_grave_0.webp', hp0: 42, hpL: 30, dmg0: 9, dmgL: 3.3, swing: 2.2, ranged: true },
+};
+const ALLY_NAMES = { guardian: ['Brannoc', 'Hilde', 'Torvald', 'Maeve'], cleric: ['Sister Ilse', 'Father Oren', 'Lumi', 'Brother Ash'], ranger: ['Kael', 'Sylas', 'Faye', 'Rook'], rogue: ['Nix', 'Vesper', 'Dara', 'Quill'], mage: ['Corvin', 'Elowen', 'Thane', 'Isolde'] };
+const ROLE_ICON = { tank: '🛡️', healer: '✚', dps: '⚔️' };
+Object.assign(ABILITIES, { taunt: { name: 'Taunt', icon: '😤', lvl: 3, cost: 0, cd: 8, range: 10, kind: 'taunt', offGcd: true, train: 30, desc: 'Force an enemy to attack you for 3 seconds and put you at the top of its threat. For holding enemies off your group.' } });
+ICON_ART.add('taunt');

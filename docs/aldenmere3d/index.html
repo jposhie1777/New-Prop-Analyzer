@@ -117,6 +117,26 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .bag .aic { width: 78%; height: 78%; border-radius: 8px; margin: auto; }
 .tiphead { display: flex; gap: 12px; align-items: center; margin-bottom: 4px; } .tiphead .aic.big { width: 56px; height: 56px; border-radius: 12px; border: 1px solid rgba(232,182,90,.6); flex: none; } .tiphead b { font-size: 16px; }
 .hide { display: none !important; }
+.partyf { position: absolute; left: calc(var(--safe-l) + 8px); top: calc(var(--safe-t) + 196px); display: flex; flex-direction: column; gap: 3px; pointer-events: none !important; width: 132px; }
+.partyf .ph { font-size: 10px; font-weight: 800; color: #cfe6ff; text-shadow: 0 1px 2px #000; }
+.pm.c { flex-wrap: nowrap; padding: 2px 6px; gap: 5px; } .pm.c .pn { flex: 0 0 52px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pm.c .pb { flex: 1; flex-basis: auto; height: 6px; } .pm.c .ri { width: 14px; font-size: 11px; }
+.pm { display: flex; align-items: center; gap: 6px; background: rgba(18,15,12,.72); border: 1px solid rgba(111,184,255,.35); border-radius: 9px; padding: 3px 6px; font-size: 11px; position: relative; flex-wrap: wrap; }
+.pm .ri { font-style: normal; width: 18px; text-align: center; } .pm .pn { flex: 1; font-weight: 700; color: #cfe6ff; line-height: 1.1; } .pm .pn small { display: block; font-weight: 400; color: #9fb3c8; font-size: 10px; }
+.pm .pb { flex-basis: 100%; height: 5px; background: rgba(0,0,0,.55); border-radius: 3px; overflow: hidden; } .pm .pb i { display: block; height: 100%; background: linear-gradient(#5fd35a, #2f9a33); }
+.pm.low { border-color: #ff5a4a; animation: lowpulse 0.8s infinite alternate; } .pm.low .pb i { background: linear-gradient(#ff7a5a, #c22); } .pm.dead { opacity: .45; } .pm.you { border-color: rgba(255,215,106,.5); }
+@keyframes lowpulse { from { box-shadow: 0 0 0 rgba(255,60,40,0); } to { box-shadow: 0 0 10px rgba(255,60,40,.8); } }
+.elist { position: absolute; right: calc(var(--safe-r) + 8px); bottom: calc(var(--safe-b) + 150px); width: 178px; display: flex; flex-direction: column; gap: 4px; }
+.elist .eh { font-size: 11px; font-weight: 800; color: #ffb0a0; text-shadow: 0 1px 2px #000; } .elist .eh small { font-weight: 400; color: #cbb; margin-left: 6px; }
+.er { pointer-events: auto; text-align: left; background: rgba(18,15,12,.8); border: 1px solid rgba(255,255,255,.14); border-radius: 9px; padding: 4px 7px; color: #fff; display: flex; flex-direction: column; gap: 2px; }
+.er.on { border-color: #ffd23a; box-shadow: 0 0 0 1px #ffd23a inset; } .er.loose { border-color: #ff4a3a; background: rgba(60,12,8,.85); }
+.er .en { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .er .eb { height: 6px; background: rgba(0,0,0,.6); border-radius: 3px; overflow: hidden; } .er .eb i { display: block; height: 100%; background: #e0453a; } .er .eb.el i { background: #ff9a3a; }
+.er .et { font-size: 10px; color: #cbb8a8; } .er .et .you { color: #ffd23a; font-style: normal; font-weight: 800; } .er .et .hot { color: #ff6a5a; font-weight: 800; }
+.dlist { display: flex; flex-direction: column; gap: 10px; } .dg { border: 1px solid; border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,.03); } .dgh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .dgh b { font-size: 16px; } .dlv { font-weight: 800; }
+.dg p { margin: 6px 0; font-size: 13px; } .dg .acts { flex-wrap: wrap; } .grp { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; } .grp .pm { padding: 6px 8px; font-size: 13px; }
+.lbar.q { height: 8px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; margin: 10px 0; } .lbar.q i { display: block; height: 100%; width: 40%; background: #e8c46a; animation: qslide 1.1s ease-in-out infinite; }
+@keyframes qslide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+.from { display: block; color: #c9a7ff; } .key .sw.dng { background: #b07cff; border-radius: 50%; }
+
 .bagh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .bagh small { flex: 1; } .btn.sm { padding: 6px 12px; min-height: 34px; font-size: 13px; }
 .vbuy { display: flex; align-items: center; gap: 10px; text-align: left; } .vbuy .vic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; font-size: 26px; } .vbuy .vic .aic { border-radius: 9px; } .vbuy > span:nth-child(2) { flex: 1; } .vbuy small { display: block; }
 .itempop-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; padding: 0 12px calc(var(--safe-b) + 18px); animation: fadein .15s ease-out; }
@@ -145,17 +165,18 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .load3d .lbar { width: 240px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; margin: 0 auto 8px; } .load3d .lbar i { display: block; height: 100%; width: 0; background: #e8c46a; }
 .tg.wait .mk { color: #b9b9b9; text-shadow: 0 0 6px #000, 0 2px 2px #222; }
 .tg.train .mk { font-size: 24px; filter: drop-shadow(0 0 6px rgba(120, 200, 255, .95)); }
+.tg .hb.ally i { background: #5fd35a; }
 </style>
 </head>
 <body>
 <div id="title"></div>
 <div id="game" hidden><canvas id="world"></canvas><div id="hud"></div><div id="joy" hidden><i></i></div></div>
-<script src="js/data.js?v=1796230231"></script>
-<script src="js/world.js?v=1796230231"></script>
-<script src="js/sim.js?v=1796230231"></script>
+<script src="js/data.js?v=1796232034"></script>
+<script src="js/world.js?v=1796232034"></script>
+<script src="js/sim.js?v=1796232034"></script>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
-<script type="module" src="js/render3d.js?v=1796230231"></script>
-<script src="js/ui.js?v=1796230231"></script>
-<script src="js/main.js?v=1796230231"></script>
+<script type="module" src="js/render3d.js?v=1796232034"></script>
+<script src="js/ui.js?v=1796232034"></script>
+<script src="js/main.js?v=1796232034"></script>
 </body>
 </html>

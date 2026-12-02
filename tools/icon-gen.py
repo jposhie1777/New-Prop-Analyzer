@@ -58,6 +58,7 @@ ICONS = {
     'frenzy': 'an inferno of red and orange flames shaped like a roaring warrior head, endless fury',
     'intimidate': 'a terrifying roaring warrior with glowing eyes, enemies fleeing in fear, dark purple fear shockwave',
     'bag': 'a sturdy leather adventurer backpack with buckles and a rolled blanket, softly lit, on a plain calm dark background with a gentle vignette, no busy background',
+    'taunt': 'a defiant warrior pointing a sword at a snarling monster, glowing red target mark above the monster, challenging shout',
     # items on the bar
     'potion': 'a single glass flask of red healing potion with a cork, softly lit, on a plain calm dark brown leather background with a gentle vignette, no flames, no swirls, no busy background',
     'bread': 'a single round loaf of honey-glazed bread with a little honey, softly lit, on a plain calm dark brown wooden background with a gentle vignette, no glow, no rays, no busy background',

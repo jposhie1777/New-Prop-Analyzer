@@ -9,7 +9,7 @@ const UI = {
       <div class="uf me" id="meframe" role="button" aria-label="Open menu"><b class="dot" id="taldot" hidden></b><span class="mehint">☰</span><div class="pt" id="mepic"></div><div class="bars"><span class="nm" id="mename"></span><div class="bar hp"><i id="mehp"></i><span id="mehpt"></span></div><div class="bar rage"><i id="merage"></i></div><div class="buffs" id="mebuffs"></div></div></div>
       <div class="uf tg" id="tgframe" hidden><div class="pt" id="tgpic"></div><div class="bars"><span class="nm" id="tgname"></span><div class="bar ehp"><i id="tghp"></i><span id="tghpt"></span></div><div class="buffs" id="tgbuffs"></div></div></div>
       <div class="mini" id="minibtn"><canvas id="mini" width="200" height="200"></canvas></div><div class="zoom"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">－</button></div>
-      <div class="qtrack" id="qtrack"></div>
+      <div class="qtrack" id="qtrack"></div><div class="partyf" id="partyf"></div><div class="elist" id="elist"></div>
 
       <div class="abar" id="abar"></div><div class="castbar" id="castbar" hidden><i></i><span></span></div><div class="hint" id="hint" hidden></div>
       <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
@@ -24,7 +24,7 @@ const UI = {
   // a small painted overview of the zone for the minimap and world map
   renderMiniBase() {
     const z = Sim.s.zone, c = document.createElement('canvas'); c.width = z.W; c.height = z.H; const x = c.getContext('2d'); const img = x.createImageData(z.W, z.H);
-    const col = Sim.s.zoneId === 'emberreach' ? { grass: [132, 138, 70], dirt: [146, 112, 74], dead: [92, 86, 74], ash: [92, 88, 82], rift: [86, 58, 112] } : { grass: [86, 128, 58], dirt: [138, 118, 78], dead: [80, 78, 72] };
+    const col = ZONES[Sim.s.zoneId].dungeon ? { grass: [86, 80, 70], dirt: [100, 88, 72], dead: [80, 74, 66] } : Sim.s.zoneId === 'emberreach' ? { grass: [132, 138, 70], dirt: [146, 112, 74], dead: [92, 86, 74], ash: [92, 88, 82], rift: [86, 58, 112] } : { grass: [86, 128, 58], dirt: [138, 118, 78], dead: [80, 78, 72] };
     for (let i = 0; i < z.W * z.H; i++) { let c3 = col[z.terr[i]] || col.grass; const o = z.obs[i];
       if (z.road[i]) c3 = [176, 150, 105]; if (o === OB.TREE) c3 = [44, 78, 36]; if (o === OB.MOUNTAIN) c3 = [110, 104, 98]; if (o === OB.WATER) c3 = [52, 104, 150]; if (o === OB.BUILDING) c3 = [220, 200, 160];
       img.data.set([...c3, 255], i * 4); }
@@ -42,7 +42,7 @@ const UI = {
   newSkills(p) { return Object.keys(ABILITIES).filter(a => ABILITIES[a].lvl <= p.level && ABILITIES[a].train !== undefined && !p.known.includes(a)); },
   // ---------- per-frame refresh (cheap DOM updates)
   update() {
-    const p = Sim.player(); if (!p) return;
+    const p = Sim.player(); if (!p) return; this.renderCombatLists(p);
     $('#mepic').style.backgroundImage = `url(${ART}${CLASSES[p.cls].portrait})`;
     $('#mename').textContent = `${p.name} · Lv ${p.level}`;
     $('#mehp').style.width = (p.hp / p.hpMax * 100) + '%'; $('#mehpt').textContent = `${Math.round(p.hp)} / ${p.hpMax}`;
@@ -108,6 +108,7 @@ const UI = {
     const k = 100 / R, k2 = () => k, dot = (e, col, r) => { const dx = (e.x - p.x) * k + 100, dy = (e.y - p.y) * k + 100; x.fillStyle = col; x.beginPath(); x.arc(dx, dy, r, 0, 7); x.fill(); };
     for (const e of Sim.s.ents) { if (Math.abs(e.x - p.x) > R || Math.abs(e.y - p.y) > R) continue;
       if (e.kind === 'mob' && e.state !== 'dead') dot(e, e.elite ? '#ff9a3a' : '#ff5a4a', 3.5);
+      if (e.kind === 'portal') dot(e, '#b07cff', 6); if (e.kind === 'ally') dot(e, e.dead ? '#777' : '#6fb8ff', 4);
       if (e.kind === 'npc') { const mk = this.npcMark(e.key); dot(e, mk === '!' || mk === '?' ? '#ffd23a' : mk === '📖' ? '#7fd0ff' : '#9cff9c', mk ? 5 : 3.5); } }
     const act = this.activeQuests(p); const fk = act.includes(this.focus) ? this.focus : act[0];
     for (const k of act) { const g = this.questGoal(k); if (!g) continue; const gx = (g.x - p.x) * k2(), gy = (g.y - p.y) * k2();
@@ -118,7 +119,25 @@ const UI = {
     x.fillStyle = '#ffe28a'; x.strokeStyle = '#2a1a00'; x.lineWidth = 2; x.beginPath(); x.moveTo(100, 92); x.lineTo(106, 106); x.lineTo(94, 106); x.closePath(); x.fill(); x.stroke();
   },
   // ---------- messages
+  // party frames (left) and the list of enemies fighting you (right): who they attack, their health, your threat
+  renderCombatLists(p) {
+    const allies = Sim.s.ents.filter(e => e.kind === 'ally');
+    const ph = allies.map(a => `<div class="pm c${a.dead ? ' dead' : a.hp < a.hpMax * 0.35 ? ' low' : ''}"><i class="ri">${ROLE_ICON[a.role]}</i><span class="pn">${esc(a.name)}</span><b class="pb"><i style="width:${a.dead ? 0 : Math.round(a.hp / a.hpMax * 25) * 4}%"></i></b></div>`).join('');
+    const head = allies.length ? `<div class="ph">Party · you are ${p.partyRole === 'tank' ? '🛡️ tank' : '⚔️ damage'}</div>` : '';
+    if (ph + head !== this._ph) { this._ph = ph + head; $('#partyf').innerHTML = head + ph; }
+    const party = Sim.partyAlive(), ids = new Set(party.map(e => e.id));
+    const foes = Sim.s.ents.filter(m => m.kind === 'mob' && m.state === 'chase' && m.hp > 0 && ids.has(m.target) && Math.hypot(m.x - p.x, m.y - p.y) < 25).sort((a, b) => a.id - b.id).slice(0, 6);
+    const tank = p.partyRole === 'tank';
+    const eh = foes.map(m => { const on = Sim.ent(m.target), th = m.threat || {}, top = Math.max(1, ...Object.values(th)), mine = Math.round((th[p.id] || 0) / top * 100);
+      const who = on === p ? '<em class="you">YOU</em>' : on ? `${ROLE_ICON[on.role] || ''} ${esc(on.name)}` : '';
+      const loose = tank && on && on !== p, warn = !tank && on !== p && mine >= 90 && allies.length;
+      return `<button class="er${m.id === p.target ? ' on' : ''}${loose ? ' loose' : ''}" data-e="${m.id}"><span class="en"><b style="color:${R2.conColor(m.level - p.level)}">${m.level}</b> ${esc(MOBS[m.type].name)}</span><b class="eb${m.elite ? ' el' : ''}"><i style="width:${m.hp / m.hpMax * 100}%"></i></b><span class="et">${loose ? '⚠ loose · ' : ''}${who}${allies.length && on !== p ? ` · <span class="${warn ? 'hot' : ''}">your threat ${mine}%</span>` : ''}</span></button>`; }).join('');
+    const sig = eh.replace(/width:[\d.]+%/g, w => 'width:' + Math.round(parseFloat(w.slice(6)) / 4) * 4 + '%');
+    if (sig !== this._eh) { this._eh = sig; const el = $('#elist'); el.innerHTML = foes.length ? `<div class="eh">Enemies ${foes.length > 1 ? `(${foes.length})` : ''}<small>${tank ? 'keep them on you' : 'tap to switch target'}</small></div>${eh}` : '';
+      el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const m = Sim.ent(+b.dataset.e); if (m && m.hp > 0) { if (Main.armed) { const k = Main.armed; Main.disarm(); p.target = m.id; Sim.use(k); } else Sim.interact(m); this._eh = null; } }); }
+  },
   onEvent(ev) {
+    if (ev.t === 'portal') { const e = Sim.ent(ev.id); if (e) this.portal(e); }
     if (ev.t === 'msg') this.log(ev.text, ev.kind);
     if (ev.t === 'area') this.banner(ev.name, ev.first);
     if (ev.t === 'level') { this.banner(`Level ${ev.level}!`, true); Snd.play('level'); }
@@ -181,12 +200,13 @@ const UI = {
   itemIcon(it) { return it.cons ? this.ico(it.cons, CONSUMABLES[it.cons].icon) : it.junk ? '🦴' : SLOT_ICON[it.slot]; },
   itemTip(it, cmp) {
     if (it.cons) return `<b>${CONSUMABLES[it.cons].name}</b><br><small>${CONSUMABLES[it.cons].desc}</small>`;
+    const fromLine = it.from ? `<small class="from">🏰 Dungeon loot · ${esc(it.from)}</small>` : '';
     if (it.junk) return `<b style="color:#9d9d9d">${esc(it.name)}</b><br><small>Sells for ${it.value}g</small>`;
     const pc = k => PCT_STATS.includes(k) ? '%' : '';
     const keys = [...new Set([...Object.keys(it.stats), ...(cmp ? Object.keys(cmp.stats || {}) : [])])];
     const line = k => { const v = it.stats[k] || 0, d = cmp ? v - ((cmp.stats || {})[k] || 0) : 0; if (!v && !d) return ''; return `<span>${v ? `+${v}${pc(k)} ${STAT_NAME[k]}` : `<span class="muted">${STAT_NAME[k]}</span>`}${cmp && d ? ` <em class="${d > 0 ? 'up' : 'dn'}">(${d > 0 ? '+' : ''}${d}${pc(k)})</em>` : ''}</span>`; };
     const role = it.role ? `<span class="role" style="color:${ROLE[it.role].color}">${ROLE[it.role].icon} ${ROLE[it.role].name} gear</span>` : '';
-    return `<b style="color:${RARITY[it.rarity].color}">${esc(it.name)}</b><br><small>${SLOT_NAME[it.slot]}${it.twoHand ? ' · Two-handed' : ''} · item level ${it.ilvl}</small>${role}
+    return `<b style="color:${RARITY[it.rarity].color}">${esc(it.name)}</b><br><small>${SLOT_NAME[it.slot]}${it.twoHand ? ' · Two-handed' : ''} · item level ${it.ilvl}</small>${role}${fromLine}
       ${it.dmg ? `<span>${it.dmg[0]}–${it.dmg[1]} damage · speed ${it.speed.toFixed(1)}${cmp && cmp.dmg ? ` <em class="${(it.dmg[0] + it.dmg[1]) / it.speed > (cmp.dmg[0] + cmp.dmg[1]) / cmp.speed ? 'up' : 'dn'}">(${(((it.dmg[0] + it.dmg[1]) / 2 / it.speed) - ((cmp.dmg[0] + cmp.dmg[1]) / 2 / cmp.speed)).toFixed(1)} dps)</em>` : ''}</span>` : ''}
       ${keys.map(line).join('')}<small class="muted">Sells for ${it.value}g</small>`;
   },
@@ -237,6 +257,44 @@ const UI = {
     w.querySelector('[data-reset]').onclick = () => { Sim.resetTalents(); Main.save(); this.trainer(); };
     w.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { if (Sim.learn(b.dataset.l)) { Snd.play('level'); Main.save(); this.trainer(); } });
   },
+  // how a dungeon's level range compares to you
+  dungeonFit(D, lvl) { const [lo, hi] = D.lv; return lvl < lo - 2 ? { t: 'Too dangerous', c: '#ff3b3b' } : lvl < lo ? { t: 'Hard for you', c: '#ff8c2a' } : lvl <= hi ? { t: 'Right for your level', c: '#ffe14a' } : lvl <= hi + 3 ? { t: 'Easy', c: '#42d442' } : { t: 'Trivial', c: '#a0a0a0' }; },
+  dungeonGuide() {
+    const p = Sim.player(), inside = ZONES[Sim.s.zoneId].dungeon;
+    const w = this.panel(`<h2>🏰 Dungeons <small class="muted">you are level ${p.level}</small></h2>
+      <p class="muted">Walk in through the cave entrance to go alone (tuned for one), or queue from anywhere for a group of five: you, plus a tank, a healer and damage dealers to fill the other spots. Bosses always drop two rare pieces and can drop epics.</p>
+      <div class="dlist">${DUNGEONS.map(k => { const D = ZONES[k], f = this.dungeonFit(D, p.level);
+        return `<div class="dg" style="border-color:${f.c}"><div class="dgh"><b>${esc(D.name)}</b><span class="dlv" style="color:${f.c}">Lv ${D.levels}</span></div><small class="fit" style="color:${f.c}">● ${f.t}</small>
+          <p>${esc(D.blurb)}</p><small class="muted">📍 ${esc(D.where)}<br>👑 Bosses: ${D.bosses.map(b => esc(MOBS[b].name)).join(', ')}</small>
+          <div class="acts">${inside ? '' : `<button class="btn primary" data-q="${k}" data-r="tank">🛡️ Queue as tank</button><button class="btn primary" data-q="${k}" data-r="dps">⚔️ Queue as damage</button>`}${D.parent === Sim.s.zoneId && !inside ? `<button class="btn" data-show="${k}">🗺️ Show entrance</button>` : ''}</div></div>`; }).join('')}</div>
+      ${inside ? '<div class="acts"><button class="btn" data-leave>🚪 Leave this dungeon</button></div>' : ''}`, 'wide');
+    w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => this.queue(b.dataset.q, b.dataset.r));
+    w.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { this.mapFocusPortal = b.dataset.show; this.worldMap(); });
+    const lv = w.querySelector('[data-leave]'); if (lv) lv.onclick = () => { this.close(); Sim.leaveDungeon(); Main.save(); };
+  },
+  queue(k, role) {
+    const p = Sim.player(), D = ZONES[k]; if (p.dead) return;
+    if (p.level < D.lv[0] - 2 && !confirm(`${D.name} is for levels ${D.levels}. You are level ${p.level}. Queue anyway?`)) return;
+    const w = this.panel(`<h2>🔎 Looking for group</h2><p>${esc(D.name)} · ${role === 'tank' ? '🛡️ Tank' : '⚔️ Damage'}</p><div class="lbar q"><i></i></div><p class="muted">Finding a tank, a healer and damage dealers…</p>`, 'talk');
+    setTimeout(() => { if (!this.cur || this.cur !== w) return;
+      const party = Sim.makeParty(role); this._pendingParty = party;
+      const w2 = this.panel(`<h2>✅ Group found!</h2><p><b>${esc(D.name)}</b> <span class="muted">levels ${D.levels}</span></p>
+        <div class="grp"><div class="pm you"><i class="ri">${ROLE_ICON[role]}</i><span class="pn">You<small>${role === 'tank' ? 'Tank' : 'Damage'}</small></span></div>${party.map(m => `<div class="pm"><i class="ri">${ROLE_ICON[ALLY_KIT[m.kit].role]}</i><span class="pn">${esc(m.name)}<small>${ALLY_KIT[m.kit].title}</small></span></div>`).join('')}</div>
+        <p class="muted">${role === 'tank' ? 'You are the tank: pull carefully, use Taunt, and keep enemies off your healer.' : 'Let your tank engage first, and watch your threat in the enemy list.'}</p>
+        <div class="acts"><button class="btn primary" data-go>Enter dungeon</button><button class="btn" data-no>Leave queue</button></div>`, 'talk');
+      w2.querySelector('[data-go]').onclick = () => { this.close(); Sim.travel(k, { party: true, role, members: party }); Main.save(); };
+      w2.querySelector('[data-no]').onclick = () => this.close(); }, 2200);
+  },
+  portal(e) {
+    const p = Sim.player();
+    if (e.exit) { const w = this.panel(`<h2>🚪 Leave ${esc(ZONES[Sim.s.zoneId].name)}?</h2><p class="muted">${p.returnTo ? 'You will return to where you were.' : 'You will step out of the cave.'}${p.party ? ' Your group will disband.' : ''}</p><div class="acts"><button class="btn primary" data-go>Leave</button><button class="btn" data-no>Stay</button></div>`, 'talk');
+      w.querySelector('[data-go]').onclick = () => { this.close(); Sim.leaveDungeon(); Main.save(); }; w.querySelector('[data-no]').onclick = () => this.close(); return; }
+    const D = ZONES[e.dest], f = this.dungeonFit(D, p.level);
+    const w = this.panel(`<h2>🏰 ${esc(D.name)}</h2><p><b style="color:${f.c}">Levels ${D.levels} · ${f.t}</b></p><p>${esc(D.blurb)}</p><small class="muted">👑 Bosses: ${D.bosses.map(b => esc(MOBS[b].name)).join(', ')}</small>
+      <div class="acts"><button class="btn primary" data-solo>Enter alone</button><button class="btn" data-grp>Queue for a group</button></div>`, 'talk');
+    w.querySelector('[data-solo]').onclick = () => { this.close(); Sim.travel(e.dest); Main.save(); };
+    w.querySelector('[data-grp]').onclick = () => this.dungeonGuide();
+  },
   playerMenu() {
     const p = Sim.player(), pts = Sim.talentPoints(p) - Sim.spent(p), act = this.activeQuests(p).length;
     const w = this.panel(`<div class="npc-head"><div class="pt big" style="background-image:url(${ART}${CLASSES[p.cls].portrait})"></div><div><h2>${esc(p.name)}</h2><small>Level ${p.level} ${CLASSES[p.cls].name} · ${esc(Sim.specName(p, p.spec))} · 🪙 ${p.gold}</small></div></div>
@@ -245,9 +303,10 @@ const UI = {
         <button data-pm="char"><span>🎒</span><b>Character & Bags</b><small>Gear and stats</small></button>
         <button data-pm="quests"><span>📜</span><b>Quest Log</b><small>${act} active</small></button>
         <button data-pm="map"><span>🗺️</span><b>World Map</b><small>Regions and quest areas</small></button>
+        <button data-pm="dng"><span>🏰</span><b>Dungeons</b><small>${ZONES[Sim.s.zoneId].dungeon ? 'Leave · guide' : 'Guide · queue for a group'}</small></button>
         <button data-pm="menu"><span>⚙️</span><b>Settings</b><small>Sound, saving, help</small></button>
       </div>`, 'pm');
-    const go = { tal: () => this.talents(), char: () => this.character(), quests: () => this.questLog(), map: () => this.worldMap(), menu: () => Main.menu() };
+    const go = { dng: () => this.dungeonGuide(), tal: () => this.talents(), char: () => this.character(), quests: () => this.questLog(), map: () => this.worldMap(), menu: () => Main.menu() };
     w.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => go[b.dataset.pm]());
   },
   talents(tab) {
@@ -287,7 +346,7 @@ const UI = {
       <h3>Key</h3><div class="key">
         <span><i class="sw you"></i>You</span><span><i class="sym">!</i>Quest available</span><span><i class="sym">?</i>Quest ready to hand in</span><span><i class="sw qa"></i>Quest area (numbered)</span>
         <span><i class="sw npc"></i>Villager</span><span><i class="sw town"></i>Buildings</span><span><i class="sw road"></i>Road</span><span><i class="sw forest"></i>Forest</span>
-        <span><i class="sw water"></i>Water</span><span><i class="sw mtn"></i>Mountains</span><span><i class="sw dirt"></i>Bare ground</span><span><i class="sw mob"></i>Monster nearby</span></div>
+        <span><i class="sw water"></i>Water</span><span><i class="sw mtn"></i>Mountains</span><span><i class="sw dirt"></i>Bare ground</span><span><i class="sw mob"></i>Monster nearby</span><span><i class="sw dng"></i>Dungeon entrance</span></div>
       <h3>Regions</h3><div class="regions">${zAreas.map(([k, a]) => { const lv = this.areaLevels(a); return `<span><b>${esc(a.name)}</b><em style="color:${a.safe ? '#9cff9c' : lv ? R2.conColor(lv[1] - p.level) : '#bbb'}">${a.safe ? 'Safe' : lv ? `Lv ${lv[0] === lv[1] ? lv[0] : lv[0] + '–' + lv[1]}${a.boss ? ' + elite' : ''}` : 'No monsters'}</em></span>`; }).join('')}</div>
       <p class="muted lvkey">Level colours compare to your level ${p.level}: <b style="color:#a0a0a0">trivial</b> · <b style="color:#42d442">easy</b> · <b style="color:#ffe14a">even</b> · <b style="color:#ff8c2a">hard</b> · <b style="color:#ff3b3b">deadly</b></p>`, 'wide map');
     const c = w.querySelector('#wmap'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(this.miniBase, 0, 0, c.width, c.height);
@@ -302,6 +361,10 @@ const UI = {
       x.strokeStyle = a.safe ? 'rgba(160,255,160,.55)' : lv ? R2.conColor(lv[1] - p.level) + '88' : 'rgba(255,243,208,.35)'; x.lineWidth = 2; x.setLineDash([4, 6]); x.beginPath(); x.arc(a.x * S, a.y * S, a.r * S, 0, 7); x.stroke(); x.setLineDash([]);
       const ly = a.y * S + (a.safe ? -30 : 4); label(a.name, a.x * S, ly, a.safe ? 24 : 19, '#fff3d0');
       if (a.safe) label('Safe village', a.x * S, ly + 22, 15, '#9cff9c'); else if (lv) label(`Lv ${lv[0] === lv[1] ? lv[0] : lv[0] + '–' + lv[1]}${a.boss ? ' · elite' : ''}`, a.x * S, ly + 22, 16, R2.conColor(lv[1] - p.level)); }
+    for (const e of Sim.s.ents) if (e.kind === 'portal') { const D = ZONES[e.exit ? Sim.s.zoneId : e.dest], f = this.dungeonFit(D, p.level), on = this.mapFocusPortal === e.dest;
+      x.fillStyle = '#b07cff'; x.strokeStyle = on ? '#ffd23a' : '#1a0d2a'; x.lineWidth = on ? 5 : 3; x.beginPath(); x.arc(e.x * S, e.y * S, on ? 13 : 10, 0, 7); x.fill(); x.stroke();
+      label(e.exit ? '🚪 Exit' : `🏰 ${D.name}`, e.x * S, e.y * S - 16, 18, '#e2ccff'); if (!e.exit) label(`Lv ${D.levels}`, e.x * S, e.y * S + 30, 15, f.c); }
+    this.mapFocusPortal = null;
     for (const e of Sim.s.ents) { if (e.kind === 'npc') { const mk = this.npcMark(e.key); x.fillStyle = '#9cff9c'; x.beginPath(); x.arc(e.x * S, e.y * S, 5, 0, 7); x.fill(); if (mk === '!' || mk === '?') label(mk, e.x * S, e.y * S - 8, 30, '#ffd23a'); }
       if (e.kind === 'mob' && e.state !== 'dead' && Math.hypot(e.x - p.x, e.y - p.y) < 22) { x.fillStyle = e.elite ? '#ff9a3a' : '#ff5a4a'; x.beginPath(); x.arc(e.x * S, e.y * S, 4, 0, 7); x.fill(); } }
     x.fillStyle = '#ffe28a'; x.strokeStyle = '#000'; x.lineWidth = 3; x.beginPath(); x.moveTo(p.x * S, p.y * S - 14); x.lineTo(p.x * S + 11, p.y * S + 9); x.lineTo(p.x * S - 11, p.y * S + 9); x.closePath(); x.fill(); x.stroke();

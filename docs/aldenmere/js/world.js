@@ -12,7 +12,34 @@ function valueNoise(rng, w, h, cell) {
 }
 
 const Zone = {
-  build(id = 'thornvale') { return id === 'emberreach' ? this.buildEmberreach() : this.buildThornvale(); },
+  build(id = 'thornvale') {
+    const z = ZONES[id] && ZONES[id].dungeon ? this.buildDungeon(id) : id === 'emberreach' ? this.buildEmberreach() : this.buildThornvale();
+    // clear trees and rocks around any dungeon entrance in this zone
+    for (const d of DUNGEONS) { const D = ZONES[d]; if (D.parent !== id) continue; const [ex, ey] = D.entrance;
+      for (let y = Math.floor(ey - 3); y <= ey + 3; y++) for (let x = Math.floor(ex - 3); x <= ex + 3; x++) { const i = y * z.W + x; if (x >= 0 && y >= 0 && x < z.W && y < z.H && (z.obs[i] === OB.TREE || z.obs[i] === OB.ROCK || z.obs[i] === OB.BUILDING) && Math.hypot(x + 0.5 - ex, y + 0.5 - ey) < 3) z.obs[i] = 0; } }
+    return z;
+  },
+  // ===== a dungeon: rooms joined by tunnels, cut out of solid rock =====
+  buildDungeon(id) {
+    const D = ZONES[id], W = 64, H = 64, N = W * H, rng = rngSeed(id.length * 977 + id.charCodeAt(0));
+    const terr = new Array(N).fill('grass'), obs = new Uint8Array(N).fill(OB.MOUNTAIN), road = new Uint8Array(N), props = [], decos = [];
+    const at = (x, y) => y * W + x, inb = (x, y) => x > 1 && y > 1 && x < W - 2 && y < H - 2, nz = valueNoise(rng, W, H, 4);
+    const rooms = Object.keys(AREAS).filter(k => AREAS[k].zone === id).map(k => AREAS[k]);
+    for (const r of rooms) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inb(x, y) && Math.hypot(x + 0.5 - r.x, y + 0.5 - r.y) < r.r + (nz(x, y) - 0.5) * 2.4) obs[at(x, y)] = 0;
+    for (const [a, b] of D.links) { const A = AREAS[a], B = AREAS[b], n = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) * 2);
+      for (let s = 0; s <= n; s++) { const t = s / n, cx = A.x + (B.x - A.x) * t + Math.sin(t * 6 + a.length) * 1.2, cy = A.y + (B.y - A.y) * t;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = Math.floor(cx + dx), y = Math.floor(cy + dy); if (inb(x, y) && Math.hypot(dx, dy) < 2.1) { obs[at(x, y)] = 0; road[at(x, y)] = 1; } } } }
+    for (let i = 0; i < N; i++) if (!obs[i] && nz(i % W, (i / W) | 0) > 0.66) terr[i] = 'dirt';
+    const deco = (m3, x, y, s = 1, rot = 0) => decos.push({ m3, x, y, s, rot });
+    // torches around every room, themed clutter inside
+    const theme = { hideout: ['props', 'crate', 'campfire', 'tent'], silkweb: ['web', 'cocoon', 'web', 'cocoon'], stronghold: ['tent_red', 'campfire', 'crate', 'palisade'], sanctum: ['crystal_cluster', 'ruin_pillar', 'crystal_cluster', 'ruin_pillar'] }[id];
+    for (const r of rooms) {
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6 + rng() * 0.5; let x = r.x + Math.cos(a) * (r.r - 1.2), y = r.y + Math.sin(a) * (r.r - 1.2); if (!obs[at(Math.floor(x), Math.floor(y))]) deco('torch', x, y, 0.6, rng() * 6); }
+      for (let k = 0; k < 3; k++) { const a = rng() * 6.28, d = r.r * (0.45 + rng() * 0.35), x = r.x + Math.cos(a) * d, y = r.y + Math.sin(a) * d; const m = theme[k + (r.boss ? 1 : 0)];
+        if (!obs[at(Math.floor(x), Math.floor(y))]) deco(m, x, y, m === 'tent' || m === 'tent_red' ? 0.55 : m === 'palisade' ? 0.4 : 0.6, rng() * 6.28); }
+    }
+    return { id, W, H, terr, obs, road, props, decos, rng };
+  },
   buildThornvale() {
     const W = 130, H = 110, N = W * H, rng = rngSeed(4242);
     const terr = new Array(N).fill('grass'), obs = new Uint8Array(N), road = new Uint8Array(N), props = [];

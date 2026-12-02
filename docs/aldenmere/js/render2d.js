@@ -7,7 +7,7 @@ const R2 = {
     this.cv = cv; this.ctx = cv.getContext('2d'); this.resize(); addEventListener('resize', () => this.resize());
     const files = new Set(['ground/grass.jpg', 'ground/dirt.jpg', 'ground/dead.jpg', 'ground/road.jpg', 'ground/water.jpg', 'decals/chest.webp', 'decals/rock1.webp', 'decals/rock2.webp', 'decals/rock3.webp',
       ...['grass1', 'grass2', 'grass3', 'grass4', 'dead1', 'dead2', 'dead3', 'dirt1', 'dirt2', 'dirt3'].map(k => `decals/tree_${k}.webp`), ...['grass1', 'grass2', 'grass3', 'snow1', 'snow2'].map(k => `decals/mtn_${k}.webp`),
-      CLASSES.warrior.sprite, ...Object.values(MOBS).map(m => m.art), ...Object.values(NPCS).map(n => n.art), ...Sim.s.zone.props.map(p => p.k)]);
+      CLASSES.warrior.sprite, ...Object.values(MOBS).map(m => m.art), ...Object.values(NPCS).map(n => n.art), ...Object.values(ALLY_KIT).map(k => k.art), 'decals/mine_ore.webp', 'decals/shrine.webp', ...Sim.s.zone.props.map(p => p.k)]);
     await Promise.all([...files].map(f => new Promise(res => { const i = new Image(); i.onload = () => { this.img[f] = i; res(); }; i.onerror = res; i.src = ART + f; })));
   },
   async onZone() { this.chunks.clear(); const need = [...new Set(Sim.s.zone.props.map(p => p.k))].filter(f => f && !this.img[f]);
@@ -79,14 +79,14 @@ const R2 = {
   },
   drawEnt(e, now, targeted) {
     const x = this.ctx, px = this.px, p = Sim.s.player;
-    let art, h; if (e.kind === 'player') { art = CLASSES[e.cls].sprite; h = 2.3; } else if (e.kind === 'npc') { art = NPCS[e.key].art; h = 2.3; } else if (e.kind === 'node') { art = e.art; h = 0.9; } else { art = MOBS[e.type].art; h = MOBS[e.type].h * (e.elite ? 1 : 1); }
+    let art, h; if (e.kind === 'player') { art = CLASSES[e.cls].sprite; h = 2.3; } else if (e.kind === 'npc') { art = NPCS[e.key].art; h = 2.3; } else if (e.kind === 'node') { art = e.art; h = 0.9; } else if (e.kind === 'ally') { art = ALLY_KIT[e.kit].art; h = 2.2; } else if (e.kind === 'portal') { art = e.exit ? 'decals/shrine.webp' : 'decals/mine_ore.webp'; h = 2.8; } else { art = MOBS[e.type].art; h = MOBS[e.type].h * (e.elite ? 1 : 1); }
     if (e.kind === 'node' && e.ready > Sim.s.t) return;
     const im = this.img[art]; let [sx, sy] = this.toScreen(e.x, e.y);
     // ring under the target and the player
     if (targeted || e === p) { x.strokeStyle = e === p ? 'rgba(255,215,106,0.9)' : e.kind === 'mob' ? 'rgba(255,90,74,0.95)' : 'rgba(120,220,120,0.9)'; x.lineWidth = 2.5; x.beginPath(); x.ellipse(sx, sy, px * 0.55, px * 0.18, 0, 0, 7); x.stroke(); }
     x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(sx, sy, px * 0.42, px * 0.13, 0, 0, 7); x.fill();
     if (!im) return;
-    const dead = e.kind === 'mob' && e.state === 'dead';
+    const dead = (e.kind === 'mob' && e.state === 'dead') || (e.kind === 'ally' && e.dead);
     // attack lunge and walk bob
     const L = this.lunges[e.id]; let lean = 0; if (L) { const t = (now - L) / 300; if (t >= 1) delete this.lunges[e.id]; else { const k = Math.sin(t * Math.PI); sx += e.facing * px * 0.25 * k; lean = e.facing * 0.18 * k; } }
     const bob = e.moving ? Math.abs(Math.sin(now / 110)) * px * 0.06 : 0;
@@ -106,13 +106,16 @@ const R2 = {
       x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#9cff9c'; x.strokeText(NPCS[e.key].name, sx, sy - hh - 4); x.fillText(NPCS[e.key].name, sx, sy - hh - 4);
       const mk = UI.npcMark(e.key); if (mk) { x.font = '900 28px Inter, sans-serif'; x.lineWidth = 4; x.strokeStyle = '#3a2a00'; x.fillStyle = mk === '?' ? '#ffd23a' : mk === '!' ? '#ffd23a' : '#bbb'; if (mk === '📖') x.font = '24px Inter, sans-serif'; const yy = sy - hh - 18 + Math.sin(now / 300) * 3; x.strokeText(mk === '…' ? '?' : mk, sx, yy); x.fillText(mk === '…' ? '?' : mk, sx, yy); }
     }
+    if (e.kind === 'ally' || e.kind === 'portal') { x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = e.kind === 'ally' ? '#9fd0ff' : '#e2ccff';
+      const n = e.kind === 'ally' ? e.name : e.exit ? 'Exit' : `${ZONES[e.dest].name} (${ZONES[e.dest].levels})`; x.strokeText(n, sx, sy - hh - 4); x.fillText(n, sx, sy - hh - 4);
+      if (e.kind === 'ally') { const bw = px * 0.9, by = sy - hh - 18; x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(sx - bw / 2, by, bw, 5); x.fillStyle = '#5fd35a'; x.fillRect(sx - bw / 2, by, bw * e.hp / e.hpMax, 5); } }
     if (e.kind === 'node') { const t = now / 300; x.fillStyle = `rgba(255,236,150,${0.5 + 0.4 * Math.sin(t)})`; x.beginPath(); x.arc(sx, sy - hh - 6, 3, 0, 7); x.fill(); }
   },
   conColor(diff) { return diff >= 5 ? '#ff3b3b' : diff >= 3 ? '#ff8c2a' : diff >= -2 ? '#ffe14a' : diff >= -5 ? '#42d442' : '#a0a0a0'; },
   // what is under a screen point (tap to target or talk)
   pick(sx, sy) {
     const s = Sim.s; let best = null, bd = 1e9;
-    for (const e of s.ents) { if (e.kind === 'node' && e.ready > s.t) continue; const [ex, ey] = this.toScreen(e.x, e.y); const h = (e.kind === 'mob' ? MOBS[e.type].h : e.kind === 'node' ? 0.9 : 2.3) * this.px;
+    for (const e of s.ents) { if (e.kind === 'node' && e.ready > s.t) continue; const [ex, ey] = this.toScreen(e.x, e.y); const h = (e.kind === 'mob' ? MOBS[e.type].h : e.kind === 'node' ? 0.9 : e.kind === 'portal' ? 2.8 : 2.3) * this.px;
       if (sx > ex - this.px * 0.7 && sx < ex + this.px * 0.7 && sy > ey - h && sy < ey + this.px * 0.3) { const dd = Math.hypot(sx - ex, sy - (ey - h / 2)); if (dd < bd) { bd = dd; best = e; } } }
     return best;
   },
