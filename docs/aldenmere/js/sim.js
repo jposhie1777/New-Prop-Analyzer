@@ -180,10 +180,10 @@ const Sim = {
     if (e.kind === 'player') { e.dead = true; e.auto = false; e.target = null; this.msg('You have died. Release your spirit to return to Brightwater.', 'bad');
       for (const m of this.s.ents) if (m.kind === 'mob' && m.target === e.id) this.evade(m); return; }
     e.state = 'dead'; e.deadAt = this.s.t; e.buffs = [];
-    const p = this.player(); if (!p || killer !== p) { e.respawn = this.s.t + 45; return; }
+    const p = this.player(); if (!p || killer !== p) { e.respawn = this.s.t + 120; return; }
     p.kills++; p.victoryT = BUFFS.victory.dur;
     const xp = this.mobXp(e, p); if (xp) { this.gainXp(p, xp); this.float(e.x, e.y - 1.6, `+${xp} XP`, '#b48cff'); }
-    e.loot = this.rollLoot(e, p); e.respawn = this.s.t + (e.elite ? 240 : 40);
+    e.loot = this.rollLoot(e, p); e.respawn = this.s.t + (e.elite ? 420 : 120);
     if (p.autoLoot !== false && dist(p, e) < 4) this.lootCorpse(e, 4); // auto-loot: your own kills go straight into your bags
     this.questEvent('kill', e.type, e);
     if (p.target === e.id) { p.auto = false; }
@@ -397,8 +397,11 @@ const Sim = {
     // auto-attack: swing whenever a living enemy target is in melee range
     p.swingT = Math.max(0, p.swingT - dt);
     let t = p.target ? this.ent(p.target) : null;
-    if (p.autoRetaliate && (!t || (t.kind === 'mob' && (t.hp <= 0 || t.state === 'dead')))) { // the target fell: move on to the next thing attacking you
-      const next = this.attackers(p).sort((a, b) => dist(a, p) - dist(b, p))[0]; if (next && dist(next, p) < 4) { p.target = next.id; p.auto = true; t = next; } }
+    // fight back: whenever you stand still and something is biting you, turn on it (unless you are already fighting something in reach)
+    if (p.autoRetaliate && !p.casting && !p.charging && !(inp.x || inp.y) && !p.goto && !p.chase) {
+      const alive = t && t.kind === 'mob' && t.hp > 0 && t.state !== 'dead', busy = alive && p.auto && dist(p, t) <= MELEE + 0.6;
+      if (!busy) { const next = this.attackers(p).filter(m => dist(m, p) < MELEE + 1.4).sort((a, b) => dist(a, p) - dist(b, p))[0]; if (next) { p.target = next.id; p.auto = true; t = next; } }
+    }
     if (t && t.kind === 'mob' && t.hp > 0 && p.auto && dist(p, t) <= MELEE && p.swingT <= 0 && p.eat <= 0) {
       const w = p.gear.weapon || { speed: 2 }; p.swingT = w.speed / (1 + (p.haste || 0)); p.facing = t.x >= p.x ? 1 : -1;
       if (Math.random() < Math.max(0, 0.06 - (p.hit || 0))) this.float(t.x, t.y, 'Miss', '#cfd8ff'); else { const d = this.hurt(p, t, this.weaponHit(p), { melee: true }); p.res = Math.min(100, p.res + 4 + d * 0.35 * (w.twoHand ? 0.8 : 1)); }

@@ -374,7 +374,7 @@ const R3 = {
       const far = Math.hypot(e.x - p.x, e.y - p.y) > 30;
       if (sz > 1 || far || e === p) { el.style.display = 'none'; continue; }
       let name = '', mark = '', bar = null, color = '', show = true;
-      if (e.kind === 'npc') { name = NPCS[e.key].name; color = '#9cff9c'; mark = UI.npcMark(e.key) || ''; if (mark === '…') mark = '?'; }
+      if (e.kind === 'npc') { name = NPCS[e.key].name; color = '#9cff9c'; mark = UI.npcMark(e.key) || ''; if (mark === '…') { mark = '?'; el.classList.add('wait'); } else el.classList.remove('wait'); }
       else if (e.kind === 'node') { show = !(e.ready > Sim.s.t); mark = '✦'; }
       else if (e.kind === 'mob') {
         if (e.state === 'dead') { show = !!e.loot; mark = e.loot ? '✨' : ''; }

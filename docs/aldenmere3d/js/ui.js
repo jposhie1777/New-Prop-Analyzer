@@ -130,7 +130,7 @@ const UI = {
     document.body.appendChild(w); w.querySelector('.x').onclick = () => this.close(); w.addEventListener('pointerdown', e => { if (e.target === w) this.close(); });
     this.cur = w; return w;
   },
-  close() { if (this.cur) { this.cur.remove(); this.cur = null; } this.panelOpen = null; },
+  close() { if (this.cur) { this.cur.remove(); this.cur = null; } this.panelOpen = null; document.querySelectorAll('.itempop-bg').forEach(e => e.remove()); },
   talk(k) {
     const N = NPCS[k], p = Sim.player(); Snd.play('click');
     const qs = Object.keys(QUESTS).filter(qk => { const q = QUESTS[qk], st = Sim.questState(p, qk); return (q.giver === k && st === 'available') || (q.turnin === k && (st === 'ready' || st === 'active')); });
@@ -182,14 +182,20 @@ const UI = {
         <span class="sh">⚔️ Damage</span><span>Attack power <b>${Math.round(p.ap)}</b></span><span>Critical strike <b>${(p.crit * 100).toFixed(1)}%</b></span><span>Hit <b>${(p.hit * 100).toFixed(0)}%</b></span><span>Haste <b>${(p.haste * 100).toFixed(0)}%</b></span>
         <span class="sh">🛡️ Defense</span><span>Dodge <b>${(p.dodge * 100).toFixed(1)}%</b></span><span>Parry <b>${(p.parry * 100).toFixed(1)}%</b></span><span>Block <b>${p.block ? (p.block * 100).toFixed(1) + '%' : 'no shield'}</b></span>${p.block ? `<span>Block value <b>${p.blockv}</b></span>` : ''}<span>🪙 Gold <b>${p.gold}</b></span></div></div>
       <h3>Bags <small class="muted">tap an item · 🛡️ tank gear · ⚔️ damage gear</small></h3><div class="bags">${p.bags.map((it, i) => `<button class="bag" data-b="${i}" style="border-color:${it ? this.itemColor(it) : 'rgba(255,255,255,.1)'}">${it ? this.itemIcon(it) : ''}${it && it.role ? `<i class="rb">${ROLE[it.role].icon}</i>` : ''}${it && it.n > 1 ? `<b class="cnt">${it.n}</b>` : ''}</button>`).join('')}</div>
-      <div class="tip" id="tip"></div>`, 'wide');
-    const tip = w.querySelector('#tip');
+      `, 'wide');
+    // tapping an item opens a small window over everything, with its actions right there
+    const pop = html => { document.querySelectorAll('.itempop-bg').forEach(e => e.remove()); const bg = document.createElement('div'); bg.className = 'itempop-bg';
+      bg.innerHTML = `<div class="itempop"><button class="x" aria-label="Close">✕</button><div class="tip">${html}</div></div>`; document.body.appendChild(bg);
+      bg.onclick = e => { if (e.target === bg || e.target.classList.contains('x')) bg.remove(); }; return bg.querySelector('.tip'); };
     w.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const i = +b.dataset.b, it = p.bags[i]; if (!it) return; const cmp = it.slot ? p.gear[it.slot] : null;
-      tip.innerHTML = `${this.itemTip(it, cmp)}<div class="acts">${it.slot ? '<button class="btn primary" data-do="equip">Equip</button>' : it.cons ? '<button class="btn primary" data-do="use">Use</button>' : ''}${it.slot || it.junk ? '<button class="btn" data-do="drop">Destroy</button>' : ''}</div>`;
-      const eq = tip.querySelector('[data-do=equip]'); if (eq) eq.onclick = () => { Sim.equip(p, i); Snd.play('equip'); this.character(); };
-      const us = tip.querySelector('[data-do=use]'); if (us) us.onclick = () => { Sim.useItem(p, i); this.character(); };
-      const dr = tip.querySelector('[data-do=drop]'); if (dr) dr.onclick = () => { p.bags[i] = null; this.character(); }; });
-    w.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const it = p.gear[b.dataset.g]; tip.innerHTML = it ? this.itemTip(it) : '<span class="muted">Nothing equipped.</span>'; });
+      const tip = pop(`${this.itemTip(it, cmp)}${cmp ? `<div class="vs muted">Currently: <b style="color:${this.itemColor(cmp)}">${esc(cmp.name)}</b></div>` : ''}<div class="acts">${it.slot ? '<button class="btn primary" data-do="equip">Equip</button>' : it.cons ? '<button class="btn primary" data-do="use">Use</button>' : ''}${it.slot || it.junk ? '<button class="btn" data-do="drop">Destroy</button>' : ''}</div>`);
+      const close = () => document.querySelectorAll('.itempop-bg').forEach(e => e.remove());
+      const y = w.querySelector('.panel').scrollTop;
+      const redo = () => { close(); this.character(); const nw = this.cur && this.cur.querySelector('.panel'); if (nw) nw.scrollTop = y; };
+      const eq = tip.querySelector('[data-do=equip]'); if (eq) eq.onclick = () => { Sim.equip(p, i); Snd.play('equip'); redo(); };
+      const us = tip.querySelector('[data-do=use]'); if (us) us.onclick = () => { Sim.useItem(p, i); redo(); };
+      const dr = tip.querySelector('[data-do=drop]'); if (dr) dr.onclick = () => { if (it.slot && !confirm(`Destroy ${it.name}?`)) return; p.bags[i] = null; redo(); }; });
+    w.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const it = p.gear[b.dataset.g]; pop(it ? this.itemTip(it) + '<div class="vs muted">Equipped</div>' : '<span class="muted">Nothing equipped in this slot.</span>'); });
   },
   vendor() {
     const p = Sim.player();

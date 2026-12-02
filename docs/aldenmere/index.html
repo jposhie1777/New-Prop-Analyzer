@@ -108,6 +108,11 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .slot { display: flex; align-items: center; gap: 8px; text-align: left; background: rgba(255,255,255,.04); border: 1px solid; border-radius: 10px; padding: 5px 8px; } .slot span { font-size: 18px; } .slot small { font-size: 11px; line-height: 1.2; }
 .stats { display: flex; flex-direction: column; gap: 6px; font-size: 13px; } .stats span { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.06); padding-bottom: 3px; }
 .bags { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; } .bag { position: relative; aspect-ratio: 1; border-radius: 10px; background: rgba(0,0,0,.3); border: 1.5px solid; font-size: 20px; padding: 0; } .bag .cnt { position: absolute; right: 3px; bottom: 1px; font-size: 10px; }
+.itempop-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; padding: 0 12px calc(var(--safe-b) + 18px); animation: fadein .15s ease-out; }
+.itempop { position: relative; width: min(100%, 420px); background: #1d1813; border: 1px solid rgba(232,182,90,.55); border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,.6); padding: 14px; animation: popup .18s ease-out; }
+.itempop .tip { background: none; padding: 0; font-size: 14px; } .itempop .x { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: #fff; font-size: 15px; }
+.itempop .acts { display: flex; gap: 8px; margin-top: 10px; } .itempop .acts .btn { flex: 1; min-height: 46px; font-size: 15px; } .itempop .vs { margin-top: 4px; font-size: 12px; }
+@keyframes popup { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } } @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 .tip { background: rgba(0,0,0,.35); border-radius: 12px; padding: 10px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; min-height: 20px; } .tip:empty { display: none; } .tip em { font-style: normal; } .tip em.up { color: #6fdc6a; } .tip em.dn { color: #ff7a6a; }
 .qlog { border-bottom: 1px solid var(--line); padding-bottom: 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; } .qlog b { color: var(--gold-2); } .qlog p { font-size: 13px; color: #d8cfbe; } .qlog .obj { color: #fff; font-weight: 600; }
 .panel.map canvas { width: 100%; border-radius: 12px; }
@@ -121,11 +126,11 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 <body>
 <div id="title"></div>
 <div id="game" hidden><canvas id="world"></canvas><div id="hud"></div><div id="joy" hidden><i></i></div></div>
-<script src="js/data.js?v=1796226344"></script>
-<script src="js/world.js?v=1796226344"></script>
-<script src="js/sim.js?v=1796226344"></script>
-<script src="js/render2d.js?v=1796226344"></script>
-<script src="js/ui.js?v=1796226344"></script>
-<script src="js/main.js?v=1796226344"></script>
+<script src="js/data.js?v=1796227480"></script>
+<script src="js/world.js?v=1796227480"></script>
+<script src="js/sim.js?v=1796227480"></script>
+<script src="js/render2d.js?v=1796227480"></script>
+<script src="js/ui.js?v=1796227480"></script>
+<script src="js/main.js?v=1796227480"></script>
 </body>
 </html>
