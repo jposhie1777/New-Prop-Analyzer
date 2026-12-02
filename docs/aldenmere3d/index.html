@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1713">
+<title>Aldenmere 3D Test</title>
+<style>
+:root { --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --gold: #e8c46a; --ink: #f3ead6; --panel: rgba(18, 15, 12, .72); --line: rgba(232, 196, 106, .35); }
+html, body { margin: 0; height: 100%; background: #1b1713; color: var(--ink); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.top { position: fixed; top: calc(var(--safe-t) + 8px); left: calc(var(--safe-l) + 8px); right: calc(var(--safe-r) + 8px); display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.title { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.title b { color: var(--gold); font-family: Georgia, serif; font-size: 15px; letter-spacing: .03em; } .title small { display: block; opacity: .7; font-size: 11px; }
+.sp { flex: 1; }
+.btn { pointer-events: auto; background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 12px; min-width: 44px; height: 44px; font-size: 18px; padding: 0 10px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); text-decoration: none; display: grid; place-items: center; }
+.fps { position: fixed; right: calc(var(--safe-r) + 8px); top: calc(var(--safe-t) + 60px); font: 11px ui-monospace, monospace; opacity: .7; background: var(--panel); padding: 2px 6px; border-radius: 6px; }
+.hint { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 24px); transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 13px; text-align: center; transition: opacity .8s; pointer-events: none; width: max-content; max-width: calc(100% - 32px); }
+.stick { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); background: rgba(0, 0, 0, .18); pointer-events: none; display: none; }
+.stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255, 255, 255, .55); }
+.load { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(#2a241c, #120f0c); z-index: 5; transition: opacity .6s; }
+.load div { text-align: center; } .load b { font: 26px Georgia, serif; color: var(--gold); display: block; margin-bottom: 12px; }
+.bar { width: 220px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: var(--gold); }
+.err { color: #ff9a8a; margin-top: 10px; max-width: 280px; }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+</head>
+<body>
+<div class="load" id="load"><div><b>Brightwater</b><div class="bar"><i id="bar"></i></div><small id="ltxt">Loading the village…</small><div class="err" id="err"></div></div></div>
+<div class="top">
+  <a class="btn" href="../" aria-label="Back to game library">←</a>
+  <div class="title"><b>Brightwater</b><small>3D test · built in Blender</small></div>
+  <div class="sp"></div>
+  <button class="btn" id="b-time" aria-label="Day or night">🌙</button>
+  <button class="btn" id="b-q" aria-label="Graphics quality">HD</button>
+</div>
+<div class="fps" id="fps"></div>
+<div class="stick" id="stick"><i id="knob"></i></div>
+<div class="hint" id="hint">Left thumb: walk · Drag: turn camera · Pinch: zoom</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
