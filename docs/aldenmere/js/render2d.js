@@ -40,6 +40,9 @@ const R2 = {
     // effects on the ground
     this.fx = this.fx.filter(f => now - f.t0 < f.dur);
     for (const f of this.fx) if (f.k === 'aoe') { const t = (now - f.t0) / f.dur; const [sx, sy] = this.toScreen(f.x, f.y); x.strokeStyle = `rgba(190,220,255,${1 - t})`; x.lineWidth = 4 * (1 - t) + 1; x.beginPath(); x.ellipse(sx, sy, f.r * px * (0.4 + t * 0.6), f.r * px * 0.55 * (0.4 + t * 0.6), 0, 0, 7); x.stroke(); }
+    if (this.ring) { const [sx, sy] = this.toScreen(p.x, p.y); x.save(); x.setLineDash([8, 7]); x.lineWidth = 2.5;
+      x.strokeStyle = 'rgba(255,215,106,0.85)'; x.beginPath(); x.ellipse(sx, sy, this.ring.max * px, this.ring.max * px * 0.62, 0, 0, 7); x.stroke();
+      x.strokeStyle = 'rgba(255,120,100,0.6)'; x.beginPath(); x.ellipse(sx, sy, this.ring.min * px, this.ring.min * px * 0.62, 0, 0, 7); x.stroke(); x.restore(); }
     // everything that stands up, sorted by depth
     const list = [];
     const tx0 = Math.max(0, Math.floor(wx0) - 2), tx1 = Math.min(z.W - 1, Math.ceil(wx1) + 2), ty0 = Math.max(0, Math.floor(wy0) - 1), ty1 = Math.min(z.H - 1, Math.ceil(wy1) + 5);

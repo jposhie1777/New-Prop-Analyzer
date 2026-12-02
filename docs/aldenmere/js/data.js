@@ -68,7 +68,7 @@ const JUNK = {
   spider: [{ n: 'Ichor-Stained Leg', v: 7 }, { n: 'Silken Thread', v: 10 }],
 };
 const CONSUMABLES = {
-  potion: { name: 'Healing Draught', icon: '🧪', heal: 0.35, cd: 60, price: 25, sell: 6, desc: 'Restores 35% of your health.' },
+  potion: { name: 'Healing Draught', icon: '🧪', heal: 0.35, cd: 25, price: 25, sell: 6, desc: 'Restores 35% of your health.' },
   bread: { name: 'Honey Bread', icon: '🍞', food: true, price: 10, sell: 2, desc: 'Eat out of combat to recover health quickly; grants Well Fed (+3 Stamina) for 10 minutes.' },
 };
 

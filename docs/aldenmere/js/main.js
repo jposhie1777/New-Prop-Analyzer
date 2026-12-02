@@ -58,24 +58,40 @@ const Main = {
       if (!st.moved && performance.now() - st.t < 400) this.tap(e.clientX, e.clientY); };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     addEventListener('keydown', e => { const k = e.key.toLowerCase(); this.keys[k] = true; const p = Sim.player();
-      if (/^[0-9]$/.test(k)) { const i = k === '0' ? 9 : +k - 1; if (p.bar[i]) Sim.use(p.bar[i]); }
+      if (/^[0-9]$/.test(k)) { const i = k === '0' ? 9 : +k - 1; if (p.bar[i]) this.press(p.bar[i]); }
       if (k === 'tab') { e.preventDefault(); const t = Sim.nearestEnemy(p, 15); if (t) { p.target = t.id; } }
-      if (k === 'escape') UI.close(); if (k === 'c' || k === 'b') UI.character(); if (k === 'l') UI.questLog(); if (k === 'n' || k === 't') UI.talents(); if (k === 'm') UI.worldMap(); });
+      if (k === 'escape') { UI.close(); this.disarm(); } if (k === 'c' || k === 'b') UI.character(); if (k === 'l') UI.questLog(); if (k === 'n' || k === 't') UI.talents(); if (k === 'm') UI.worldMap(); });
     addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   },
+  // abilities that need a target: use them at once on a good target, otherwise arm them and wait for a tap on an enemy
+  armed: null,
+  needsTarget(k) { const A = ABILITIES[k]; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam'].includes(A.kind); },
+  press(k) {
+    const p = Sim.player(); if (!p || p.dead) return;
+    if (this.armed === k) { this.disarm(); return; }
+    if (!this.needsTarget(k)) { this.disarm(); Sim.use(k); return; }
+    const A = ABILITIES[k], t = p.target && Sim.ent(p.target), ok = t && t.kind === 'mob' && t.hp > 0 && t.state !== 'dead';
+    const inRange = ok && (A.kind === 'charge' ? (() => { const d = Math.hypot(t.x - p.x, t.y - p.y); return d >= A.minRange && d <= A.range; })() : true);
+    if (ok && inRange) { this.disarm(); Sim.use(k); return; }
+    if ((p.cds[k] || 0) > 0) { UI.log(`${A.name} is not ready yet.`, 'bad'); return; }
+    this.armed = k; R2.ring = A.kind === 'charge' ? { min: A.minRange, max: A.range } : null; UI.hint(`Tap an enemy to use ${A.name}`);
+  },
+  disarm() { this.armed = null; R2.ring = null; UI.hint(''); },
   tap(sx, sy) {
     const r = $('#world').getBoundingClientRect(), e = R2.pick(sx - r.left, sy - r.top), p = Sim.player(); if (!p || p.dead) return;
+    if (this.armed) { const k = this.armed; this.disarm(); if (e && e.kind === 'mob' && e.state !== 'dead') { p.target = e.id; Sim.use(k); return; } if (!e) return; }
     if (!e) { p.target = null; return; }
     if (e.kind === 'mob' && e.state !== 'dead') { Sim.interact(e); return; } // one tap targets and attacks
     p.target = e.kind === 'npc' ? e.id : p.target; Sim.interact(e);
   },
   save() { try { if (Sim.s && Sim.player()) localStorage.setItem(SAVE_KEY, Sim.save()); } catch (e) { /* storage full or blocked */ } },
   menu() {
-    const w = UI.panel(`<h2>☰ Menu</h2><div class="opts"><button class="opt" data-m="save">💾 Save now</button><button class="opt" data-m="snd">🔊 Sound: ${Snd.on ? 'On' : 'Off'}</button><button class="opt" data-m="ret">⚔️ Fight back automatically: ${Sim.player().autoRetaliate ? 'On' : 'Off'}</button>
+    const w = UI.panel(`<h2>☰ Menu</h2><div class="opts"><button class="opt" data-m="save">💾 Save now</button><button class="opt" data-m="snd">🔊 Sound: ${Snd.on ? 'On' : 'Off'}</button><button class="opt" data-m="ret">⚔️ Fight back automatically: ${Sim.player().autoRetaliate ? 'On' : 'Off'}</button><button class="opt" data-m="loot">💰 Auto-loot: ${Sim.player().autoLoot !== false ? 'On' : 'Off'}</button>
       <button class="opt" data-m="bar">⌨️ Arrange action bar</button><button class="opt" data-m="help">❔ How to play</button><button class="opt" data-m="home">🏠 Back to the game list</button></div>`);
     w.querySelector('[data-m=save]').onclick = () => { this.save(); UI.log('Game saved.', 'good'); UI.close(); };
     w.querySelector('[data-m=snd]').onclick = () => { Snd.on = !Snd.on; this.menu(); };
+    w.querySelector('[data-m=loot]').onclick = () => { const p = Sim.player(); p.autoLoot = p.autoLoot === false; this.save(); this.menu(); };
     w.querySelector('[data-m=ret]').onclick = () => { const p = Sim.player(); p.autoRetaliate = !p.autoRetaliate; this.save(); this.menu(); };
     w.querySelector('[data-m=help]').onclick = () => this.help();
     w.querySelector('[data-m=bar]').onclick = () => this.arrange();

@@ -64,6 +64,8 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .abar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 16px); display: grid; grid-template-columns: repeat(5, 50px); gap: 6px; }
 .castbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 196px); width: 220px; height: 18px; border-radius: 9px; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.2); overflow: hidden; pointer-events: none !important; }
 .castbar i { display: block; height: 100%; background: linear-gradient(90deg, #e8b65a, #f5d48e); } .castbar span { position: absolute; inset: 0; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; text-shadow: 0 1px 2px #000; }
+.ab.armed { box-shadow: 0 0 0 3px #ffd23a, 0 0 22px rgba(255,210,60,.9); animation: arm 0.8s ease-in-out infinite alternate; } @keyframes arm { from { transform: scale(1); } to { transform: scale(1.08); } }
+.hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 128px); background: rgba(24,20,16,.92); border: 1px solid #ffd23a; color: #ffe9a8; border-radius: 12px; padding: 7px 12px; font-size: 13px; font-weight: 700; pointer-events: none !important; white-space: nowrap; }
 .ab.lit2 { box-shadow: 0 0 0 2px #ffd76a, 0 0 16px rgba(255,215,106,.6); }
 .sb { position: relative; } .sb .dot { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: #ffd23a; box-shadow: 0 0 8px #ffd23a; }
 .specs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .spec { text-align: left; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; } .spec.on { border-color: var(--gold); background: rgba(232,182,90,.1); } .spec small { color: var(--muted); font-size: 11px; }
@@ -116,11 +118,11 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 <body>
 <div id="title"></div>
 <div id="game" hidden><canvas id="world"></canvas><div id="hud"></div><div id="joy" hidden><i></i></div></div>
-<script src="js/data.js?v=1796169982"></script>
-<script src="js/world.js?v=1796169982"></script>
-<script src="js/sim.js?v=1796169982"></script>
-<script src="js/render2d.js?v=1796169982"></script>
-<script src="js/ui.js?v=1796169982"></script>
-<script src="js/main.js?v=1796169982"></script>
+<script src="js/data.js?v=1796171092"></script>
+<script src="js/world.js?v=1796171092"></script>
+<script src="js/sim.js?v=1796171092"></script>
+<script src="js/render2d.js?v=1796171092"></script>
+<script src="js/ui.js?v=1796171092"></script>
+<script src="js/main.js?v=1796171092"></script>
 </body>
 </html>

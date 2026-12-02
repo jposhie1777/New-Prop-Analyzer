@@ -34,7 +34,7 @@ const Sim = {
     const C = CLASSES[cls]; const sp = this.townSpawn();
     const p = { id: NEXT_ID++, kind: 'player', name, cls, level: 1, xp: 0, x: sp[0], y: sp[1], facing: 1, gold: 0, res: 0, hp: 1, hpMax: 1,
       known: [...C.start], bar: ['strike', 'charge', null, null, null, null, null, null, 'bread', 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
-      gear: {}, bags: new Array(16).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0, autoRetaliate: true };
+      gear: {}, bags: new Array(16).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0, autoRetaliate: true, autoLoot: true };
     p.gear.weapon = { id: NEXT_ITEM++, name: 'Worn Shortsword', slot: 'weapon', rarity: 1, ilvl: 1, stats: {}, dmg: [3, 6], speed: 2.2, value: 3 };
     p.gear.shield = { id: NEXT_ITEM++, name: 'Battered Buckler', slot: 'shield', rarity: 1, ilvl: 1, stats: { armor: 18 }, value: 2 };
     p.gear.chest = { id: NEXT_ITEM++, name: 'Recruit\'s Jerkin', slot: 'chest', rarity: 1, ilvl: 1, stats: { armor: 24, sta: 1 }, value: 2 };
@@ -184,6 +184,7 @@ const Sim = {
     p.kills++; p.victoryT = BUFFS.victory.dur;
     const xp = this.mobXp(e, p); if (xp) { this.gainXp(p, xp); this.float(e.x, e.y - 1.6, `+${xp} XP`, '#b48cff'); }
     e.loot = this.rollLoot(e, p); e.respawn = this.s.t + (e.elite ? 240 : 40);
+    if (p.autoLoot !== false && dist(p, e) < 4) this.lootCorpse(e, 4); // auto-loot: your own kills go straight into your bags
     this.questEvent('kill', e.type, e);
     if (p.target === e.id) { p.auto = false; }
   },
@@ -237,12 +238,13 @@ const Sim = {
     const i = p.bags.findIndex(b => !b); if (i < 0) { this.msg('Your bags are full.', 'bad'); return false; }
     p.bags[i] = it.cons ? { cons: it.cons, n: it.n || 1 } : it; return true;
   },
-  lootCorpse(m) {
-    const p = this.player(); if (!m.loot || dist(p, m) > 2.6) return false;
+  lootCorpse(m, reach = 2.6) {
+    const p = this.player(); if (!m.loot || dist(p, m) > reach) return false;
     if (m.loot.gold) { p.gold += m.loot.gold; this.float(m.x, m.y - 1, `+${m.loot.gold} 🪙`, '#ffd76a'); }
     m.loot.items = m.loot.items.filter(it => { const ok = this.addItem(p, it); if (ok && !it.quest) this.msg(`You receive: ${it.cons ? CONSUMABLES[it.cons].name : it.name}${it.n > 1 ? ' ×' + it.n : ''}`, it.rarity >= 2 ? 'loot' + it.rarity : 'loot'); return !ok; });
     m.loot.gold = 0; if (!m.loot.items.length) m.loot = null; this.emit({ t: 'loot' }); return true;
   },
+  lootNearby(p, r) { let n = 0; for (const m of this.s.ents) if (m.kind === 'mob' && m.loot && dist(p, m) <= r) { this.lootCorpse(m, r); n++; } return n; },
   // ---------- equipment and bags
   equip(p, bagIdx, quiet) {
     const it = p.bags[bagIdx]; if (!it || !it.slot) return;
@@ -316,7 +318,7 @@ const Sim = {
   // ---------- interaction: NPCs, corpses, quest objects
   interact(e) {
     const p = this.player(); if (!e || p.dead) return;
-    if (e.kind === 'mob' && e.state === 'dead') { if (e.loot) { if (dist(p, e) > 2.4) { p.goto = { id: e.id }; return; } this.lootCorpse(e); } return; }
+    if (e.kind === 'mob' && e.state === 'dead') { if (e.loot) { if (dist(p, e) > 2.4) { p.goto = { id: e.id }; return; } this.lootNearby(p, 3.5); } return; }
     if (e.kind === 'mob') { p.target = e.id; p.auto = true; p.chase = e.id; return; }
     if (e.kind === 'npc' || e.kind === 'node') { if (dist(p, e) > 2.4) { p.goto = { id: e.id }; return; }
       if (e.kind === 'npc') this.emit({ t: 'talk', npc: e.key }); else this.takeNode(e); }
@@ -371,6 +373,7 @@ const Sim = {
   updatePlayer(p, dt) {
     for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt); p.gcd = Math.max(0, p.gcd - dt); p.potionCd = Math.max(0, p.potionCd - dt); p.victoryT = Math.max(0, p.victoryT - dt);
     p.combatT = Math.max(0, p.combatT - dt);
+    if (p.autoLoot !== false) { p.lootT = (p.lootT || 0) - dt; if (p.lootT <= 0) { p.lootT = 0.4; this.lootNearby(p, 1.6); } } // walking over your kills picks up what's left
     if (p.combatT <= 0) { p.res = Math.max(0, p.res - 3 * dt); const rate = p.eat > 0 ? 0.08 : 0.012; p.hp = Math.min(p.hpMax, p.hp + p.hpMax * rate * dt); }
     if (p.eat > 0) { p.eat -= dt; if (p.input && (p.input.x || p.input.y)) p.eat = 0; }
     // exploration
@@ -436,7 +439,7 @@ const Sim = {
     const p = this.player(); return JSON.stringify({ v: 1, p: { ...p, input: null, goto: null, chase: null, pending: null, charging: null, casting: null, target: null, auto: false, moving: false, path: null }, nextItem: NEXT_ITEM, savedAt: Date.now() });
   },
   load(json) {
-    const d = JSON.parse(json); this.newWorld(); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.autoRetaliate === undefined) p.autoRetaliate = true; if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
+    const d = JSON.parse(json); this.newWorld(); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.autoRetaliate === undefined) p.autoRetaliate = true; if (p.autoLoot === undefined) p.autoLoot = true; if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
     this.s.player = p; this.recalc(p); if (!Zone.walk(this.s.zone, p.x, p.y)) [p.x, p.y] = this.townSpawn(); return p;
   },
 };

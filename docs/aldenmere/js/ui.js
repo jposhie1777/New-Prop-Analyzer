@@ -11,14 +11,14 @@ const UI = {
       <div class="mini" id="minibtn"><canvas id="mini" width="200" height="200"></canvas></div><div class="zoom"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">－</button></div>
       <div class="qtrack" id="qtrack"></div>
       <div class="sidebtns"><button class="sb" id="b-tal" aria-label="Talents">🌟<b class="dot" id="taldot" hidden></b></button><button class="sb" id="b-char" aria-label="Character and bags">🎒</button><button class="sb" id="b-quests" aria-label="Quest log">📜</button><button class="sb" id="b-menu" aria-label="Menu">☰</button></div>
-      <div class="abar" id="abar"></div><div class="castbar" id="castbar" hidden><i></i><span></span></div>
+      <div class="abar" id="abar"></div><div class="castbar" id="castbar" hidden><i></i><span></span></div><div class="hint" id="hint" hidden></div>
       <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
       <div class="log" id="log"></div><div class="banner" id="banner"></div>
       <div class="death" id="death" hidden><h2>You have died</h2><button class="btn primary" id="release">Release spirit</button></div>`;
     $('#minibtn').onclick = () => this.worldMap(); $('#b-tal').onclick = () => this.talents(); $('#zin').onclick = () => R2.setZoom(R2.zoom * 1.15); $('#zout').onclick = () => R2.setZoom(R2.zoom / 1.15); $('#b-char').onclick = () => this.character(); $('#b-quests').onclick = () => this.questLog(); $('#b-menu').onclick = () => Main.menu();
     $('#release').onclick = () => { Sim.release(); Main.save(); };
     const ab = $('#abar'); ab.innerHTML = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i + 1}</small></button>`).join('');
-    ab.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().bar[+b.dataset.slot]; if (k) { Sim.use(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } }));
+    ab.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().bar[+b.dataset.slot]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } }));
     this.miniBase = this.renderMiniBase();
   },
   // a small painted overview of the zone for the minimap and world map
@@ -58,7 +58,7 @@ const UI = {
       if (!k) { ic.textContent = ''; b.classList.add('empty'); cd.style.background = 'none'; return; } b.classList.remove('empty');
       if (k === 'bread') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'bread' ? it.n : 0), 0); ic.innerHTML = `🍞<b class="cnt">${n}</b>`; cd.style.background = p.eat > 0 ? `conic-gradient(rgba(0,0,0,.55) 0 ${(1 - p.eat / 12) * 100}%, transparent 0)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k) && p.eat <= 0); return; }
       if (k === 'potion') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'potion' ? it.n : 0), 0); ic.innerHTML = `🧪<b class="cnt">${n}</b>`; const f = p.potionCd / CONSUMABLES.potion.cd; cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k)); return; }
-      const A = ABILITIES[k]; ic.textContent = A.icon; const f = Math.max((p.cds[k] || 0) / (A.cd || 1), A.offGcd ? 0 : p.gcd / GCD); b.classList.toggle('lit2', (k === 'revenge' && !!Sim.buff(p, 'revengeok')) || (k === 'execute' && Sim.canUse(p, k)));
+      const A = ABILITIES[k]; ic.textContent = A.icon; const f = Math.max((p.cds[k] || 0) / (A.cd || 1), A.offGcd ? 0 : p.gcd / GCD); b.classList.toggle('armed', Main.armed === k); b.classList.toggle('lit2', (k === 'revenge' && !!Sim.buff(p, 'revengeok')) || (k === 'execute' && Sim.canUse(p, k)));
       cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none';
       b.classList.toggle('off', !Sim.canUse(p, k) && f <= 0); b.classList.toggle('lit', k === 'victory' && p.victoryT > 0); });
     const need = XP_NEXT[p.level] || 1; $('#xpbar').style.width = (p.level >= MAX_LEVEL ? 100 : p.xp / need * 100) + '%'; $('#xptext').textContent = p.level >= MAX_LEVEL ? 'Max level for Thornvale' : `XP ${p.xp} / ${need}`;
@@ -119,6 +119,7 @@ const UI = {
     const el = document.createElement('div'); el.className = 'ln ' + (kind || ''); el.textContent = text; const L = $('#log'); L.appendChild(el);
     while (L.children.length > 5) L.firstChild.remove(); setTimeout(() => el.classList.add('fade'), 5000); setTimeout(() => el.remove(), 6500);
   },
+  hint(text) { const h = $('#hint'); if (!h) return; h.textContent = text; h.hidden = !text; },
   banner(text, big) { const b = $('#banner'); b.textContent = text; b.className = 'banner show' + (big ? ' big' : ''); clearTimeout(this._bt); this._bt = setTimeout(() => b.className = 'banner', 2600); },
   // ---------- panels
   panel(html, cls = '') {
