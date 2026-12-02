@@ -128,32 +128,64 @@ const AREAS = {
 // tier n needs (n-1)*2 points already spent in that tree; abilities granted by a talent are usable only while that setup is active
 const TALENT_START = 3;
 const TREES = {
-  weapons: { name: 'Weapons', role: 'dps', icon: '⚔️', desc: 'Damage: heavy weapons, critical strikes and bleeding wounds.', talents: [
+  weapons: { name: 'Weapons', role: 'dps', icon: '⚔️', desc: 'Damage: heavy two-handed weapons, crushing blows and bleeding wounds.', talents: [
     { id: 'cruelty', tier: 1, name: 'Cruelty', icon: '🎯', max: 3, desc: r => `+${r}% critical strike chance.` },
     { id: 'impstrike', tier: 1, name: 'Improved Heroic Strike', icon: '⚔️', max: 2, desc: r => `Heroic Strike costs ${r * 2} less rage.` },
     { id: 'deepwounds', tier: 2, name: 'Deep Wounds', icon: '🩸', max: 2, desc: r => `Your critical strikes make the target bleed for ${r * 25}% of the hit over 6 seconds.` },
     { id: 'twohand', tier: 2, name: 'Two-Handed Mastery', icon: '🪓', max: 3, desc: r => `+${r * 4}% damage while wielding a two-handed weapon.` },
+    { id: 'imprend', tier: 2, name: 'Improved Rend', icon: '🩸', max: 2, desc: r => `Rend deals ${r * 30}% more damage.` },
     { id: 'sweeping', tier: 3, name: 'Sweeping Strikes', icon: '🌀', max: 1, ability: 'sweeping', desc: () => 'Ability: your next 5 attacks also strike a second nearby enemy.' },
-    { id: 'execute', tier: 3, name: 'Execute', icon: '💀', max: 1, ability: 'execute', desc: () => 'Ability: a finishing blow on an enemy below 20% health, stronger with more rage.' },
-    { id: 'bladestorm', tier: 4, name: 'Bladestorm', icon: '🌪️', max: 1, ability: 'bladestorm', desc: () => 'Ability: become a whirlwind of steel for 4 seconds, striking every enemy around you.' },
+    { id: 'impale', tier: 3, name: 'Impale', icon: '🗡️', max: 2, desc: r => `Your critical strikes deal ${r * 15}% more damage.` },
+    { id: 'execute', tier: 4, name: 'Execute', icon: '💀', max: 1, ability: 'execute', desc: () => 'Ability: a finishing blow on an enemy below 20% health, stronger with more rage.' },
+    { id: 'weaponmastery', tier: 4, name: 'Weapon Mastery', icon: '⚜️', max: 2, desc: r => `+${r * 2}% chance to hit and ${r * 5}% more weapon damage.` },
+    { id: 'mortal', tier: 5, name: 'Mortal Strike', icon: '⚔️', max: 1, ability: 'mortal', desc: () => 'Ability: a brutal strike for 165% weapon damage. 6 second cooldown.' },
+    { id: 'bladestorm', tier: 6, name: 'Bladestorm', icon: '🌪️', max: 1, ability: 'bladestorm', desc: () => 'Ability: become a whirlwind of steel for 4 seconds, striking every enemy around you.' },
+  ] },
+  fury: { name: 'Fury', role: 'dps', icon: '🔥', desc: 'Damage: relentless attacks, rage, frenzy and fighting through the pain.', talents: [
+    { id: 'unbridled', tier: 1, name: 'Unbridled Wrath', icon: '✊', max: 3, desc: r => `Your auto-attacks have a ${r * 10}% chance to give 4 extra rage.` },
+    { id: 'boomingvoice', tier: 1, name: 'Booming Voice', icon: '📣', max: 2, desc: r => `Battle Shout gives ${r * 5}% more attack power.` },
+    { id: 'enrage', tier: 2, name: 'Enrage', icon: '😡', max: 3, desc: r => `After you land a critical strike you deal ${r * 4}% more damage for 8 seconds.` },
+    { id: 'bloodcraze', tier: 2, name: 'Blood Craze', icon: '🩸', max: 2, desc: r => `Your critical strikes heal you for ${r * 2}% of your maximum health.` },
+    { id: 'flurry', tier: 3, name: 'Flurry', icon: '💨', max: 3, desc: r => `After a critical strike you swing ${r * 8}% faster for 6 seconds.` },
+    { id: 'bloodthirst', tier: 3, name: 'Bloodthirst', icon: '🩸', max: 1, ability: 'bloodthirst', desc: () => 'Ability: a savage blow based on attack power that heals you for 5% of your health.' },
+    { id: 'rampage', tier: 4, name: 'Rampage', icon: '💪', max: 3, desc: r => `+${r * 3}% Strength.` },
+    { id: 'battletrance', tier: 4, name: 'Battle Trance', icon: '💥', max: 2, desc: r => `Heroic Strike and Bloodthirst deal ${r * 10}% more damage.` },
+    { id: 'deathwish', tier: 5, name: 'Death Wish', icon: '☠️', max: 1, ability: 'deathwish', desc: () => 'Ability: deal 20% more damage for 20 seconds, but take 5% more.' },
+    { id: 'frenzy', tier: 6, name: 'Unending Fury', icon: '🔥', max: 1, desc: () => 'Every critical strike gives 6 rage, and Enrage also makes you 10% faster.' },
   ] },
   bulwark: { name: 'Bulwark', role: 'tank', icon: '🛡️', desc: 'Tank: shields, armour and outlasting every foe.', talents: [
     { id: 'toughness', tier: 1, name: 'Toughness', icon: '⛓️', max: 3, desc: r => `+${r * 6}% armor from items.` },
     { id: 'shieldspec', tier: 1, name: 'Shield Specialization', icon: '🛡️', max: 3, desc: r => `+${r * 2}% block chance; blocking grants ${r * 2} rage.` },
     { id: 'anticipation', tier: 2, name: 'Anticipation', icon: '🦶', max: 3, desc: r => `+${r}% dodge chance.` },
     { id: 'revenge', tier: 2, name: 'Revenge', icon: '↩️', max: 1, ability: 'revenge', desc: () => 'Ability: after you dodge, parry or block, strike back hard for little rage.' },
+    { id: 'impthunder', tier: 2, name: 'Improved Thunder Clap', icon: '⚡', max: 2, desc: r => `Thunder Clap costs ${r * 4} less rage and deals ${r * 15}% more damage.` },
     { id: 'vitality', tier: 3, name: 'Vitality', icon: '❤️', max: 2, desc: r => `+${r * 5}% Stamina.` },
     { id: 'shieldslam', tier: 3, name: 'Shield Slam', icon: '💥', max: 1, ability: 'shieldslam', desc: () => 'Ability: slam your shield into the enemy; damage grows with your block value.' },
-    { id: 'laststand', tier: 4, name: 'Last Stand', icon: '🗿', max: 1, ability: 'laststand', desc: () => 'Ability: gain 30% of your maximum health for 20 seconds.' },
+    { id: 'defiance', tier: 3, name: 'Defiance', icon: '🚩', max: 3, desc: r => `You gain ${r * 15}% more rage from taking damage.` },
+    { id: 'concussion', tier: 4, name: 'Concussion Blow', icon: '🔨', max: 1, ability: 'concussion', desc: () => 'Ability: stun the target for 4 seconds. 30 second cooldown.' },
+    { id: 'impblock', tier: 4, name: 'Improved Shield Block', icon: '🛡️', max: 2, desc: r => `Shield Block lasts ${r * 2} seconds longer.` },
+    { id: 'shieldmastery', tier: 5, name: 'Shield Mastery', icon: '🛡️', max: 2, desc: r => `+${r * 15}% block value.` },
+    { id: 'laststand', tier: 5, name: 'Last Stand', icon: '🗿', max: 1, ability: 'laststand', desc: () => 'Ability: gain 30% of your maximum health for 20 seconds.' },
+    { id: 'wall', tier: 6, name: 'Shield Wall', icon: '🏰', max: 1, ability: 'wall', desc: () => 'Ability: take 60% less damage for 10 seconds. 3 minute cooldown.' },
   ] },
 };
 Object.assign(ABILITIES, {
+  hamstring:  { name: 'Hamstring', icon: '⛓️', lvl: 12, cost: 10, cd: 0, range: 1.7, kind: 'hamstring', train: 700, desc: 'Cripple the target: light damage and it moves 50% slower for 10 seconds.' },
+  cleave:     { name: 'Cleave', icon: '🪓', lvl: 14, cost: 20, cd: 0, range: 1.7, kind: 'cleave', mult: 1.0, bonus: 8, perLvl: 2.5, train: 900, desc: 'Strike your target and one more enemy next to it.' },
+  demoshout:  { name: 'Demoralizing Shout', icon: '😱', lvl: 16, cost: 10, cd: 0, kind: 'demo', radius: 5, train: 1100, desc: 'Enemies within 5 yards deal 20% less damage for 30 seconds.' },
+  whirlwind:  { name: 'Whirlwind', icon: '🌪️', lvl: 18, cost: 25, cd: 10, kind: 'aoe', radius: 2.8, mult: 1.0, bonus: 6, perLvl: 2, noSlow: true, train: 1400, desc: 'Spin and strike every enemy within reach for full weapon damage.' },
+  recklessness: { name: 'Recklessness', icon: '😤', lvl: 20, cost: 0, cd: 180, kind: 'buff', buff: 'reckless', offGcd: true, train: 2000, desc: 'For 12 seconds, +40% critical strike chance, but you take 15% more damage.' },
   sweeping:   { name: 'Sweeping Strikes', icon: '🌀', lvl: 1, cost: 15, cd: 30, kind: 'buff', buff: 'sweeping', offGcd: true, talent: true, desc: 'Your next 5 attacks also strike a second nearby enemy.' },
   execute:    { name: 'Execute', icon: '💀', lvl: 1, cost: 15, cd: 0, range: 1.7, kind: 'execute', talent: true, desc: 'Only on enemies below 20% health. Spends extra rage for more damage.' },
+  mortal:     { name: 'Mortal Strike', icon: '⚔️', lvl: 1, cost: 25, cd: 6, range: 1.7, kind: 'melee', mult: 1.65, bonus: 10, perLvl: 3, talent: true, desc: 'A brutal strike for 165% weapon damage.' },
   bladestorm: { name: 'Bladestorm', icon: '🌪️', lvl: 1, cost: 25, cd: 60, kind: 'buff', buff: 'bladestorm', talent: true, desc: 'Strike every nearby enemy repeatedly for 4 seconds.' },
+  bloodthirst: { name: 'Bloodthirst', icon: '🩸', lvl: 1, cost: 20, cd: 6, range: 1.7, kind: 'bloodthirst', talent: true, desc: 'Strike for damage based on attack power and heal 5% of your health.' },
+  deathwish:  { name: 'Death Wish', icon: '☠️', lvl: 1, cost: 10, cd: 90, kind: 'buff', buff: 'deathwish', offGcd: true, talent: true, desc: 'Deal 20% more damage for 20 seconds, but take 5% more.' },
   revenge:    { name: 'Revenge', icon: '↩️', lvl: 1, cost: 5, cd: 5, range: 1.7, kind: 'revenge', talent: true, desc: 'Usable for 5 seconds after you dodge, parry or block.' },
   shieldslam: { name: 'Shield Slam', icon: '💥', lvl: 1, cost: 20, cd: 6, range: 1.7, kind: 'shieldslam', talent: true, desc: 'Needs a shield. Damage grows with your block value.' },
+  concussion: { name: 'Concussion Blow', icon: '🔨', lvl: 1, cost: 15, cd: 30, range: 1.7, kind: 'concussion', talent: true, desc: 'Stun the target for 4 seconds.' },
   laststand:  { name: 'Last Stand', icon: '🗿', lvl: 1, cost: 0, cd: 120, kind: 'buff', buff: 'laststand', offGcd: true, talent: true, desc: 'Gain 30% maximum health for 20 seconds.' },
+  wall:       { name: 'Shield Wall', icon: '🏰', lvl: 1, cost: 0, cd: 180, kind: 'buff', buff: 'wall', offGcd: true, talent: true, desc: 'Take 60% less damage for 10 seconds.' },
 });
 Object.assign(BUFFS, {
   sweeping: { name: 'Sweeping Strikes', icon: '🌀', dur: 15 },
@@ -161,7 +193,19 @@ Object.assign(BUFFS, {
   laststand: { name: 'Last Stand', icon: '🗿', dur: 20, hpMult: 1.3 },
   deepwounds: { name: 'Deep Wounds', icon: '🩸', dur: 6, tick: 2, dmg: () => 0 },
   revengeok: { name: 'Revenge ready', icon: '↩️', dur: 5 },
+  hamstring: { name: 'Hamstrung', icon: '⛓️', dur: 10, speed: 0.5 },
+  demo: { name: 'Demoralized', icon: '😱', dur: 30, dmgDealt: 0.8 },
+  reckless: { name: 'Recklessness', icon: '😤', dur: 12, crit: 0.4, dmgTaken: 1.15 },
+  deathwish: { name: 'Death Wish', icon: '☠️', dur: 20, dmgDealt: 1.2, dmgTaken: 1.05 },
+  enrage: { name: 'Enraged', icon: '😡', dur: 8 },
+  flurry: { name: 'Flurry', icon: '💨', dur: 6 },
+  wall: { name: 'Shield Wall', icon: '🏰', dur: 10, dmgTaken: 0.4 },
 });
+// painted icons for skills, talents and bar items (falls back to the emoji when there is none)
+const ICON_ART = new Set(['strike', 'charge', 'shout', 'rend', 'thunder', 'victory', 'shieldwall', 'hamstring', 'cleave', 'demoshout', 'whirlwind', 'recklessness', 'sweeping', 'execute', 'bladestorm', 'mortal', 'bloodthirst', 'deathwish', 'revenge', 'shieldslam', 'laststand', 'concussion', 'wall',
+  'cruelty', 'impstrike', 'deepwounds', 'twohand', 'imprend', 'impale', 'weaponmastery', 'unbridled', 'boomingvoice', 'enrage', 'bloodcraze', 'flurry', 'rampage', 'toughness', 'shieldspec', 'anticipation', 'impthunder', 'vitality', 'defiance', 'impblock', 'shieldmastery', 'potion', 'bread', 'battletrance', 'frenzy']);
+const ICON_ALIAS = {};
+const ICON_FOR_BUFF = { shout: 'shout', block: 'shieldwall', rend: 'rend', laststand: 'laststand', sweeping: 'sweeping', bladestorm: 'bladestorm', deathwish: 'deathwish', reckless: 'recklessness', enrage: 'enrage', flurry: 'flurry', wall: 'wall', hamstring: 'hamstring', demo: 'demoshout', deepwounds: 'deepwounds', revengeok: 'revenge', victory: 'victory' };
 // Gear roles: which stats each kind of gear rolls
 const STAT_NAME = { str: 'Strength', sta: 'Stamina', agi: 'Agility', armor: 'Armor', crit: 'Critical strike', hit: 'Hit', haste: 'Haste', dodge: 'Dodge', parry: 'Parry', block: 'Block chance', blockv: 'Block value' };
 const PCT_STATS = ['crit', 'hit', 'haste', 'dodge', 'parry', 'block'];

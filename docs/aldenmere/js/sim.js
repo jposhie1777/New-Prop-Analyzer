@@ -53,16 +53,17 @@ const Sim = {
     for (const k in C.base) st[k] = C.base[k] + C.perLevel[k] * (p.level - 1);
     for (const s of SLOTS) { const it = p.gear[s]; if (it) for (const k in it.stats) st[k] = (st[k] || 0) + it.stats[k]; }
     if (this.buff(p, 'wellfed')) st.sta += BUFFS.wellfed.sta;
-    st.armor = Math.round(st.armor * (1 + 0.06 * this.tal(p, 'toughness'))); st.sta = Math.round(st.sta * (1 + 0.05 * this.tal(p, 'vitality')));
+    st.armor = Math.round(st.armor * (1 + 0.06 * this.tal(p, 'toughness'))); st.sta = Math.round(st.sta * (1 + 0.05 * this.tal(p, 'vitality'))); st.str = Math.round(st.str * (1 + 0.03 * this.tal(p, 'rampage')));
     const frac = p.hpMax ? p.hp / p.hpMax : 1, shield = p.gear.shield, weapon = p.gear.weapon;
     p.stats = st; p.hpMax = Math.round((30 + st.sta * 10) * (this.buff(p, 'laststand') ? BUFFS.laststand.hpMult : 1)); p.hp = Math.min(p.hpMax, Math.max(1, Math.round(p.hpMax * frac)));
-    p.ap = st.str * 2 * (1 + (this.buff(p, 'shout') ? BUFFS.shout.ap : 0));
-    p.crit = 0.05 + st.agi * 0.002 + st.crit / 100 + this.tal(p, 'cruelty') / 100; p.hit = st.hit / 100; p.haste = st.haste / 100;
+    p.ap = st.str * 2 * (1 + (this.buff(p, 'shout') ? BUFFS.shout.ap + 0.05 * this.tal(p, 'boomingvoice') : 0));
+    p.crit = 0.05 + st.agi * 0.002 + st.crit / 100 + this.tal(p, 'cruelty') / 100 + (this.buff(p, 'reckless') ? BUFFS.reckless.crit : 0); p.hit = st.hit / 100 + 0.02 * this.tal(p, 'weaponmastery');
+    p.haste = st.haste / 100 + (this.buff(p, 'flurry') ? 0.08 * this.tal(p, 'flurry') : 0) + (this.buff(p, 'enrage') && this.tal(p, 'frenzy') ? 0.1 : 0);
     p.dodge = 0.03 + st.agi * 0.0006 + st.dodge / 100 + this.tal(p, 'anticipation') / 100;
     p.parry = weapon ? 0.03 + st.parry / 100 : 0;
-    p.block = shield ? 0.05 + st.block / 100 + this.tal(p, 'shieldspec') * 0.02 : 0; p.blockv = shield ? Math.round(st.blockv + st.str / 2) : 0;
+    p.block = shield ? 0.05 + st.block / 100 + this.tal(p, 'shieldspec') * 0.02 : 0; p.blockv = shield ? Math.round((st.blockv + st.str / 2) * (1 + 0.15 * this.tal(p, 'shieldmastery'))) : 0;
   },
-  weaponHit(p) { const w = p.gear.weapon || { dmg: [1, 2], speed: 2 }; return (rnd(w.dmg[0], w.dmg[1]) + p.ap / 14 * w.speed) * (w.twoHand ? 1 + 0.04 * this.tal(p, 'twohand') : 1); },
+  weaponHit(p) { const w = p.gear.weapon || { dmg: [1, 2], speed: 2 }; return (rnd(w.dmg[0], w.dmg[1]) + p.ap / 14 * w.speed) * (w.twoHand ? 1 + 0.04 * this.tal(p, 'twohand') : 1) * (1 + 0.05 * this.tal(p, 'weaponmastery')); },
   // ---------- talents and the two saved setups (talents, action bar and gear for each)
   ensureSpecs(p) {
     if (p.specs) { for (const sp of p.specs) { while (sp.bar.length < 10) sp.bar.push(null); if (!sp.bar.includes('bread')) { const e = [8, 7, 6, 5].find(i => !sp.bar[i]); if (e !== undefined) sp.bar[e] = 'bread'; } } p.bar = p.specs[p.spec].bar; return; }
@@ -73,7 +74,7 @@ const Sim = {
   talentPoints(p) { return Math.max(0, p.level - TALENT_START + 1); },
   spentIn(p, tree, spec = p.spec) { return TREES[tree].talents.reduce((n, t) => n + (p.specs[spec].pts[t.id] || 0), 0); },
   spent(p, spec = p.spec) { return Object.keys(TREES).reduce((n, k) => n + this.spentIn(p, k, spec), 0); },
-  mainTree(p, spec = p.spec) { const a = this.spentIn(p, 'weapons', spec), b = this.spentIn(p, 'bulwark', spec); return a || b ? (a >= b ? 'weapons' : 'bulwark') : null; },
+  mainTree(p, spec = p.spec) { let best = null, bn = 0; for (const k in TREES) { const n = this.spentIn(p, k, spec); if (n > bn) { bn = n; best = k; } } return best; },
   knows(p, k) { if (p.known.includes(k)) return true; for (const tk in TREES) for (const t of TREES[tk].talents) if (t.ability === k && this.tal(p, t.id)) return true; return false; },
   canLearnTalent(p, tree, t) { const r = this.tal(p, t.id); return r < t.max && this.spent(p) < this.talentPoints(p) && this.spentIn(p, tree) >= (t.tier - 1) * 2; },
   learnTalent(tree, id) {
@@ -149,17 +150,23 @@ const Sim = {
   hurt(src, dst, amount, opts = {}) {
     if (dst.hp <= 0) return 0;
     let dmg = amount;
-    if (dst.kind === 'player') { dmg *= 1 - this.armorCut(dst.stats.armor, src ? src.level : 1); if (this.buff(dst, 'block')) dmg *= BUFFS.block.dmgTaken; }
+    if (dst.kind === 'player') { dmg *= 1 - this.armorCut(dst.stats.armor, src ? src.level : 1); for (const k of ['block', 'wall', 'reckless', 'deathwish']) if (this.buff(dst, k)) dmg *= BUFFS[k].dmgTaken; }
+    if (src && src.buffs) { for (const k of ['deathwish', 'demo']) if (this.buff(src, k)) dmg *= BUFFS[k].dmgDealt; if (src.kind === 'player' && this.buff(src, 'enrage')) dmg *= 1 + 0.04 * this.tal(src, 'enrage'); }
     const raw = dmg;
     const crit = !opts.noCrit && Math.random() < (src && src.kind === 'player' ? src.crit : 0.05);
-    if (crit) dmg *= 2; dmg = Math.max(1, Math.round(dmg));
+    if (crit) dmg *= src && src.kind === 'player' ? 2 + 0.15 * this.tal(src, 'impale') : 2; dmg = Math.max(1, Math.round(dmg));
+    if (crit && src && src.kind === 'player' && dst.kind === 'mob') {
+      if (this.tal(src, 'enrage')) this.addBuff(src, 'enrage'); if (this.tal(src, 'flurry')) this.addBuff(src, 'flurry');
+      const bc = this.tal(src, 'bloodcraze'); if (bc) { const h = Math.round(src.hpMax * 0.02 * bc); src.hp = Math.min(src.hpMax, src.hp + h); }
+      if (this.tal(src, 'frenzy')) src.res = Math.min(100, src.res + 6);
+    }
     if (src && src.kind === 'player' && dst.kind === 'mob' && opts.melee) {
       const dw = this.tal(src, 'deepwounds'); if (crit && dw) this.addBuff(dst, 'deepwounds', { src: src.id, amt: Math.max(1, Math.round(dmg * dw * 0.25 / 3)) });
       const sw = this.buff(src, 'sweeping'); if (sw && !opts.sweep) { const o = this.s.ents.find(m => m.kind === 'mob' && m !== dst && m.state !== 'dead' && m.hp > 0 && dist(m, dst) < 2.6); if (o) { sw.n = (sw.n ?? 5) - 1; if (sw.n <= 0) sw.left = 0; this.hurt(src, o, raw, { melee: true, sweep: true }); } }
     }
     dst.hp = Math.max(0, dst.hp - dmg);
     const p = this.player();
-    if (dst.kind === 'player') { this.retaliate(dst, src); p.combatT = 6; p.res = Math.min(100, p.res + dmg / Math.max(1, p.hpMax) * 60); this.float(dst.x, dst.y, `-${dmg}`, '#ff6b5a', crit); }
+    if (dst.kind === 'player') { this.retaliate(dst, src); p.combatT = 6; p.res = Math.min(100, p.res + dmg / Math.max(1, p.hpMax) * 60 * (1 + 0.15 * this.tal(p, 'defiance'))); this.float(dst.x, dst.y, `-${dmg}`, '#ff6b5a', crit); }
     else { this.float(dst.x, dst.y, `${dmg}${crit ? '!' : ''}`, opts.color || (crit ? '#ffd76a' : '#ffffff'), crit); if (src === p) { p.combatT = 6; if (dst.state === 'idle') this.aggro(dst, p); } }
     if (dst.hp <= 0) this.die(dst, src);
     return dmg;
@@ -289,7 +296,7 @@ const Sim = {
     if (A.kind === 'revenge' && !this.buff(p, 'revengeok')) { this.msg('Revenge is usable just after you dodge, parry or block.', 'bad'); return; }
     if (A.kind === 'shieldslam' && !p.gear.shield) { this.msg('You need a shield equipped.', 'bad'); return; }
     if (A.kind === 'victory' && p.victoryT <= 0) { this.msg('Victory Rush is only usable after a kill.', 'bad'); return; }
-    const needsTarget = ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam'].includes(A.kind);
+    const needsTarget = ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion'].includes(A.kind);
     let t = p.target ? this.ent(p.target) : null; if (t && (t.kind !== 'mob' || t.state === 'dead')) t = null;
     if (needsTarget && !t) { t = this.nearestEnemy(p, A.kind === 'charge' ? A.range : 6); if (t) p.target = t.id; }
     if (needsTarget && !t) { this.msg('You have no target.', 'bad'); return; }
@@ -301,19 +308,27 @@ const Sim = {
     if (needsTarget && dist(p, t) > (A.range || MELEE)) { p.pending = key; p.chase = t.id; p.auto = true; return; } // walk into range first
     p.res -= cost; if (A.cd) p.cds[key] = A.cd; if (!A.offGcd) p.gcd = GCD; p.combatT = 6;
     switch (A.kind) {
-      case 'melee': this.hurt(p, t, this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level, { melee: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
-      case 'dot': this.addBuff(t, 'rend', { src: p.id }); this.float(t.x, t.y - 0.6, 'Rend', '#ff9a9a'); if (t.state === 'idle') this.aggro(t, p); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
+      case 'melee': this.hurt(p, t, (this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level) * (key === 'strike' ? 1 + 0.1 * this.tal(p, 'battletrance') : 1), { melee: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
+      case 'dot': this.addBuff(t, 'rend', { src: p.id, amt: Math.round(BUFFS.rend.dmg(p.level) * (1 + 0.3 * this.tal(p, 'imprend'))) }); this.float(t.x, t.y - 0.6, 'Rend', '#ff9a9a'); if (t.state === 'idle') this.aggro(t, p); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
       case 'victory': this.hurt(p, t, this.weaponHit(p) * A.mult); const h = Math.round(p.hpMax * A.heal); p.hp = Math.min(p.hpMax, p.hp + h); this.float(p.x, p.y, `+${h}`, '#6fdc6a'); p.victoryT = 0; this.emit({ t: 'swing', who: p.id }); break;
       case 'execute': { const extra = Math.min(30, p.res); p.res -= extra; this.hurt(p, t, 25 + p.level * 7 + extra * 3 + this.weaponHit(p) * 0.5, { melee: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break; }
       case 'revenge': { const b = this.buff(p, 'revengeok'); if (b) b.left = 0; this.hurt(p, t, 18 + p.level * 6 + this.weaponHit(p) * 0.6, { melee: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break; }
       case 'shieldslam': this.hurt(p, t, 20 + p.level * 5 + p.blockv * 1.4, { melee: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
       case 'buff': if (A.buff === 'laststand') { const before = p.hpMax; this.addBuff(p, 'laststand'); this.recalc(p); p.hp = Math.min(p.hpMax, p.hp + (p.hpMax - before)); this.float(p.x, p.y - 1.2, 'Last Stand', '#ffe9a8'); this.emit({ t: 'sfx', k: 'buff' }); break; }
-        this.addBuff(p, A.buff, A.buff === 'sweeping' ? { n: 5 } : {}); this.recalc(p); this.float(p.x, p.y - 1.2, A.name, '#ffe9a8'); this.emit({ t: 'sfx', k: 'buff' }); break;
-      case 'aoe': { let n = 0; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && dist(m, p) < A.radius) { this.hurt(p, m, this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level, { sweep: true }); if (m.hp > 0) this.addBuff(m, 'slow'); n++; }
-        this.emit({ t: 'aoe', x: p.x, y: p.y, r: A.radius }); if (!n) this.float(p.x, p.y - 1.2, 'Thunder Clap', '#cfe3ff'); break; }
+        this.addBuff(p, A.buff, A.buff === 'sweeping' ? { n: 5 } : A.buff === 'block' ? { left: BUFFS.block.dur + 2 * this.tal(p, 'impblock') } : {}); this.recalc(p); this.float(p.x, p.y - 1.2, A.name, '#ffe9a8'); this.emit({ t: 'sfx', k: 'buff' }); break;
+      case 'aoe': { let n = 0; const boost = key === 'thunder' ? 1 + 0.15 * this.tal(p, 'impthunder') : 1;
+        for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && dist(m, p) < A.radius) { this.hurt(p, m, (this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level) * boost, { sweep: true, melee: key === 'whirlwind' }); if (m.hp > 0 && !A.noSlow) this.addBuff(m, 'slow'); n++; }
+        this.emit({ t: 'aoe', x: p.x, y: p.y, r: A.radius }); if (key === 'whirlwind') this.emit({ t: 'swing', who: p.id }); if (!n) this.float(p.x, p.y - 1.2, A.name, '#cfe3ff'); break; }
+      case 'hamstring': this.hurt(p, t, this.weaponHit(p) * 0.35 + 4 + p.level, { melee: true }); if (t.hp > 0) { this.addBuff(t, 'hamstring'); this.float(t.x, t.y - 0.6, 'Hamstrung', '#cfd8ff'); } p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
+      case 'cleave': { const dmg = this.weaponHit(p) * A.mult + A.bonus + A.perLvl * p.level; const o = this.s.ents.find(m => m.kind === 'mob' && m !== t && m.state !== 'dead' && m.hp > 0 && dist(m, t) < 2.6);
+        this.hurt(p, t, dmg, { melee: true }); if (o) this.hurt(p, o, dmg, { melee: true, sweep: true }); p.auto = true; this.emit({ t: 'swing', who: p.id }); break; }
+      case 'demo': { let n = 0; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && dist(m, p) < A.radius) { this.addBuff(m, 'demo'); if (m.state === 'idle') this.aggro(m, p); n++; }
+        this.float(p.x, p.y - 1.2, n ? 'Demoralizing Shout' : 'No enemies in range', '#d9b8ff'); this.emit({ t: 'aoe', x: p.x, y: p.y, r: A.radius }); this.emit({ t: 'sfx', k: 'buff' }); break; }
+      case 'bloodthirst': { this.hurt(p, t, (p.ap * 0.55 + 14 + p.level * 4) * (1 + 0.1 * this.tal(p, 'battletrance')), { melee: true }); const h = Math.round(p.hpMax * 0.05); p.hp = Math.min(p.hpMax, p.hp + h); this.float(p.x, p.y, `+${h}`, '#6fdc6a'); p.auto = true; this.emit({ t: 'swing', who: p.id }); break; }
+      case 'concussion': this.hurt(p, t, this.weaponHit(p) * 0.5 + 6 + p.level * 2, { melee: true }); if (t.hp > 0) { this.addBuff(t, 'stun', { left: 4 }); this.float(t.x, t.y - 0.8, 'Stunned', '#ffe9a8'); } p.auto = true; this.emit({ t: 'swing', who: p.id }); break;
     }
   },
-  cost(p, k) { const A = ABILITIES[k]; return Math.max(0, A.cost - (k === 'strike' ? 2 * this.tal(p, 'impstrike') : 0)); },
+  cost(p, k) { const A = ABILITIES[k]; return Math.max(0, A.cost - (k === 'strike' ? 2 * this.tal(p, 'impstrike') : 0) - (k === 'thunder' ? 4 * this.tal(p, 'impthunder') : 0)); },
   nearestEnemy(p, range) { let best = null, bd = range; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && m.state !== 'evade') { const d = dist(m, p); if (d < bd) { bd = d; best = m; } } return best; },
   // ---------- interaction: NPCs, corpses, quest objects
   interact(e) {
@@ -404,7 +419,7 @@ const Sim = {
     }
     if (t && t.kind === 'mob' && t.hp > 0 && p.auto && dist(p, t) <= MELEE && p.swingT <= 0 && p.eat <= 0) {
       const w = p.gear.weapon || { speed: 2 }; p.swingT = w.speed / (1 + (p.haste || 0)); p.facing = t.x >= p.x ? 1 : -1;
-      if (Math.random() < Math.max(0, 0.06 - (p.hit || 0))) this.float(t.x, t.y, 'Miss', '#cfd8ff'); else { const d = this.hurt(p, t, this.weaponHit(p), { melee: true }); p.res = Math.min(100, p.res + 4 + d * 0.35 * (w.twoHand ? 0.8 : 1)); }
+      if (Math.random() < Math.max(0, 0.06 - (p.hit || 0))) this.float(t.x, t.y, 'Miss', '#cfd8ff'); else { const d = this.hurt(p, t, this.weaponHit(p), { melee: true }); p.res = Math.min(100, p.res + 4 + d * 0.35 * (w.twoHand ? 0.8 : 1) + (Math.random() < 0.1 * this.tal(p, 'unbridled') ? 4 : 0)); }
       this.emit({ t: 'swing', who: p.id });
     }
   },

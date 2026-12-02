@@ -47,20 +47,21 @@ const UI = {
     $('#mename').textContent = `${p.name} · Lv ${p.level}`;
     $('#mehp').style.width = (p.hp / p.hpMax * 100) + '%'; $('#mehpt').textContent = `${Math.round(p.hp)} / ${p.hpMax}`;
     $('#merage').style.width = p.res + '%';
-    $('#mebuffs').innerHTML = p.buffs.map(b => `<span class="bf" title="${BUFFS[b.k].name}">${BUFFS[b.k].icon}<i>${Math.ceil(b.left) > 60 ? Math.ceil(b.left / 60) + 'm' : Math.ceil(b.left)}</i></span>`).join('');
+    const bh = p.buffs.map(b => `<span class="bf" title="${BUFFS[b.k].name}">${this.buffIco(b.k)}<i>${Math.ceil(b.left) > 60 ? Math.ceil(b.left / 60) + 'm' : Math.ceil(b.left)}</i></span>`).join(''); if (bh !== this._bh) { this._bh = bh; $('#mebuffs').innerHTML = bh; }
     const t = p.target ? Sim.ent(p.target) : null; const tf = $('#tgframe');
     if (t && (t.kind === 'mob' || t.kind === 'npc')) { tf.hidden = false;
       const isMob = t.kind === 'mob'; const name = isMob ? MOBS[t.type].name : NPCS[t.key].name;
       $('#tgpic').style.backgroundImage = `url(${ART}${isMob ? MOBS[t.type].art : NPCS[t.key].portrait})`;
       $('#tgname').innerHTML = isMob ? `<b style="color:${R2.conColor(t.level - p.level)}">${t.level}</b> ${esc(name)}${t.elite ? ' <em>Elite</em>' : ''}` : esc(name);
       $('#tghp').parentElement.classList.toggle('fr', !isMob); $('#tghp').style.width = isMob ? (t.hp / t.hpMax * 100) + '%' : '100%'; $('#tghpt').textContent = isMob ? (t.state === 'dead' ? 'Dead' : `${Math.round(t.hp)} / ${t.hpMax}`) : NPCS[t.key].title;
-      $('#tgbuffs').innerHTML = (t.buffs || []).map(b => `<span class="bf">${BUFFS[b.k].icon}</span>`).join('');
+      const tb = (t.buffs || []).map(b => `<span class="bf">${this.buffIco(b.k)}</span>`).join(''); if (tb !== this._tb) { this._tb = tb; $('#tgbuffs').innerHTML = tb; }
     } else tf.hidden = true;
     document.querySelectorAll('#abar .ab').forEach(b => { const i = +b.dataset.slot, k = p.bar[i]; const ic = b.querySelector('.ic'), cd = b.querySelector('.cd');
-      if (!k) { ic.textContent = ''; b.classList.add('empty'); cd.style.background = 'none'; return; } b.classList.remove('empty');
-      if (k === 'bread') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'bread' ? it.n : 0), 0); ic.innerHTML = `🍞<b class="cnt">${n}</b>`; cd.style.background = p.eat > 0 ? `conic-gradient(rgba(0,0,0,.55) 0 ${(1 - p.eat / 12) * 100}%, transparent 0)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k) && p.eat <= 0); return; }
-      if (k === 'potion') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'potion' ? it.n : 0), 0); ic.innerHTML = `🧪<b class="cnt">${n}</b>`; const f = p.potionCd / CONSUMABLES.potion.cd; cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k)); return; }
-      const A = ABILITIES[k]; ic.textContent = A.icon; const f = Math.max((p.cds[k] || 0) / (A.cd || 1), A.offGcd ? 0 : p.gcd / GCD); b.classList.toggle('armed', Main.armed === k); b.classList.toggle('lit2', (k === 'revenge' && !!Sim.buff(p, 'revengeok')) || (k === 'execute' && Sim.canUse(p, k)));
+      if (!k) { if (b.dataset.k) { ic.innerHTML = ''; b.dataset.k = ''; } b.classList.add('empty'); cd.style.background = 'none'; return; } b.classList.remove('empty');
+      if (b.dataset.k !== k) { b.dataset.k = k; ic.innerHTML = (k === 'bread' || k === 'potion' ? this.ico(k, CONSUMABLES[k].icon) : this.ico(k, ABILITIES[k].icon)) + '<b class="cnt"></b>'; }
+      if (k === 'bread') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'bread' ? it.n : 0), 0); ic.lastChild.textContent = n; cd.style.background = p.eat > 0 ? `conic-gradient(rgba(0,0,0,.55) 0 ${(1 - p.eat / 12) * 100}%, transparent 0)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k) && p.eat <= 0); return; }
+      if (k === 'potion') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'potion' ? it.n : 0), 0); ic.lastChild.textContent = n; const f = p.potionCd / CONSUMABLES.potion.cd; cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k)); return; }
+      const A = ABILITIES[k]; const f = Math.max((p.cds[k] || 0) / (A.cd || 1), A.offGcd ? 0 : p.gcd / GCD); b.classList.toggle('armed', Main.armed === k); b.classList.toggle('lit2', (k === 'revenge' && !!Sim.buff(p, 'revengeok')) || (k === 'execute' && Sim.canUse(p, k)));
       cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none';
       b.classList.toggle('off', !Sim.canUse(p, k) && f <= 0); b.classList.toggle('lit', k === 'victory' && p.victoryT > 0); });
     const need = XP_NEXT[p.level] || 1; $('#xpbar').style.width = (p.level >= MAX_LEVEL ? 100 : p.xp / need * 100) + '%'; $('#xptext').textContent = p.level >= MAX_LEVEL ? 'Max level for Thornvale' : `XP ${p.xp} / ${need}`;
@@ -127,6 +128,11 @@ const UI = {
   hint(text) { const h = $('#hint'); if (!h) return; h.textContent = text; h.hidden = !text; },
   banner(text, big) { const b = $('#banner'); b.textContent = text; b.className = 'banner show' + (big ? ' big' : ''); clearTimeout(this._bt); this._bt = setTimeout(() => b.className = 'banner', 2600); },
   // ---------- panels
+  popup(html) {
+    document.querySelectorAll('.itempop-bg').forEach(e => e.remove()); const bg = document.createElement('div'); bg.className = 'itempop-bg';
+    bg.innerHTML = `<div class="itempop"><button class="x" aria-label="Close">✕</button><div class="tip">${html}</div></div>`; document.body.appendChild(bg);
+    bg.onclick = e => { if (e.target === bg || e.target.classList.contains('x')) bg.remove(); }; return bg.querySelector('.tip');
+  },
   panel(html, cls = '') {
     this.close(); const w = document.createElement('div'); w.className = 'pwrap'; w.innerHTML = `<div class="panel ${cls}"><button class="x" aria-label="Close">✕</button>${html}</div>`;
     document.body.appendChild(w); w.querySelector('.x').onclick = () => this.close(); w.addEventListener('pointerdown', e => { if (e.target === w) this.close(); });
@@ -162,9 +168,12 @@ const UI = {
         box.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { pick = +b.dataset.r; box.querySelectorAll('.rw').forEach(x => x.classList.toggle('on', x === b)); t.disabled = false; t.textContent = 'Complete quest'; }); }
       t.onclick = () => { Sim.turnIn(qk, pick || 0); Main.save(); this.talk(npc); }; }
   },
+  ico(key, emoji, cls = '') { const k = ICON_ALIAS[key] || key; return ICON_ART.has(k) ? `<img class="aic ${cls}" src="icons/${k}.webp" alt="" draggable="false">` : emoji; },
+  talIco(t, cls = '') { return this.ico(t.ability || t.id, t.icon, cls); },
+  buffIco(k) { return ICON_FOR_BUFF[k] ? this.ico(ICON_FOR_BUFF[k], BUFFS[k].icon) : BUFFS[k].icon; },
   itemName(it) { if (!it) return ''; if (it.cons) return CONSUMABLES[it.cons].name; return it.name; },
   itemColor(it) { return it && it.rarity !== undefined ? RARITY[it.rarity].color : it && it.junk ? '#9d9d9d' : '#fff'; },
-  itemIcon(it) { return it.cons ? CONSUMABLES[it.cons].icon : it.junk ? '🦴' : SLOT_ICON[it.slot]; },
+  itemIcon(it) { return it.cons ? this.ico(it.cons, CONSUMABLES[it.cons].icon) : it.junk ? '🦴' : SLOT_ICON[it.slot]; },
   itemTip(it, cmp) {
     if (it.cons) return `<b>${CONSUMABLES[it.cons].name}</b><br><small>${CONSUMABLES[it.cons].desc}</small>`;
     if (it.junk) return `<b style="color:#9d9d9d">${esc(it.name)}</b><br><small>Sells for ${it.value}g</small>`;
@@ -212,8 +221,8 @@ const UI = {
   },
   trainer() {
     const p = Sim.player();
-    const w = this.panel(`<h2>📖 Warrior Training <small class="muted">🪙 ${p.gold}</small></h2><div class="opts">${Object.entries(ABILITIES).map(([k, A]) => { const known = p.known.includes(k);
-      return `<div class="opt train ${known ? 'known' : ''}"><span class="ic">${A.icon}</span><span><b>${A.name}</b> <small class="muted">level ${A.lvl}${A.cost ? ` · ${A.cost} rage` : ''}${A.cd ? ` · ${A.cd}s cooldown` : ''}</small><br><small>${A.desc}</small></span>${known ? '<span class="muted">Known</span>' : `<button class="btn primary" data-l="${k}" ${p.level >= A.lvl && p.gold >= A.train ? '' : 'disabled'}>${A.train}g</button>`}</div>`; }).join('')}</div>
+    const w = this.panel(`<h2>📖 Warrior Training <small class="muted">🪙 ${p.gold}</small></h2><div class="opts">${Object.entries(ABILITIES).filter(([k, A]) => !A.talent).map(([k, A]) => { const known = p.known.includes(k);
+      return `<div class="opt train ${known ? 'known' : ''}"><span class="ic">${this.ico(k, A.icon)}</span><span><b>${A.name}</b> <small class="muted">level ${A.lvl}${A.cost ? ` · ${A.cost} rage` : ''}${A.cd ? ` · ${A.cd}s cooldown` : ''}</small><br><small>${A.desc}</small></span>${known ? '<span class="muted">Known</span>' : `<button class="btn primary" data-l="${k}" ${p.level >= A.lvl && p.gold >= A.train ? '' : 'disabled'}>${A.train}g</button>`}</div>`; }).join('')}</div>
       <p class="muted">New skills go on your action bar automatically. Rearrange them from the menu.</p>
       <div class="acts"><button class="btn" data-reset>Reset talents of ${esc(Sim.specName(p, p.spec))} (free)</button></div>`, 'wide');
     w.querySelector('[data-reset]').onclick = () => { Sim.resetTalents(); Main.save(); this.trainer(); };
@@ -242,17 +251,17 @@ const UI = {
       <div class="ttabs">${Object.entries(TREES).map(([k, t]) => `<button class="ttab${k === this.talTab ? ' on' : ''}" data-tt="${k}">${t.icon} ${t.name} <small>${Sim.spentIn(p, k)}</small></button>`).join('')}</div>
       <p class="tdesc">${esc(T.desc)}</p>
       <p class="pts">${p.level < TALENT_START ? `Talents unlock at level ${TALENT_START}.` : `<b>${left}</b> point${left === 1 ? '' : 's'} to spend · you earn one per level`}</p>
-      <div class="tree">${[1, 2, 3, 4].map(tier => { const need = (tier - 1) * 2, open = inTree >= need;
+      <div class="tree">${[1, 2, 3, 4, 5, 6].filter(n => T.talents.some(t => t.tier === n)).map(tier => { const need = (tier - 1) * 2, open = inTree >= need;
         return `<div class="tier${open ? '' : ' locked'}"><span class="tl">${open ? `Tier ${tier}` : `🔒 ${need} pts`}</span>${T.talents.filter(t => t.tier === tier).map(t => { const r = Sim.tal(p, t.id), can = Sim.canLearnTalent(p, this.talTab, t);
-          return `<button class="tal${r ? ' has' : ''}${can ? ' can' : ''}${r === t.max ? ' max' : ''}" data-t="${t.id}"><span class="ti">${t.icon}</span><b>${esc(t.name)}</b><small>${r}/${t.max}</small></button>`; }).join('')}</div>`; }).join('')}</div>
-      <div class="tip" id="tip"></div>`, 'wide');
+          return `<button class="tal${r ? ' has' : ''}${can ? ' can' : ''}${r === t.max ? ' max' : ''}" data-t="${t.id}"><span class="ti">${this.talIco(t)}</span><b>${esc(t.name)}</b><small>${r}/${t.max}</small></button>`; }).join('')}</div>`; }).join('')}</div>
+      `, 'wide');
     w.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const i = +b.dataset.sp; if (i !== p.spec) { Sim.startSwitch(i); this.close(); } });
     w.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => this.talents(b.dataset.tt));
-    const tip = w.querySelector('#tip');
     w.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = T.talents.find(x => x.id === b.dataset.t), r = Sim.tal(p, t.id), can = Sim.canLearnTalent(p, this.talTab, t);
-      tip.innerHTML = `<b>${t.icon} ${esc(t.name)}</b> <small class="muted">rank ${r}/${t.max}</small><span>${esc(t.desc(Math.max(1, r)))}</span>${r && r < t.max ? `<small class="muted">Next rank: ${esc(t.desc(r + 1))}</small>` : ''}
+      const tip = this.popup(`<div class="tiphead">${this.talIco(t, 'big')}<div><b>${esc(t.name)}</b><br><small class="muted">${T.name} · tier ${t.tier}</small></div></div>`);
+      tip.innerHTML += `<b class="hide">${esc(t.name)}</b> <small class="muted">rank ${r}/${t.max}</small><span>${esc(t.desc(Math.max(1, r)))}</span>${r && r < t.max ? `<small class="muted">Next rank: ${esc(t.desc(r + 1))}</small>` : ''}
         <div class="acts">${can ? `<button class="btn primary" data-learn>${r ? 'Add a point' : 'Learn'}</button>` : `<span class="muted">${r === t.max ? 'Fully learned' : left <= 0 ? 'No points left' : `Spend ${(t.tier - 1) * 2} points in ${T.name} first`}</span>`}</div>`;
-      const l = tip.querySelector('[data-learn]'); if (l) l.onclick = () => { if (Sim.learnTalent(this.talTab, t.id)) { Main.save(); this.talents(); } }; });
+      const l = tip.querySelector('[data-learn]'); if (l) l.onclick = () => { if (Sim.learnTalent(this.talTab, t.id)) { Snd.play('click'); Main.save(); const y = this.cur.querySelector('.panel').scrollTop; this.talents(); this.cur.querySelector('.panel').scrollTop = y; } }; });
   },
   questLog() {
     const p = Sim.player(); const act = Object.keys(p.quests).filter(k => p.quests[k].state !== 'done'), done = Object.keys(p.quests).filter(k => p.quests[k].state === 'done').length;

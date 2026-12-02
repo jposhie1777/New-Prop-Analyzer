@@ -67,7 +67,7 @@ const Main = {
   },
   // abilities that need a target: use them at once on a good target, otherwise arm them and wait for a tap on an enemy
   armed: null,
-  needsTarget(k) { const A = ABILITIES[k]; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam'].includes(A.kind); },
+  needsTarget(k) { const A = ABILITIES[k]; return A && ['melee', 'dot', 'charge', 'victory', 'execute', 'revenge', 'shieldslam', 'hamstring', 'cleave', 'bloodthirst', 'concussion'].includes(A.kind); },
   press(k) {
     const p = Sim.player(); if (!p || p.dead) return;
     if (this.armed === k) { this.disarm(); return; }
