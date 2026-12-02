@@ -56,6 +56,7 @@ const UI = {
     } else tf.hidden = true;
     document.querySelectorAll('#abar .ab').forEach(b => { const i = +b.dataset.slot, k = p.bar[i]; const ic = b.querySelector('.ic'), cd = b.querySelector('.cd');
       if (!k) { ic.textContent = ''; b.classList.add('empty'); cd.style.background = 'none'; return; } b.classList.remove('empty');
+      if (k === 'bread') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'bread' ? it.n : 0), 0); ic.innerHTML = `🍞<b class="cnt">${n}</b>`; cd.style.background = p.eat > 0 ? `conic-gradient(rgba(0,0,0,.55) 0 ${(1 - p.eat / 12) * 100}%, transparent 0)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k) && p.eat <= 0); return; }
       if (k === 'potion') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'potion' ? it.n : 0), 0); ic.innerHTML = `🧪<b class="cnt">${n}</b>`; const f = p.potionCd / CONSUMABLES.potion.cd; cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k)); return; }
       const A = ABILITIES[k]; ic.textContent = A.icon; const f = Math.max((p.cds[k] || 0) / (A.cd || 1), A.offGcd ? 0 : p.gcd / GCD); b.classList.toggle('lit2', (k === 'revenge' && !!Sim.buff(p, 'revengeok')) || (k === 'execute' && Sim.canUse(p, k)));
       cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none';

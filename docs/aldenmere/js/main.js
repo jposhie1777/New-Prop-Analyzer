@@ -90,8 +90,8 @@ const Main = {
       <li><b>Gear roles:</b> items are marked 🛡️ tank (Stamina, Dodge, Parry, Block) or ⚔️ damage (Strength, Crit, Hit, Haste). Quest rewards let you choose.</li></ul>`, 'wide');
   },
   arrange() {
-    const p = Sim.player(); const opts = [...new Set([...p.known, ...Object.values(TREES).flatMap(t => t.talents.filter(x => x.ability && Sim.tal(p, x.id)).map(x => x.ability)), 'potion'])];
-    const w = UI.panel(`<h2>⌨️ Action bar</h2><p class="muted">Pick what goes in each slot. Slots 1–5 are the bottom row, 6–10 the row above. Each setup has its own bar.</p>${p.bar.map((k, i) => `<div class="arr"><b>${i + 1}</b><select data-i="${i}"><option value="">(empty)</option>${opts.map(o => `<option value="${o}" ${o === k ? 'selected' : ''}>${o === 'potion' ? '🧪 Healing Draught' : ABILITIES[o].icon + ' ' + ABILITIES[o].name}</option>`).join('')}</select></div>`).join('')}`);
+    const p = Sim.player(); const opts = [...new Set([...p.known, ...Object.values(TREES).flatMap(t => t.talents.filter(x => x.ability && Sim.tal(p, x.id)).map(x => x.ability)), 'bread', 'potion'])];
+    const w = UI.panel(`<h2>⌨️ Action bar</h2><p class="muted">Pick what goes in each slot. Slots 1–5 are the bottom row, 6–10 the row above. Each setup has its own bar.</p>${p.bar.map((k, i) => `<div class="arr"><b>${i + 1}</b><select data-i="${i}"><option value="">(empty)</option>${opts.map(o => `<option value="${o}" ${o === k ? 'selected' : ''}>${o === 'potion' ? '🧪 Healing Draught' : o === 'bread' ? '🍞 Honey Bread' : ABILITIES[o].icon + ' ' + ABILITIES[o].name}</option>`).join('')}</select></div>`).join('')}`);
     w.querySelectorAll('select').forEach(s => s.onchange = () => { p.bar[+s.dataset.i] = s.value || null; this.save(); });
   },
   title() {

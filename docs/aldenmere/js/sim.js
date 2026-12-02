@@ -33,7 +33,7 @@ const Sim = {
     // (players start with auto-retaliate on; it can be switched off in the menu)
     const C = CLASSES[cls]; const sp = this.townSpawn();
     const p = { id: NEXT_ID++, kind: 'player', name, cls, level: 1, xp: 0, x: sp[0], y: sp[1], facing: 1, gold: 0, res: 0, hp: 1, hpMax: 1,
-      known: [...C.start], bar: ['strike', 'charge', null, null, null, null, null, null, null, 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
+      known: [...C.start], bar: ['strike', 'charge', null, null, null, null, null, null, 'bread', 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
       gear: {}, bags: new Array(16).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0, autoRetaliate: true };
     p.gear.weapon = { id: NEXT_ITEM++, name: 'Worn Shortsword', slot: 'weapon', rarity: 1, ilvl: 1, stats: {}, dmg: [3, 6], speed: 2.2, value: 3 };
     p.gear.shield = { id: NEXT_ITEM++, name: 'Battered Buckler', slot: 'shield', rarity: 1, ilvl: 1, stats: { armor: 18 }, value: 2 };
@@ -65,7 +65,7 @@ const Sim = {
   weaponHit(p) { const w = p.gear.weapon || { dmg: [1, 2], speed: 2 }; return (rnd(w.dmg[0], w.dmg[1]) + p.ap / 14 * w.speed) * (w.twoHand ? 1 + 0.04 * this.tal(p, 'twohand') : 1); },
   // ---------- talents and the two saved setups (talents, action bar and gear for each)
   ensureSpecs(p) {
-    if (p.specs) { for (const sp of p.specs) while (sp.bar.length < 10) sp.bar.push(null); p.bar = p.specs[p.spec].bar; return; }
+    if (p.specs) { for (const sp of p.specs) { while (sp.bar.length < 10) sp.bar.push(null); if (!sp.bar.includes('bread')) { const e = [8, 7, 6, 5].find(i => !sp.bar[i]); if (e !== undefined) sp.bar[e] = 'bread'; } } p.bar = p.specs[p.spec].bar; return; }
     p.specs = [{ name: 'Setup 1', pts: {}, bar: p.bar || ['strike', 'charge', null, null, null, 'potion'], gear: {} }, { name: 'Setup 2', pts: {}, bar: [...(p.bar || ['strike', 'charge', null, null, null, 'potion'])], gear: {} }];
     p.spec = 0; p.bar = p.specs[0].bar;
   },
@@ -267,6 +267,7 @@ const Sim = {
   // ---------- abilities
   canUse(p, key) {
     if (key === 'potion') return p.potionCd <= 0 && p.bags.some(b => b && b.cons === 'potion');
+    if (key === 'bread') return p.combatT <= 0 && p.eat <= 0 && !p.dead && p.bags.some(b => b && b.cons === 'bread');
     const A = ABILITIES[key]; if (!A || !this.knows(p, key) || p.dead || p.casting) return false;
     if ((p.cds[key] || 0) > 0 || (!A.offGcd && p.gcd > 0) || this.stunned(p)) return false;
     if (A.kind === 'victory' && p.victoryT <= 0) return false;
@@ -279,6 +280,7 @@ const Sim = {
   use(key) {
     const p = this.player(); if (!p || p.dead) return;
     if (key === 'potion') return this.usePotion(p);
+    if (key === 'bread') { const i = p.bags.findIndex(b => b && b.cons === 'bread'); if (i < 0) { this.msg('You have no Honey Bread. Buy some from Gamlin at the inn.', 'bad'); return; } return this.useItem(p, i); }
     const A = ABILITIES[key]; if (!A || !this.knows(p, key) || p.casting) return;
     if ((p.cds[key] || 0) > 0 || (!A.offGcd && p.gcd > 0)) return;
     const cost = this.cost(p, key); if (p.res < cost) { this.msg('Not enough rage.', 'bad'); return; }
