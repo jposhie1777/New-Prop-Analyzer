@@ -216,7 +216,7 @@ const R3 = {
     }
     const geoOf = k => k === 'oak' ? G.oak : k === 'pine' ? G.pine : k === 'dead' ? G.dead : k === 'tuft' ? G.tuft : G.rocks[+k.slice(4)];
     const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
-    this.ghostMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.28, depthWrite: false });
+    this.ghostMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false });
     for (const c of chunks.values()) {
       const mesh = new THREE.InstancedMesh(geoOf(c.kind), mat, c.items.length); mesh.castShadow = c.shadow; mesh.receiveShadow = true;
       c.items.forEach((it, i) => {
@@ -298,7 +298,12 @@ const R3 = {
     const s = Sim.s, p = s.player; if (!p || !this.camera) return;
     const dt = Math.min(0.1, (now - (this.lastNow || now)) / 1000); this.lastNow = now;
     this.cam.x += (p.x - this.cam.x) * 0.18; this.cam.y += (p.y - this.cam.y) * 0.18;
-    const dist = 5.6 / this.zoom, cx = this.cam.x, cz = this.cam.y;
+    const cx = this.cam.x, cz = this.cam.y; let want = 5.6 / this.zoom;
+    // keep the camera out of the mountain wall: slide it in until the ground behind the hero is open
+    const z = Sim.s.zone, open = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y); if (xi < 1 || yi < 1 || xi >= z.W - 1 || yi >= z.H - 1) return false; return z.obs[yi * z.W + xi] !== OB.MOUNTAIN; };
+    const hx = Math.sin(this.yaw) * Math.cos(this.pitch), hz = Math.cos(this.yaw) * Math.cos(this.pitch);
+    for (let d = 1.5; d <= want; d += 0.5) { let ok = true; for (const m of [0, 1.5]) if (!open(cx + hx * (d + m), cz + hz * (d + m))) ok = false; if (!ok) { want = Math.max(3, d - 0.5); break; } }
+    this.camD = this.camD ? this.camD + (want - this.camD) * Math.min(1, dt * 6) : want; const dist = this.camD;
     this.camera.position.set(cx + Math.sin(this.yaw) * Math.cos(this.pitch) * dist, 0.75 + Math.sin(this.pitch) * dist, cz + Math.cos(this.yaw) * Math.cos(this.pitch) * dist);
     this.camera.lookAt(cx, 0.75, cz); this.camera.updateMatrixWorld();
     this.sky.position.copy(this.camera.position);
@@ -394,17 +399,25 @@ const R3 = {
 
   // trees standing between the camera and the hero turn see-through
   fadeTrees(p) {
-    const want = new Set(), cx = this.camera.position.x - p.x, cz = this.camera.position.z - p.y, cl = Math.hypot(cx, cz) || 1, ux = cx / cl, uz = cz / cl;
-    for (let yy = Math.floor(p.y) - 10; yy <= Math.floor(p.y) + 10; yy++) for (let xx = Math.floor(p.x) - 10; xx <= Math.floor(p.x) + 10; xx++) {
+    // trees on the line from the camera to the hero turn see-through; trees right by the lens disappear entirely
+    const want = new Map(), cx = this.camera.position.x - p.x, cz = this.camera.position.z - p.y, cl = Math.hypot(cx, cz) || 1, ux = cx / cl, uz = cz / cl;
+    for (let yy = Math.floor(p.y) - 12; yy <= Math.floor(p.y) + 12; yy++) for (let xx = Math.floor(p.x) - 12; xx <= Math.floor(p.x) + 12; xx++) {
       const list = this.treeAt.get(xx + ',' + yy); if (!list) continue;
-      for (const t of list) { const ax = t.x - p.x, az = t.y - p.y, along = ax * ux + az * uz, side = Math.abs(ax * uz - az * ux); if (along > 0.2 && along < 8.5 && side < 1.7) want.add(t); }
+      for (const t of list) {
+        const ax = t.x - p.x, az = t.y - p.y, along = ax * ux + az * uz, side = Math.abs(ax * uz - az * ux);
+        const nearLens = Math.hypot(t.x - this.camera.position.x, t.y - this.camera.position.z) < 5;
+        if (nearLens || (along > cl * 0.45 && side < 2.6)) want.set(t, 'gone'); else if (along > 0.2 && side < 1.7) want.set(t, 'ghost');
+      }
     }
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (const g of this.ghosts) if (!want.has(g.t)) { g.t.mesh.setMatrixAt(g.t.i, g.t.m); g.t.mesh.instanceMatrix.needsUpdate = true; g.t.hidden = false; this.scene.remove(g.mesh); }
-    this.ghosts = this.ghosts.filter(g => want.has(g.t));
-    for (const t of want) {
-      if (t.hidden) continue; t.hidden = true; t.mesh.setMatrixAt(t.i, zero); t.mesh.instanceMatrix.needsUpdate = true;
-      const gm = new THREE.Mesh(t.geo, this.ghostMat); gm.matrixAutoUpdate = false; gm.matrix.copy(t.m); this.scene.add(gm); this.ghosts.push({ t, mesh: gm });
+    for (const g of this.ghosts) if (want.get(g.t) !== g.mode) { if (!want.has(g.t)) { g.t.mesh.setMatrixAt(g.t.i, g.t.m); g.t.mesh.instanceMatrix.needsUpdate = true; g.t.hidden = false; } if (g.mesh) this.scene.remove(g.mesh); g.drop = true; }
+    this.ghosts = this.ghosts.filter(g => !g.drop);
+    const have = new Set(this.ghosts.map(g => g.t));
+    for (const [t, mode] of want) {
+      if (have.has(t)) continue;
+      if (!t.hidden) { t.hidden = true; t.mesh.setMatrixAt(t.i, zero); t.mesh.instanceMatrix.needsUpdate = true; }
+      let gm = null; if (mode === 'ghost') { gm = new THREE.Mesh(t.geo, this.ghostMat); gm.matrixAutoUpdate = false; gm.matrix.copy(t.m); this.scene.add(gm); }
+      this.ghosts.push({ t, mesh: gm, mode });
     }
   },
 
