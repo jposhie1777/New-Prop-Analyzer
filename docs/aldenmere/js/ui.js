@@ -270,22 +270,24 @@ const UI = {
   },
   // how a dungeon's level range compares to you
   dungeonFit(D, lvl) { const [lo, hi] = D.lv; return lvl < lo - 2 ? { t: 'Too dangerous', c: '#ff3b3b' } : lvl < lo ? { t: 'Hard for you', c: '#ff8c2a' } : lvl <= hi ? { t: 'Right for your level', c: '#ffe14a' } : lvl <= hi + 3 ? { t: 'Easy', c: '#42d442' } : { t: 'Trivial', c: '#a0a0a0' }; },
-  diffOk(p, k, d) { return d === 0 || ((p.clears || {})[k] || 0) >= d; },
+  diffOk(p, k, d) { return true; }, // every difficulty can be picked; clears are tracked as trophies
+  diffCleared(p, k, d) { return d === 0 || ((p.clears || {})[k] || 0) >= d; },
   diffPicker(p, k) { const cur = this.diffSel || 0;
     return `<div class="diffs">${DIFF.map((D, d) => { const ok = k ? this.diffOk(p, k, d) : true; return `<button class="dff${d === cur ? ' on' : ''}${ok ? '' : ' locked'}" data-df="${d}" style="--dc:${D.color}">${ok ? '' : '🔒 '}${D.name}</button>`; }).join('')}</div>`; },
   diffNote(d) { const D = DIFF[d]; return `<small class="dnote" style="color:${D.color}">${D.name}: monsters ${D.hp > 1 ? `×${D.hp} health, ×${D.dmg} damage, +${D.lv} level${D.lv > 1 ? 's' : ''}` : 'normal strength'} · loot +${D.ilvl} item levels · epic ${Math.round(D.epic[0] * 100)}% per boss, ${Math.round(D.epic[1] * 100)}% final${D.leg[1] ? ` · <b style="color:#ff8000">legendary ${D.leg[0] * 100}% / ${D.leg[1] * 100}% final</b>` : ''}</small>`; },
   dungeonGuide() {
     const p = Sim.player(), inside = ZONES[Sim.s.zoneId].dungeon, d = this.diffSel || 0;
     const w = this.panel(`<h2>🏰 Dungeons <small class="muted">you are level ${p.level}</small></h2>
-      <p class="muted">Each dungeon is a long crawl: rooms of monster packs (gold-named <b style="color:#ffcf5a">champions</b> hit harder) and four bosses with special attacks. Step out of red circles! Queue from anywhere for a group of five, or walk in through the entrance. Clear a dungeon to unlock its next difficulty, with better loot.</p>
+      <p class="muted">Each dungeon is a long crawl: rooms of monster packs (gold-named <b style="color:#ffcf5a">champions</b> hit harder) and four bosses with special attacks. Step out of red circles! Pick a difficulty, then queue from anywhere for a group of five or enter alone. Harder difficulties mean tougher monsters and better loot; legendaries drop only on Mythic.</p>
       <h3>Difficulty</h3>${this.diffPicker(p, null)}${this.diffNote(d)}
       <div class="dlist">${DUNGEONS.map(k => { const D = ZONES[k], f = this.dungeonFit({ lv: [D.lv[0] + DIFF[d].lv * 2, D.lv[1] + DIFF[d].lv * 2] }, p.level), ok = this.diffOk(p, k, d), cl = (p.clears || {})[k] || 0;
         return `<div class="dg" style="border-color:${f.c}"><div class="dgh"><b>${esc(D.name)}</b><span class="dlv" style="color:${f.c}">Lv ${D.levels}</span></div><small class="fit" style="color:${f.c}">● ${f.t}${d ? ` on ${DIFF[d].name}` : ''}</small>
           <p>${esc(D.blurb)}</p><small class="muted">📍 ${esc(D.where)}<br>👑 Bosses: ${D.bosses.map(b => esc(MOBS[b].name)).join(', ')}<br>🏆 Cleared: ${cl ? DIFF.slice(0, cl).map(x => `<b style="color:${x.color}">${x.name}</b>`).join(', ') : 'not yet'}</small>
-          <div class="acts">${!ok ? `<span class="muted">🔒 Clear ${DIFF[d - 1].name} first</span>` : inside ? '' : `${CLASSES[p.cls].roles.includes('tank') ? `<button class="btn primary" data-q="${k}" data-r="tank">🛡️ Queue as tank</button>` : ''}${CLASSES[p.cls].roles.includes('heal') ? `<button class="btn primary" data-q="${k}" data-r="heal">✚ Queue as healer</button>` : ''}<button class="btn primary" data-q="${k}" data-r="dps">⚔️ Queue as damage</button>`}${D.parent === Sim.s.zoneId && !inside ? `<button class="btn" data-show="${k}">🗺️ Show entrance</button>` : ''}</div></div>`; }).join('')}</div>
+          ${!this.diffCleared(p, k, d) ? `<small class="warnd">⚠️ You haven't cleared ${DIFF[d - 1].name} yet. ${DIFF[d].name} will be tough.</small>` : ''}<div class="acts">${inside ? '' : `<button class="btn" data-solo="${k}">🗡️ Enter alone</button>`}${inside ? '' : `${CLASSES[p.cls].roles.includes('tank') ? `<button class="btn primary" data-q="${k}" data-r="tank">🛡️ Queue as tank</button>` : ''}${CLASSES[p.cls].roles.includes('heal') ? `<button class="btn primary" data-q="${k}" data-r="heal">✚ Queue as healer</button>` : ''}<button class="btn primary" data-q="${k}" data-r="dps">⚔️ Queue as damage</button>`}${D.parent === Sim.s.zoneId && !inside ? `<button class="btn" data-show="${k}">🗺️ Show entrance</button>` : ''}</div></div>`; }).join('')}</div>
       ${inside ? '<div class="acts"><button class="btn" data-leave>🚪 Leave this dungeon</button></div>' : ''}`, 'wide');
     w.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { this.diffSel = +b.dataset.df; const y = w.querySelector('.panel').scrollTop; this.dungeonGuide(); this.cur.querySelector('.panel').scrollTop = y; });
     w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => this.queue(b.dataset.q, b.dataset.r, d));
+    w.querySelectorAll('[data-solo]').forEach(b => b.onclick = () => { const D = ZONES[b.dataset.solo]; if (p.dead) return; if (!confirm(`Enter ${D.name} (${DIFF[d].name}) alone? It is built for a group of five.`)) return; this.close(); Sim.travel(b.dataset.solo, { diff: d }); Main.save(); });
     w.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { this.mapFocusPortal = b.dataset.show; this.worldMap(); });
     const lv = w.querySelector('[data-leave]'); if (lv) lv.onclick = () => { this.close(); Sim.leaveDungeon(); Main.save(); };
   },
