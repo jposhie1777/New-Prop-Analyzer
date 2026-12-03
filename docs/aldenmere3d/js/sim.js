@@ -153,11 +153,21 @@ const Sim = {
   // ---------- talents and the two saved setups (talents, action bar and gear for each)
   ensureSpecs(p) {
     if (!p.specs) { p.specs = [{ name: 'Setup 1', pts: {}, bar: p.bar || ['strike', 'charge', null, null, null, 'potion'], gear: {} }, { name: 'Setup 2', pts: {}, bar: [...(p.bar || ['strike', 'charge', null, null, null, 'potion'])], gear: {} }]; p.spec = 0; }
-    for (const sp of p.specs) { while (sp.bar.length < 10) sp.bar.push(null); if (!sp.bar.includes('bread')) { const e = [8, 7, 6, 5].find(i => !sp.bar[i]); if (e !== undefined) sp.bar[e] = 'bread'; } }
-    // the hearthstone (and, from level 5, the horse) go on the bar once; after that you can move or remove them
-    const give = (k, flag) => { if (p[flag]) return; p[flag] = true; for (const sp of p.specs) if (!sp.bar.includes(k)) { const e = [7, 6, 5, 9, 4, 3].find(i => !sp.bar[i]); if (e !== undefined) sp.bar[e] = k; } };
+    for (const sp of p.specs) { while (sp.bar.length < 10) sp.bar.push(null); }
+    // each setup keeps several named battle bars ("sets"); sp.bar always points at the active one
+    for (const sp of p.specs) { if (!sp.sets) { sp.sets = [{ name: 'Main', bar: sp.bar }]; sp.setIdx = 0; } sp.setIdx = Math.min(sp.setIdx || 0, sp.sets.length - 1); for (const st of sp.sets) while (st.bar.length < 10) st.bar.push(null); sp.bar = sp.sets[sp.setIdx].bar; }
+    // a small utility bar shared by every setup: food, hearthstone, horse and other out-of-combat things
+    if (!p.util) { p.util = [null, null, null, null, null]; for (const k of ['bread', 'hearth', 'mount']) { let had = false; for (const sp of p.specs) for (const st of sp.sets) { const i = st.bar.indexOf(k); if (i >= 0) { st.bar[i] = null; had = true; } } if (had || k === 'bread') this.putUtil(p, k); } }
+    // the hearthstone (and, from level 5, the horse) go on the utility bar once; after that you can move or remove them
+    const give = (k, flag) => { if (p[flag]) return; p[flag] = true; if (!p.util.includes(k) && !p.specs.some(sp => sp.sets.some(st => st.bar.includes(k)))) this.putUtil(p, k); };
     give('hearth', 'gotHearth'); if (p.level >= MOUNT_LEVEL) give('mount', 'gotMount');
     p.bar = p.specs[p.spec].bar;
+  },
+  putUtil(p, k) { const e = p.util.indexOf(null); if (e >= 0) p.util[e] = k; },
+  barSet(i) { const p = this.player(), sp = p.specs[p.spec]; if (!sp.sets[i]) return; sp.setIdx = i; sp.bar = sp.sets[i].bar; p.bar = sp.bar; },
+  nextBarSet() { const p = this.player(), sp = p.specs[p.spec]; this.barSet((sp.setIdx + 1) % sp.sets.length); this.msg(`Action bar: ${sp.sets[sp.setIdx].name}`, 'info'); },
+  addBarSet(name) { const p = this.player(), sp = p.specs[p.spec]; if (sp.sets.length >= 4) return false; sp.sets.push({ name: name || `Set ${sp.sets.length + 1}`, bar: [...sp.bar] }); this.barSet(sp.sets.length - 1); return true; },
+  removeBarSet(i) { const p = this.player(), sp = p.specs[p.spec]; if (sp.sets.length <= 1) return false; sp.sets.splice(i, 1); this.barSet(Math.min(sp.setIdx >= i ? Math.max(0, sp.setIdx - 1) : sp.setIdx, sp.sets.length - 1)); return true;
   },
   tal(p, id) { return p.specs ? p.specs[p.spec].pts[id] || 0 : 0; },
   talentPoints(p) { return Math.max(0, p.level - TALENT_START + 1); },
@@ -180,8 +190,8 @@ const Sim = {
   },
   resetTalents() {
     const p = this.player(), sp = p.specs[p.spec];
-    for (const tk in treesOf(p)) for (const t of treesOf(p)[tk].talents) if (t.ability) sp.bar = sp.bar.map(k => k === t.ability ? null : k);
-    for (const tk in treeSkillsOf(p)) for (const [a] of treeSkillsOf(p)[tk]) sp.bar = sp.bar.map(k => k === a ? null : k);
+    const gone = new Set(); for (const tk in treesOf(p)) for (const t of treesOf(p)[tk].talents) if (t.ability) gone.add(t.ability); for (const tk in treeSkillsOf(p)) for (const [a] of treeSkillsOf(p)[tk]) gone.add(a);
+    for (const st of sp.sets) for (let i = 0; i < st.bar.length; i++) if (gone.has(st.bar[i])) st.bar[i] = null; p.util = p.util.map(k => gone.has(k) ? null : k);
     sp.pts = {}; p.bar = sp.bar; this.recalc(p); this.msg('Your talents have been reset. Spend your points again from the talent screen.', 'info');
   },
   startSwitch(i) {

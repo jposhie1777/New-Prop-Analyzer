@@ -11,7 +11,7 @@ const UI = {
       <div class="mini" id="minibtn"><canvas id="mini" width="200" height="200"></canvas></div><div class="zoom"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">－</button></div><button class="leavebtn" id="leavebtn" hidden>🚪 Leave</button>
       <div class="qtrack" id="qtrack"></div><div class="partyf" id="partyf"></div><div class="elist" id="elist"></div>
 
-      <div class="abar" id="abar"></div><div class="castbar" id="castbar" hidden><i></i><span></span></div><div class="hint" id="hint" hidden></div>
+      <div class="abar" id="abar"></div><div class="ubar" id="ubar"></div><button class="setbtn" id="setbtn" aria-label="Switch action bar set"><b>⇄</b><small id="setname"></small></button><div class="castbar" id="castbar" hidden><i></i><span></span></div><div class="hint" id="hint" hidden></div>
       <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
       <div class="log" id="log"></div><div class="banner" id="banner"></div>
       <div class="death" id="death" hidden><h2>You have died</h2><button class="btn primary" id="release">Release spirit</button></div>`;
@@ -19,6 +19,9 @@ const UI = {
     $('#release').onclick = () => { Sim.release(); Main.save(); };
     $('#leavebtn').onclick = () => { const e = Sim.s.ents.find(e => e.kind === 'portal' && e.exit); if (e) this.portal(e); };
     const ab = $('#abar'); ab.innerHTML = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i + 1}</small></button>`).join('');
+    const ub = $('#ubar'); ub.innerHTML = [0, 1, 2, 3, 4].map(i => `<button class="ab" data-u="${i}"><span class="ic"></span><i class="cd"></i></button>`).join('');
+    ub.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().util[+b.dataset.u]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } else Main.arrange(); }));
+    $('#setbtn').onclick = () => { const p = Sim.player(), sp = p.specs[p.spec]; if (sp.sets.length > 1) Sim.nextBarSet(); else Main.arrange(); };
     ab.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().bar[+b.dataset.slot]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } }));
     this.miniBase = this.renderMiniBase();
   },
@@ -61,7 +64,8 @@ const UI = {
       $('#tghp').parentElement.classList.toggle('fr', !isMob); $('#tghp').style.width = isMob ? (t.hp / t.hpMax * 100) + '%' : '100%'; $('#tghpt').textContent = isMob ? (t.state === 'dead' ? 'Dead' : `${Math.round(t.hp)} / ${t.hpMax}`) : NPCS[t.key].title;
       const tb = (t.buffs || []).map(b => `<span class="bf">${this.buffIco(b.k)}</span>`).join(''); if (tb !== this._tb) { this._tb = tb; $('#tgbuffs').innerHTML = tb; }
     } else tf.hidden = true;
-    document.querySelectorAll('#abar .ab').forEach(b => { const i = +b.dataset.slot, k = p.bar[i]; const ic = b.querySelector('.ic'), cd = b.querySelector('.cd');
+    const sp = p.specs[p.spec], sn = sp.sets.length > 1 ? `${sp.setIdx + 1}/${sp.sets.length}` : '+'; if ($('#setname').textContent !== sn) $('#setname').textContent = sn; $('#setbtn').title = sp.sets[sp.setIdx].name;
+    document.querySelectorAll('#abar .ab, #ubar .ab').forEach(b => { const i = +b.dataset.slot, k = b.dataset.u !== undefined ? p.util[+b.dataset.u] : p.bar[i]; const ic = b.querySelector('.ic'), cd = b.querySelector('.cd');
       if (!k) { if (b.dataset.k) { ic.innerHTML = ''; b.dataset.k = ''; } b.classList.add('empty'); cd.style.background = 'none'; return; } b.classList.remove('empty');
       if (b.dataset.k !== k) { b.dataset.k = k; ic.innerHTML = (k === 'bread' || k === 'potion' ? this.ico(k, CONSUMABLES[k].icon) : TRAVEL_KEYS[k] ? this.ico(k, TRAVEL_KEYS[k].icon) : this.ico(k, ABILITIES[k].icon)) + '<b class="cnt"></b>'; }
       if (TRAVEL_KEYS[k]) { const f = k === 'hearth' ? (p.cds.hearth || 0) / HEARTH_CD : 0; cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k)); b.classList.toggle('lit', k === 'mount' && !!Sim.buff(p, 'mounted')); return; }
@@ -74,7 +78,7 @@ const UI = {
     $('#death').hidden = !p.dead; $('#leavebtn').hidden = !ZONES[Sim.s.zoneId].dungeon;
     const cb = $('#castbar'); if (p.casting) { cb.hidden = false; cb.querySelector('i').style.width = ((1 - p.casting.left / p.casting.total) * 100) + '%'; cb.querySelector('span').textContent = p.casting.name; } else cb.hidden = true;
     $('#taldot').hidden = !(Sim.talentPoints(p) - Sim.spent(p) > 0);
-    $('#abar').classList.toggle('two', p.bar.slice(5, 9).some(Boolean));
+    $('#abar').classList.toggle('two', p.bar.slice(5, 10).some(Boolean));
     this.drawMini();
     if (this._qtrackKey !== this.questKey(p)) { this._qtrackKey = this.questKey(p); this.renderTracker(p); }
   },

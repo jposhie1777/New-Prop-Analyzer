@@ -167,16 +167,24 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .key .sw.way { background: #6fd8ff; transform: rotate(45deg); border-radius: 2px; }
 .opt.way.here { border-color: #6fd8ff; } .opt.way:disabled { opacity: .5; }
 h2 .btn.sm { float: right; font-size: 13px; padding: 5px 9px; }
+
+.ubar { position: absolute; right: calc(var(--safe-r) + 6px); bottom: calc(var(--safe-b) + 16px); display: flex; flex-direction: column-reverse; gap: 5px; }
+.ubar .ab { width: 40px; height: 40px; border-radius: 11px; font-size: 19px; } .ubar .ab .cd, .ubar .ab .ic .aic { border-radius: 9px; } .ubar .ab.empty { opacity: .18; }
+.setbtn { position: absolute; left: calc(var(--safe-l) + 6px); bottom: calc(var(--safe-b) + 16px); width: 44px; height: 50px; border-radius: 12px; background: rgba(30,25,20,.9); border: 1px solid rgba(232,196,106,.5); color: #ffe7a8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.setbtn b { font-size: 20px; line-height: 1; } .setbtn small { font-size: 11px; font-weight: 700; }
+.elist { bottom: calc(var(--safe-b) + 200px) !important; }
+.setrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .setrow .st { padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,.3); border: 1.5px solid rgba(255,255,255,.15); color: inherit; font-weight: 700; } .setrow .st.on { border-color: #e8c46a; background: rgba(232,196,106,.15); }
+.arrgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; } .arrgrid .arr select { width: 100%; }
 </style>
 </head>
 <body>
 <div id="title"></div>
 <div id="game" hidden><canvas id="world"></canvas><div id="hud"></div><div id="joy" hidden><i></i></div></div>
-<script src="js/data.js?v=1796265419"></script>
-<script src="js/world.js?v=1796265419"></script>
-<script src="js/sim.js?v=1796265419"></script>
-<script src="js/render2d.js?v=1796265419"></script>
-<script src="js/ui.js?v=1796265419"></script>
-<script src="js/main.js?v=1796265419"></script>
+<script src="js/data.js?v=1796266231"></script>
+<script src="js/world.js?v=1796266231"></script>
+<script src="js/sim.js?v=1796266231"></script>
+<script src="js/render2d.js?v=1796266231"></script>
+<script src="js/ui.js?v=1796266231"></script>
+<script src="js/main.js?v=1796266231"></script>
 </body>
 </html>
