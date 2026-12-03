@@ -127,7 +127,7 @@ const Sim = {
 
   // ---------- stats
   recalc(p) {
-    this.ensureSpecs(p);
+    this.ensureSpecs(p); this.ensureStorage(p);
     const C = CLASSES[p.cls]; const st = { str: 0, agi: 0, sta: 0, int: 0, spirit: 0, armor: 0, crit: 0, hit: 0, haste: 0, dodge: 0, parry: 0, block: 0, blockv: 0 };
     // generic talent effects (the new classes describe their talents this way)
     const fx = { dmg: {}, cost: {} }; if (p.specs) for (const T of Object.values(treesOf(p))) for (const t of T.talents) { const r = this.tal(p, t.id); if (!r || !t.fx) continue;
@@ -713,12 +713,40 @@ const Sim = {
     const items = p.bags.filter(Boolean).sort((a, b) => rank(a) - rank(b) || (a.cons || '').localeCompare(b.cons || '') || (SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot)) || ((b.rarity || 0) - (a.rarity || 0)) || ((b.ilvl || 0) - (a.ilvl || 0)) || (a.name || '').localeCompare(b.name || ''));
     p.bags = [...items, ...new Array(p.bags.length - items.length).fill(null)];
   },
+  // ---------- stash (in towns) and the Armory: saved gear sets
+  STASH_SIZE: 48,
+  ensureStorage(p) { if (!p.stash) p.stash = new Array(this.STASH_SIZE).fill(null); while (p.stash.length < this.STASH_SIZE) p.stash.push(null); if (!p.armory) p.armory = []; },
+  inTown(p) { return !!(AREAS[Zone.areaAt(p.x, p.y)] || {}).safe && !ZONES[this.s.zoneId].dungeon; },
+  // names of the saved sets an item belongs to
+  setsOf(p, it) { if (!it || !it.slot || !p.armory) return []; return p.armory.filter(a => Object.values(a.gear).includes(it.id)).map(a => a.name); },
+  toStash(p, bi) { const it = p.bags[bi]; if (!it) return false; this.ensureStorage(p);
+    if (it.cons || it.junk) { const same = p.stash.find(b => b && ((it.cons && b.cons === it.cons) || (it.junk && b.junk && b.name === it.name))); if (same) { same.n = (same.n || 1) + (it.n || 1); p.bags[bi] = null; return true; } }
+    const i = p.stash.indexOf(null); if (i < 0) { this.msg('Your stash is full.', 'bad'); return false; } p.stash[i] = it; p.bags[bi] = null; return true; },
+  fromStash(p, si) { const it = p.stash[si]; if (!it) return false; const i = p.bags.indexOf(null);
+    if (it.cons || it.junk) { const same = p.bags.find(b => b && ((it.cons && b.cons === it.cons) || (it.junk && b.junk && b.name === it.name))); if (same) { same.n = (same.n || 1) + (it.n || 1); p.stash[si] = null; return true; } }
+    if (i < 0) { this.msg('Your bags are full.', 'bad'); return false; } p.bags[i] = it; p.stash[si] = null; return true; },
+  sortStash(p) { const save = p.bags; p.bags = p.stash; this.sortBags(p); p.stash = p.bags; p.bags = save; },
+  saveGearSet(p, name, idx) { this.ensureStorage(p); const gear = {}; for (const s of SLOTS) if (p.gear[s]) gear[s] = p.gear[s].id;
+    if (idx !== undefined && p.armory[idx]) { p.armory[idx].gear = gear; return p.armory[idx]; }
+    if (p.armory.length >= 10) { this.msg('The Armory holds 10 sets. Delete one first.', 'bad'); return null; }
+    const a = { name: name || `Set ${p.armory.length + 1}`, gear }; p.armory.push(a); return a; },
+  // where each item of a set is right now: 'on', 'bag', 'stash' or 'missing'
+  gearSetStatus(p, a) { const r = {}; for (const s of SLOTS) { const id = a.gear[s]; if (!id) continue; r[s] = p.gear[s] && p.gear[s].id === id ? 'on' : p.bags.some(b => b && b.id === id) ? 'bag' : (p.stash || []).some(b => b && b.id === id) ? 'stash' : 'missing'; } return r; },
+  equipGearSet(p, idx) { const a = p.armory[idx]; if (!a) return; if (p.combatT > 0) { this.msg('You cannot change gear sets in combat.', 'bad'); return; }
+    const town = this.inTown(p); let missing = 0, stashed = 0;
+    const order = ['weapon', ...SLOTS.filter(x => x !== 'weapon')];
+    for (const s of order) { const id = a.gear[s]; if (!id || (p.gear[s] && p.gear[s].id === id)) continue;
+      let bi = p.bags.findIndex(b => b && b.id === id);
+      if (bi < 0) { const si = (p.stash || []).findIndex(b => b && b.id === id); if (si >= 0 && town) { if (!p.bags.includes(null) && p.gear[s]) { const free = p.stash.indexOf(null); if (free >= 0) { p.stash[free] = p.gear[s]; p.gear[s] = null; } } if (this.fromStash(p, si)) bi = p.bags.findIndex(b => b && b.id === id); } else if (si >= 0) { stashed++; continue; } }
+      if (bi < 0) { missing++; continue; } this.equip(p, bi, true); }
+    this.recalc(p); this.emit({ t: 'sfx', k: 'equip' });
+    this.msg(`Equipped ${a.name}${stashed ? ` (${stashed} item${stashed > 1 ? 's are' : ' is'} in your stash: visit a town)` : ''}${missing ? ` (${missing} item${missing > 1 ? 's' : ''} missing)` : ''}.`, missing || stashed ? 'info' : 'good'); },
   nextBag(p) { return BAG_UPGRADES.find(b => b.slots > p.bags.length) || null; },
   buyBag() { const p = this.player(), b = this.nextBag(p); if (!b) return false; if (p.gold < b.price) { this.msg('Not enough gold.', 'bad'); return false; }
     p.gold -= b.price; while (p.bags.length < b.slots) p.bags.push(null); this.msg(`You equip a ${b.name}: ${b.slots} bag slots.`, 'good'); return true; },
   buy(k) { const p = this.player(), C = CONSUMABLES[k]; if (p.gold < C.price) { this.msg('Not enough gold.', 'bad'); return false; } if (!this.addItem(p, { cons: k, n: 1 })) return false; p.gold -= C.price; return true; },
   sell(i) { const p = this.player(), it = p.bags[i]; if (!it) return; const v = it.cons ? CONSUMABLES[it.cons].sell * it.n : (it.value || 1) * (it.n || 1); p.gold += v; p.bags[i] = null; this.emit({ t: 'sfx', k: 'coin' }); return v; },
-  sellJunk() { const p = this.player(); let v = 0; p.bags.forEach((it, i) => { if (it && (it.junk || it.rarity === 0)) v += this.sell(i); }); return v; },
+  sellJunk() { const p = this.player(); let v = 0; p.bags.forEach((it, i) => { if (it && (it.junk || it.rarity === 0) && !this.setsOf(p, it).length) v += this.sell(i); }); return v; },
   learn(k) { const p = this.player(), A = ABILITIES[k]; if (p.level < A.lvl || p.gold < A.train || p.known.includes(k)) return false; p.gold -= A.train; p.known.push(k); for (const sp of p.specs) { const e = sp.bar.indexOf(null); if (e >= 0 && e < 5) sp.bar[e] = k; } this.msg(`You have learned ${A.name}.`, 'good'); return true; },
   rest() { const p = this.player(); p.hp = p.hpMax; p.res = 0; p.bind = { zone: this.s.zoneId, x: p.x, y: p.y }; this.msg(`You rest at the inn. Health restored, progress saved, and your Hearthstone is set to ${AREAS[ZONES[this.s.zoneId].town].name}.`, 'good'); },
   release() { const p = this.player(); const [x, y] = this.townSpawn(); Object.assign(p, { dead: false, x, y, hp: Math.round(p.hpMax * 0.5), res: 0, target: null, auto: false, buffs: [] }); this.recalc(p); const Z = ZONES[this.s.zoneId]; this.msg(Z.dungeon ? 'You wake at the dungeon entrance, weakened but alive.' : `You return to ${AREAS[Z.town].name}, weakened but alive.`, 'info');
