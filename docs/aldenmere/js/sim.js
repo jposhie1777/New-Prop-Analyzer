@@ -164,9 +164,14 @@ const Sim = {
     p.bar = p.specs[p.spec].bar;
   },
   putUtil(p, k) { const e = p.util.indexOf(null); if (e >= 0) p.util[e] = k; },
-  barSet(i) { const p = this.player(), sp = p.specs[p.spec]; if (!sp.sets[i]) return; sp.setIdx = i; sp.bar = sp.sets[i].bar; p.bar = sp.bar; },
+  barSet(i, noGear) { const p = this.player(), sp = p.specs[p.spec]; if (!sp.sets[i]) return; const was = sp.setIdx; sp.setIdx = i; sp.bar = sp.sets[i].bar; p.bar = sp.bar; if (!noGear && was !== i) this.wearLinked(p); },
+  // the gear set linked to the active bar set, or else to the active talent setup
+  linkedGear(p) { const sp = p.specs[p.spec], st = sp.sets[sp.setIdx]; return this.gearSetIdx(p, st.gearSet) >= 0 ? st.gearSet : this.gearSetIdx(p, sp.gearSet) >= 0 ? sp.gearSet : null; },
+  wearLinked(p) { const id = this.linkedGear(p); if (id === null) return false; const i = this.gearSetIdx(p, id), st = this.gearSetStatus(p, p.armory[i]);
+    if (Object.values(st).every(v => v === 'on')) return true; if (p.combatT > 0) { this.msg(`Gear set ${p.armory[i].name} will not swap in combat.`, 'bad'); return true; } this.equipGearSet(p, i); return true; },
+  gearSetIdx(p, id) { return id == null || !p.armory ? -1 : p.armory.findIndex(a => a.id === id); },
   nextBarSet() { const p = this.player(), sp = p.specs[p.spec]; this.barSet((sp.setIdx + 1) % sp.sets.length); this.msg(`Action bar: ${sp.sets[sp.setIdx].name}`, 'info'); },
-  addBarSet(name) { const p = this.player(), sp = p.specs[p.spec]; if (sp.sets.length >= 4) return false; sp.sets.push({ name: name || `Set ${sp.sets.length + 1}`, bar: [...sp.bar] }); this.barSet(sp.sets.length - 1); return true; },
+  addBarSet(name) { const p = this.player(), sp = p.specs[p.spec]; if (sp.sets.length >= 4) return false; sp.sets.push({ name: name || `Set ${sp.sets.length + 1}`, bar: [...sp.bar] }); this.barSet(sp.sets.length - 1, true); return true; },
   removeBarSet(i) { const p = this.player(), sp = p.specs[p.spec]; if (sp.sets.length <= 1) return false; sp.sets.splice(i, 1); this.barSet(Math.min(sp.setIdx >= i ? Math.max(0, sp.setIdx - 1) : sp.setIdx, sp.sets.length - 1)); return true;
   },
   tal(p, id) { return p.specs ? p.specs[p.spec].pts[id] || 0 : 0; },
@@ -205,7 +210,7 @@ const Sim = {
     const p = this.player(), old = p.specs[p.spec];
     old.gear = {}; for (const s of SLOTS) if (p.gear[s]) old.gear[s] = p.gear[s].id; // remember what this setup wears
     p.spec = i; const sp = p.specs[i]; p.bar = sp.bar;
-    for (const s of SLOTS) { const id = sp.gear[s]; if (!id || (p.gear[s] && p.gear[s].id === id)) continue; const bi = p.bags.findIndex(b => b && b.id === id); if (bi >= 0) this.equip(p, bi, true); }
+    if (!this.wearLinked(p)) for (const s of SLOTS) { const id = sp.gear[s]; if (!id || (p.gear[s] && p.gear[s].id === id)) continue; const bi = p.bags.findIndex(b => b && b.id === id); if (bi >= 0) this.equip(p, bi, true); }
     this.recalc(p); this.msg(`You are now using ${this.specName(p, i)}.`, 'good'); this.emit({ t: 'sfx', k: 'buff' }); this.emit({ t: 'equip' });
   },
   armorCut(armor, lvl) { return armor / (armor + 60 + 45 * lvl); },
@@ -715,7 +720,7 @@ const Sim = {
   },
   // ---------- stash (in towns) and the Armory: saved gear sets
   STASH_SIZE: 48,
-  ensureStorage(p) { if (!p.stash) p.stash = new Array(this.STASH_SIZE).fill(null); while (p.stash.length < this.STASH_SIZE) p.stash.push(null); if (!p.armory) p.armory = []; },
+  ensureStorage(p) { if (!p.stash) p.stash = new Array(this.STASH_SIZE).fill(null); while (p.stash.length < this.STASH_SIZE) p.stash.push(null); if (!p.armory) p.armory = []; p.armoryId = p.armoryId || 1; for (const a of p.armory) if (!a.id) a.id = p.armoryId++; },
   inTown(p) { return !!(AREAS[Zone.areaAt(p.x, p.y)] || {}).safe && !ZONES[this.s.zoneId].dungeon; },
   // names of the saved sets an item belongs to
   setsOf(p, it) { if (!it || !it.slot || !p.armory) return []; return p.armory.filter(a => Object.values(a.gear).includes(it.id)).map(a => a.name); },
@@ -729,7 +734,7 @@ const Sim = {
   saveGearSet(p, name, idx) { this.ensureStorage(p); const gear = {}; for (const s of SLOTS) if (p.gear[s]) gear[s] = p.gear[s].id;
     if (idx !== undefined && p.armory[idx]) { p.armory[idx].gear = gear; return p.armory[idx]; }
     if (p.armory.length >= 10) { this.msg('The Armory holds 10 sets. Delete one first.', 'bad'); return null; }
-    const a = { name: name || `Set ${p.armory.length + 1}`, gear }; p.armory.push(a); return a; },
+    const a = { id: p.armoryId++, name: name || `Set ${p.armory.length + 1}`, gear }; p.armory.push(a); return a; },
   // where each item of a set is right now: 'on', 'bag', 'stash' or 'missing'
   gearSetStatus(p, a) { const r = {}; for (const s of SLOTS) { const id = a.gear[s]; if (!id) continue; r[s] = p.gear[s] && p.gear[s].id === id ? 'on' : p.bags.some(b => b && b.id === id) ? 'bag' : (p.stash || []).some(b => b && b.id === id) ? 'stash' : 'missing'; } return r; },
   equipGearSet(p, idx) { const a = p.armory[idx]; if (!a) return; if (p.combatT > 0) { this.msg('You cannot change gear sets in combat.', 'bad'); return; }
