@@ -39,9 +39,10 @@ const Sim = {
     if (dz) level += D.lv;
     let hk = 1, dk = 1;
     if (dz) { if (o.boss) { hk = party ? 15 : 7; dk = party ? 1.9 : 1.45; } else if (o.temp) { hk = party ? 2 : 1.4; dk = party ? 1.3 : 1.1; } else { hk = party ? 4.4 : 2.6; dk = party ? 1.5 : 1.25; if (o.champ) { hk *= 1.9; dk *= 1.3; } } hk *= D.hp; dk *= D.dmg; }
+    if (o.rare) { hk = 3.5; dk = 1.35; } if (o.world) { hk = 12; dk = 1.5; }
     const hpMax = Math.round((M.hp + M.hpL * (level - 1)) * hk);
-    const m = { id: NEXT_ID++, kind: 'mob', type, level, x, y, home: { x, y }, hp: hpMax, hpMax, state: 'idle', target: null, swingT: 0, buffs: [], facing: Math.random() < 0.5 ? -1 : 1, wanderT: rnd(1, 6), elite: !!M.elite || !!o.champ || !!o.boss, dungeon: !!dz, dmgMult: dk, threat: {},
-      pack: o.pack || null, champ: !!o.champ, boss: !!o.boss, temp: !!o.temp };
+    const m = { id: NEXT_ID++, kind: 'mob', type, level, x, y, home: { x, y }, hp: hpMax, hpMax, state: 'idle', target: null, swingT: 0, buffs: [], facing: Math.random() < 0.5 ? -1 : 1, wanderT: rnd(1, 6), elite: !!M.elite || !!o.champ || !!o.boss || !!o.rare || !!o.world, dungeon: !!dz, dmgMult: dk, threat: {},
+      pack: o.pack || null, champ: !!o.champ, boss: !!o.boss || !!o.world, temp: !!o.temp, rare: o.rare || null, wb: !!o.world, ev: o.ev || null, name: o.name || null, mech: o.mech || null, adds: o.adds || null };
     this.s.ents.push(m); return m;
   },
   waystonePos(k) { const W = WAYSTONES[k], z = this.s.zone, A = W.area ? AREAS[W.area] : AREAS[ZONES[W.zone].town]; const cx = A.x + (W.area === ZONES[W.zone].town || !W.area ? 4 : 0), cy = A.y + (W.area === ZONES[W.zone].town || !W.area ? 3 : 0);
@@ -303,7 +304,7 @@ const Sim = {
     return dmg;
   },
   dismount(p) { p.buffs = p.buffs.filter(b => b.k !== 'mounted'); this.recalc(p); this.emit({ t: 'mount', on: false }); },
-  interruptMob(m, by) { if (!m.casting) return; m.casting = null; m.mechT = Math.max(m.mechT || 0, 4); this.float(m.x, m.y - 1, 'Interrupted', '#ffe9a8', true); if (by) this.msg(`${by.name || 'You'} interrupted ${MOBS[m.type].name}!`, 'good'); },
+  interruptMob(m, by) { if (!m.casting) return; m.casting = null; m.mechT = Math.max(m.mechT || 0, 4); this.float(m.x, m.y - 1, 'Interrupted', '#ffe9a8', true); if (by) this.msg(`${by.name || 'You'} interrupted ${this.mobName(m)}!`, 'good'); },
   // a telegraphed attack: a red circle on the ground that explodes after a moment; step out of it
   tele(m, x, y, r, delay, dmg, text) { this.s.teles.push({ x, y, r, t: delay, dur: delay, dmg, src: m.id }); if (text) this.msg(text, 'bad'); this.emit({ t: 'tele', x, y, r, dur: delay }); },
   updateTeles(dt) { const s = this.s; if (!s.teles.length) return;
@@ -312,21 +313,21 @@ const Sim = {
     s.teles = s.teles.filter(T => T.t > 0); },
   // boss mechanics: returns true while the boss is busy casting
   bossTick(m, M, t, dt) {
-    const hpf = m.hp / m.hpMax, d = this.s.diff || 0;
-    if (!m.enraged && hpf < 0.25) { m.enraged = true; m.dmgMult *= 1.3; this.msg(`${M.name} becomes enraged!`, 'bad'); this.float(m.x, m.y - 1, 'Enraged!', '#ff5a3a', true); }
-    if (m.casting) { m.moving = false; m.casting.left -= dt; if (m.casting.left <= 0) { m.casting = null; const h = Math.round(m.hpMax * (0.08 + 0.02 * d)); m.hp = Math.min(m.hpMax, m.hp + h); this.float(m.x, m.y - 0.6, `+${h}`, '#6fdc6a', true); this.msg(`${M.name} heals!`, 'bad'); } return true; }
+    const hpf = m.hp / m.hpMax, d = this.s.diff || 0, nm = this.mobName(m);
+    if (!m.enraged && hpf < 0.25) { m.enraged = true; m.dmgMult *= 1.3; this.msg(`${nm} becomes enraged!`, 'bad'); this.float(m.x, m.y - 1, 'Enraged!', '#ff5a3a', true); }
+    if (m.casting) { m.moving = false; m.casting.left -= dt; if (m.casting.left <= 0) { m.casting = null; const h = Math.round(m.hpMax * (0.08 + 0.02 * d)); m.hp = Math.min(m.hpMax, m.hp + h); this.float(m.x, m.y - 0.6, `+${h}`, '#6fdc6a', true); this.msg(`${nm} heals!`, 'bad'); } return true; }
     m.mechT = (m.mechT ?? 7) - dt; if (m.mechT > 0) return false;
-    const list = M.mech.filter(k => k !== 'frenzy' || hpf < 0.7); m.mechI = (m.mechI || 0) + 1; const k = list[m.mechI % list.length]; m.mechT = Math.max(5.5, 11 - d * 1.5) + Math.random() * 3;
+    const list = (m.mech || M.mech).filter(k => k !== 'frenzy' || hpf < 0.7); m.mechI = (m.mechI || 0) + 1; const k = list[m.mechI % list.length]; m.mechT = Math.max(5.5, 11 - d * 1.5) + Math.random() * 3;
     const hit = (M.dmg + M.dmgL * (m.level - 1)) * m.dmgMult, party = this.partyAlive();
     switch (k) {
-      case 'slam': this.tele(m, t.x, t.y, 3, 1.9, hit * 2.4, `${M.name} raises a crushing slam. Get out of the circle!`); break;
-      case 'cleave': { const a = Math.atan2(t.y - m.y, t.x - m.x); this.tele(m, m.x + Math.cos(a) * 1.9, m.y + Math.sin(a) * 1.9, 2.7, 1.5, hit * 1.8, `${M.name} winds up a cleave!`); break; }
-      case 'spray': { const vs = party.filter(e => !this.isTank(e)); const v = vs.length ? vs[Math.floor(Math.random() * vs.length)] : t; this.tele(m, v.x, v.y, 2.5, 1.7, hit * 1.6, `${M.name} targets ${v.kind === 'player' ? 'you' : v.name}!`); break; }
-      case 'summon': { const n = 2 + (d >= 2 ? 1 : 0); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; let x = m.x + Math.cos(a) * 2.2, y = m.y + Math.sin(a) * 2.2; if (!Zone.walk(this.s.zone, x, y)) { x = m.x; y = m.y; } const ad = this.spawnMob(M.adds || 'spider', Math.max(1, m.level - 1 - (DIFF[d].lv)), x, y, { temp: true }); this.aggro(ad, t); }
-        this.msg(`${M.name} calls for help!`, 'bad'); break; }
-      case 'heal': if (hpf > 0.9) break; m.casting = { k: 'heal', left: 2.6, dur: 2.6 }; this.msg(`${M.name} begins to heal. Stun or interrupt it!`, 'bad'); this.float(m.x, m.y - 1, 'Casting heal…', '#9cff9c'); return true;
-      case 'burn': { const amt = Math.max(1, Math.round(hit * 0.3)); for (const e of party) if (dist(e, m) < 14) this.addBuff(e, 'bossburn', { src: m.id, amt }); this.msg(`${M.name} sets everyone ablaze!`, 'bad'); this.emit({ t: 'aoe', x: m.x, y: m.y, r: 6 }); break; }
-      case 'frenzy': this.addBuff(m, 'bossfrenzy'); this.msg(`${M.name} goes into a frenzy!`, 'bad'); this.float(m.x, m.y - 1, 'Frenzy!', '#ff9a3a', true); break;
+      case 'slam': this.tele(m, t.x, t.y, 3, 1.9, hit * 2.4, `${nm} raises a crushing slam. Get out of the circle!`); break;
+      case 'cleave': { const a = Math.atan2(t.y - m.y, t.x - m.x); this.tele(m, m.x + Math.cos(a) * 1.9, m.y + Math.sin(a) * 1.9, 2.7, 1.5, hit * 1.8, `${nm} winds up a cleave!`); break; }
+      case 'spray': { const vs = party.filter(e => !this.isTank(e)); const v = vs.length ? vs[Math.floor(Math.random() * vs.length)] : t; this.tele(m, v.x, v.y, 2.5, 1.7, hit * 1.6, `${nm} targets ${v.kind === 'player' ? 'you' : v.name}!`); break; }
+      case 'summon': { const n = 2 + (d >= 2 ? 1 : 0); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; let x = m.x + Math.cos(a) * 2.2, y = m.y + Math.sin(a) * 2.2; if (!Zone.walk(this.s.zone, x, y)) { x = m.x; y = m.y; } const ad = this.spawnMob(m.adds || M.adds || 'spider', Math.max(1, m.level - 1 - (DIFF[d].lv)), x, y, { temp: true }); this.aggro(ad, t); }
+        this.msg(`${nm} calls for help!`, 'bad'); break; }
+      case 'heal': if (hpf > 0.9) break; m.casting = { k: 'heal', left: 2.6, dur: 2.6 }; this.msg(`${nm} begins to heal. Stun or interrupt it!`, 'bad'); this.float(m.x, m.y - 1, 'Casting heal…', '#9cff9c'); return true;
+      case 'burn': { const amt = Math.max(1, Math.round(hit * 0.3)); for (const e of party) if (dist(e, m) < 14) this.addBuff(e, 'bossburn', { src: m.id, amt }); this.msg(`${nm} sets everyone ablaze!`, 'bad'); this.emit({ t: 'aoe', x: m.x, y: m.y, r: 6 }); break; }
+      case 'frenzy': this.addBuff(m, 'bossfrenzy'); this.msg(`${nm} goes into a frenzy!`, 'bad'); this.float(m.x, m.y - 1, 'Frenzy!', '#ff9a3a', true); break;
     }
     return false;
   },
@@ -349,15 +350,15 @@ const Sim = {
       for (const m of this.s.ents) if (m.kind === 'mob' && m.target === e.id) this.evade(m); return; }
     e.state = 'dead'; e.deadAt = this.s.t; e.buffs = [];
     if (e.casting) e.casting = null; if (e.boss) this.s.teles = this.s.teles.filter(T => T.src !== e.id);
-    const p = this.player(); if (e.temp) { e.respawn = Infinity; e.loot = null; if (p) { const xp = Math.round(this.mobXp(e, p) * 0.3); if (xp) this.gainXp(p, xp); } return; }
+    const p = this.player(); if (e.rare || e.wb || e.ev) this.specialDeath(e, killer); if (e.temp) { e.respawn = Infinity; e.loot = null; if (p) { const xp = Math.round(this.mobXp(e, p) * 0.3); if (xp) this.gainXp(p, xp); } return; }
     if (!p || (killer !== p && !(killer && killer.kind === 'ally'))) { e.respawn = this.s.t + (e.dungeon ? 3600 : 120); return; }
     p.kills++; p.victoryT = BUFFS.victory.dur;
     const xp = this.mobXp(e, p); if (xp) { this.gainXp(p, xp); this.float(e.x, e.y - 1.6, `+${xp} XP`, '#b48cff'); }
-    e.loot = this.rollLoot(e, p); e.respawn = this.s.t + (e.dungeon ? 3600 : e.elite ? 420 : 120);
+    e.loot = this.rollLoot(e, p); e.respawn = e.rare || e.wb || e.ev ? Infinity : this.s.t + (e.dungeon ? 3600 : e.elite ? 420 : 120); this.killMats(e, p);
     if (p.autoLoot !== false && dist(p, e) < 4) this.lootCorpse(e, 4); // auto-loot: your own kills go straight into your bags
     this.questEvent('kill', e.type, e);
     if (p.target === e.id) { p.auto = false; }
-    if (e.boss) { const Z = ZONES[this.s.zoneId], zid = this.s.zoneId, d = this.s.diff || 0; for (const o of this.s.ents) if (o.kind === 'mob' && o.temp && o.hp > 0) { o.hp = 0; o.state = 'dead'; o.deadAt = this.s.t; o.respawn = Infinity; }
+    if (e.boss && ZONES[this.s.zoneId].dungeon) { const Z = ZONES[this.s.zoneId], zid = this.s.zoneId, d = this.s.diff || 0; for (const o of this.s.ents) if (o.kind === 'mob' && o.temp && o.hp > 0) { o.hp = 0; o.state = 'dead'; o.deadAt = this.s.t; o.respawn = Infinity; }
       if (Z.bosses[Z.bosses.length - 1] === e.type) { p.clears = p.clears || {}; p.clears[zid] = Math.max(p.clears[zid] || 0, d + 1); this.msg(`${Z.name} (${DIFF[d].name}) cleared!${d < 2 && p.clears[zid] === d + 1 ? ` ${DIFF[d + 1].name} difficulty unlocked.` : ''}`, 'quest'); this.emit({ t: 'cleared', zone: zid, diff: d }); } }
   },
   // the living party member with the most threat on this monster (switching needs 10% more, like the real thing)
@@ -384,7 +385,7 @@ const Sim = {
   },
   // ---------- loot
   rollLoot(m, p) {
-    if (m.dungeon) return this.rollDungeonLoot(m, p);
+    if (m.dungeon) return this.rollDungeonLoot(m, p); if (m.rare || m.wb) return this.rollSpecialLoot(m, p);
     const M = MOBS[m.type], L = { gold: Math.round(rnd(1, 3) * m.level * (m.elite ? 6 : 1)), items: [] };
     if (Math.random() < 0.55) { const j = JUNK[M.loot][Math.floor(Math.random() * JUNK[M.loot].length)]; L.items.push({ name: j.n, junk: true, value: j.v + m.level, n: 1 }); }
     const gearChance = m.elite ? 1 : 0.1;
@@ -762,6 +763,7 @@ const Sim = {
     const s = this.s, p = s.player; s.t += dt;
     if (p && !p.dead) this.updatePlayer(p, dt);
     for (const e of s.ents) if (e.kind === 'mob') this.updateMob(e, dt); else if (e.kind === 'ally') this.updateAlly(e, dt);
+    if (p && (s.wt = (s.wt || 0) - dt) <= 0) { s.wt = 2; this.worldTick(p); }
     this.updateTeles(dt); if (s.ents.some(e => e.temp && e.state === 'dead' && s.t - e.deadAt > 8)) s.ents = s.ents.filter(e => !(e.temp && e.state === 'dead' && s.t - e.deadAt > 8));
     for (const e of [...s.ents, p]) if (e && e.buffs && e.buffs.length) this.tickBuffs(e, dt);
   },
@@ -818,7 +820,7 @@ const Sim = {
   },
   updateMob(m, dt) {
     const p = this.s.player, M = MOBS[m.type];
-    if (m.state === 'dead') { if (this.s.t > m.respawn) { const h = m.home; Object.assign(m, { state: 'idle', hp: m.hpMax, x: h.x, y: h.y, loot: null, buffs: [] }); } else if (m.loot && this.s.t - m.deadAt > CORPSE_TIME) m.loot = null; return; }
+    if (m.state === 'dead') { if (this.s.t > m.respawn && !m.ev && !m.rare && !m.wb) { const h = m.home; Object.assign(m, { state: 'idle', hp: m.hpMax, x: h.x, y: h.y, loot: null, buffs: [] }); } else if (m.loot && this.s.t - m.deadAt > CORPSE_TIME) m.loot = null; return; }
     m.swingT = Math.max(0, m.swingT - dt);
     if (this.stunned(m)) { m.moving = false; if (m.casting) this.interruptMob(m, null); return; }
     if (this.buff(m, 'fear') && p) { const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1; this.move(m, dx / d, dy / d, dt * 0.75); return; }
@@ -835,7 +837,7 @@ const Sim = {
     if (m.retT <= 0 || !t || t.dead || t.hp <= 0) { m.retT = 0.4; const pick = this.topThreat(m, t); if (pick && (m.tauntT <= 0 || !t || t.dead || t.hp <= 0)) { m.target = pick.id; t = pick; } }
     if (!t || t.dead || t.hp <= 0) { this.evade(m); return; }
     if (dist(m, m.home) > LEASH) { this.evade(m); return; }
-    if (m.boss && M.mech && this.bossTick(m, M, t, dt)) return;
+    if (m.boss && (m.mech || M.mech) && this.bossTick(m, M, t, dt)) return;
     const d = dist(m, t);
     if (d > MELEE * 0.85) this.seek(m, t.x, t.y, dt);
     else { m.moving = false; m.facing = t.x >= m.x ? 1 : -1;
@@ -850,6 +852,68 @@ const Sim = {
         if (m.elite && M.enrage && m.hp < m.hpMax * M.enrage && !m.enraged) { m.enraged = true; this.msg(`${M.name} becomes enraged!`, 'bad'); }
         this.emit({ t: 'swing', who: m.id }); } }
   },
+  // ---------- crafting: salvage, upgrades, reforging and the forge
+  mobName(m) { return m.name || MOBS[m.type].name; },
+  giveMats(p, mats, x, y) { p.mats = p.mats || {}; const got = []; for (const k in mats) if (mats[k] > 0) { p.mats[k] = (p.mats[k] || 0) + mats[k]; got.push(`${mats[k]} ${MATS[k].icon}`); } if (got.length && x !== undefined) this.float(x, y - 1.3, '+' + got.join(' '), '#d9b8ff'); return got.join(' '); },
+  salvageYield(it) { if (!it || !it.slot) return null; const y = { ...SALVAGE[Math.min(5, it.rarity || 0)] }, k = Object.keys(y)[0]; y[k] += Math.floor((it.ilvl || 1) / 8); if (it.up) { y.scrap = (y.scrap || 0) + it.up * 2; if (it.rarity >= 2) y.dust = (y.dust || 0) + it.up; } return y; },
+  salvage(p, bi) { const it = p.bags[bi]; if (!it || !it.slot) return null; if (p.combatT > 0) { this.msg('You cannot salvage in combat.', 'bad'); return null; } const y = this.salvageYield(it); p.bags[bi] = null; const txt = this.giveMats(p, y); this.msg(`Salvaged ${it.name}: ${txt}`, 'info'); this.emit({ t: 'sfx', k: 'equip' }); return y; },
+  afford(p, c) { p.mats = p.mats || {}; return p.gold >= (c.gold || 0) && Object.keys(MATS).every(k => (p.mats[k] || 0) >= (c[k] || 0)); },
+  pay(p, c) { if (!this.afford(p, c)) { this.msg('You do not have enough materials or gold.', 'bad'); return false; } p.gold -= c.gold || 0; for (const k in MATS) p.mats[k] -= c[k] || 0; return true; },
+  upgradeCost(it) { const n = it.up || 0, r = it.rarity || 0, i0 = it.base ? it.base.ilvl : it.ilvl; return { gold: Math.round((8 + i0 * 3) * (n + 1)), scrap: 3 + 2 * n, dust: r >= 2 ? 1 + n : 0, shard: r >= 3 ? Math.ceil((n + 1) / 2) : 0, ember: r >= 4 && n >= 3 ? 1 : 0 }; },
+  applyUp(it) { if (!it.base) it.base = { stats: { ...it.stats }, dmg: it.dmg ? [...it.dmg] : null, ilvl: it.ilvl, name: it.name, value: it.value };
+    const B = it.base, u = it.up || 0, f = 1 + 0.08 * u; it.stats = {}; for (const k in B.stats) { const v = B.stats[k]; it.stats[k] = v > 0 ? Math.max(Math.round(v * f), v + Math.ceil(u / 2)) : v; }
+    if (B.dmg) it.dmg = [Math.round(B.dmg[0] * f), Math.round(B.dmg[1] * f)]; it.ilvl = B.ilvl + 2 * u; it.value = Math.round(B.value * (1 + 0.15 * u)); it.name = B.name + (u ? ` +${u}` : ''); },
+  upgradeItem(p, it) { if (!it || !it.slot) return false; if ((it.up || 0) >= UPGRADE_MAX) { this.msg('This item cannot be upgraded further.', 'bad'); return false; } if (!this.pay(p, this.upgradeCost(it))) return false;
+    it.up = (it.up || 0) + 1; this.applyUp(it); this.recalc(p); this.emit({ t: 'sfx', k: 'level' }); this.msg(`Upgraded: ${it.name}`, 'good'); return true; },
+  reforgeStats(p) { const set = new Set(); for (const r of CLASSES[p.cls].roles) for (const k of ROLE[r].secondary) set.add(k); for (const k of ROLE.dps.secondary) set.add(k); if (p.cls !== 'warrior') { set.delete('parry'); set.delete('block'); } return [...set]; },
+  reforgeCost(it) { return { gold: 10 + (it.ilvl || 1) * 2, dust: 2 }; },
+  reforge(p, it, from, to) { if (!it || !it.stats[from] || from === to || !this.reforgeStats(p).includes(to) || !(PCT_STATS.includes(from) || from === 'spirit')) return false; if (!this.pay(p, this.reforgeCost(it))) return false;
+    this.applyUp(it); const B = it.base.stats; B[to] = (B[to] || 0) + (B[from] || 0); delete B[from]; this.applyUp(it); this.recalc(p); this.emit({ t: 'sfx', k: 'equip' }); this.msg(`Reforged ${it.name}: ${STAT_NAME[from]} → ${STAT_NAME[to]}.`, 'good'); return true; },
+  craftCost(kind, p) { const L = p.level; return kind === 'epic' ? { gold: 80 + 10 * L, dust: 6, shard: 4, ember: 1 } : kind === 'rare' ? { gold: 30 + 5 * L, scrap: 6, dust: 4, shard: 2 } : { gold: 5, scrap: 3 }; },
+  craft(p, kind, slot, role) { const c = this.craftCost(kind, p); if (kind === 'potion') { if (!this.pay(p, c)) return null; this.addItem(p, { cons: 'potion', n: 2 }); this.msg('You brew 2 Healing Draughts.', 'good'); return true; }
+    if (!p.bags.includes(null)) { this.msg('Your bags are full.', 'bad'); return null; } if (!CLASS_SLOTS[p.cls].includes(slot) || !CLASSES[p.cls].roles.includes(role)) return null; if (!this.pay(p, c)) return null;
+    const it = this.makeItem(slot, p.level + (kind === 'epic' ? 3 : 1), kind === 'epic' ? 4 : 3, role); it.from = 'Forged'; this.addItem(p, it); this.emit({ t: 'sfx', k: 'level' }); this.msg(`You forge: ${it.name}`, 'loot' + it.rarity); return it; },
+  // ---------- the living world: rare monsters, world bosses and timed zone events
+  killMats(e, p) { let m = null; const d = this.s.diff || 0, Z = ZONES[this.s.zoneId];
+    if (e.wb) m = { shard: 3, ember: 1 }; else if (e.rare) m = { dust: 2, shard: 1 };
+    else if (e.boss && Z.dungeon) m = { dust: 2 + d, shard: d, ember: d >= 2 && Z.bosses[Z.bosses.length - 1] === e.type ? 1 : 0 };
+    else if (e.champ && Math.random() < 0.3) m = { dust: 1 }; else if (e.elite && Math.random() < 0.5) m = { scrap: 2, dust: 1 };
+    if (m) this.giveMats(p, m, e.x, e.y); },
+  rollSpecialLoot(m, p) { const SL = CLASS_SLOTS[p.cls], rl = CLASSES[p.cls].roles, role = this.specRole(p), sl = () => SL[Math.floor(Math.random() * SL.length)], my = rl.includes(role) ? role : rl[0];
+    const L = { gold: Math.round(rnd(8, 14) * m.level * (m.wb ? 3 : 1)), items: [] };
+    if (m.rare) L.items.push(this.makeItem(sl(), m.level + 1, Math.random() < 0.2 ? 4 : 3, my));
+    else { L.items.push(this.makeItem(sl(), m.level + 2, 4, my), this.makeItem(sl(), m.level + 1, 3, rl[rl.length - 1] === my ? rl[0] : rl[rl.length - 1])); if (Math.random() < 0.12) { L.items.push(this.makeLegendary(sl(), m.level + 3, p)); this.msg(`${this.mobName(m)} dropped a LEGENDARY item!`, 'good'); } }
+    for (const it of L.items) it.from = this.mobName(m); return L; },
+  specialDeath(e, killer) { const p = this.player(), zid = this.s.zoneId; e.respawn = Infinity;
+    if (e.rare) { p.rareT = p.rareT || {}; p.rareT[e.rare] = Date.now() + rnd(15, 25) * 60000; this.msg(`${e.name} has been slain!`, 'quest'); }
+    if (e.wb) { p.wbT = p.wbT || {}; p.wbT[zid] = Date.now() + WORLD_BOSS_RESPAWN; this.msg(`${e.name} has fallen! It will return in about 30 minutes.`, 'quest'); }
+    if (e.ev && this.s.ev && this.s.ev.id === e.ev) { const v = this.s.ev; v.kills++; if (v.kills >= v.n) this.finishEvent(p, true); } },
+  spotIn(areaKey, frac = 1) { const A = AREAS[areaKey]; for (let i = 0; i < 30; i++) { const [x, y] = Zone.spotIn(this.s.zone, { x: A.x, y: A.y, r: A.r * frac }, Math.random); if (Zone.walk(this.s.zone, x, y)) return [x, y]; } return [A.x, A.y]; },
+  worldTick(p) { const s = this.s, zid = s.zoneId; if (ZONES[zid].dungeon) return; const now = Date.now(); p.rareT = p.rareT || {}; p.wbT = p.wbT || {};
+    const first = !s.worldInit; s.worldInit = true;
+    for (const k in RARES) { const R = RARES[k]; if (R.zone !== zid) continue; const cur = s.ents.find(e => e.rare === k); if (cur && (cur.state !== 'dead' || cur.loot)) continue; if (now < (p.rareT[k] || 0)) continue;
+      if (first ? Math.random() < 0.35 : Math.random() < 1 / 120) { if (cur) s.ents = s.ents.filter(e => e !== cur); const [x, y] = this.spotIn(R.area, 0.8); this.spawnMob(R.type, R.level, x, y, { rare: k, name: R.name });
+        if (!first) { this.msg(`★ A rare monster has been spotted: ${R.name} in ${AREAS[R.area].name}.`, 'quest'); this.emit({ t: 'sfx', k: 'quest' }); } } }
+    const W = WORLD_BOSSES[zid]; if (W && !s.ents.some(e => e.wb && (e.state !== 'dead' || e.loot)) && now >= (p.wbT[zid] || 0)) { s.ents = s.ents.filter(e => !e.wb); const [x, y] = this.spotIn(W.area, 0.4);
+      this.spawnMob(W.type, W.level, x, y, { world: true, name: W.name, mech: W.mech, adds: W.adds }); this.msg(`☠️ World boss: ${W.name} roams ${AREAS[W.area].name}. Bring your best gear.`, 'quest'); }
+    // zone events
+    if (s.nextEv === undefined) s.nextEv = s.t + rnd(90, 180);
+    const v = s.ev;
+    if (v) { if (s.t > v.endT) { this.finishEvent(p, false); return; }
+      const E = ZONE_EVENTS[v.key];
+      while (v.spawned < v.n + 8 && s.ents.filter(e => e.ev === v.id && e.state !== 'dead').length < 4) { const [x, y] = this.spotIn(E.area, 0.75); this.spawnMob(E.types[Math.floor(Math.random() * E.types.length)], Math.round(rnd(E.lvl[0], E.lvl[1] + 0.99) - 0.49), x, y, { ev: v.id }); v.spawned++; } }
+    else if (s.t >= s.nextEv) this.startEvent(p); },
+  startEvent(p, key) { const s = this.s, zid = s.zoneId, opts = Object.keys(ZONE_EVENTS).filter(k => ZONE_EVENTS[k].zone === zid); if (!opts.length) return;
+    if (!key) { const fit = opts.filter(k => ZONE_EVENTS[k].lvl[1] >= p.level - 4 && ZONE_EVENTS[k].lvl[0] <= p.level + 3); const pool = fit.length ? fit : [opts.reduce((a, b) => ZONE_EVENTS[a].lvl[1] > ZONE_EVENTS[b].lvl[1] ? a : b)]; key = pool[Math.floor(Math.random() * pool.length)]; }
+    const E = ZONE_EVENTS[key]; s.ev = { id: 'ev' + NEXT_ID++, key, n: E.n, kills: 0, spawned: 0, endT: s.t + EVENT_TIME }; this.msg(`⚔️ Event: ${E.name}. ${E.text} (${E.n} to defeat in ${EVENT_TIME / 60} minutes)`, 'quest'); this.emit({ t: 'sfx', k: 'quest' }); this.emit({ t: 'event' }); },
+  finishEvent(p, won) { const s = this.s, v = s.ev; if (!v) return; const E = ZONE_EVENTS[v.key]; s.ev = null; s.nextEv = s.t + rnd(360, 600);
+    s.ents = s.ents.filter(e => !(e.ev === v.id && e.state !== 'dead' && e.state !== 'chase'));
+    for (const e of s.ents) if (e.ev === v.id && e.state === 'chase') { e.ev = null; e.respawn = Infinity; }
+    if (!won) { this.msg(`Event over: ${E.name} ended before you finished.`, 'bad'); this.emit({ t: 'event' }); return; }
+    const lvl = E.lvl[1], gold = 12 * Math.max(lvl, Math.min(p.level, lvl + 3)); p.gold += gold; const xp = p.level < MAX_LEVEL ? Math.round(XP_NEXT[p.level] * (p.level <= lvl + 3 ? 0.15 : 0.05)) : 0; if (xp) this.gainXp(p, xp);
+    const mats = this.giveMats(p, { scrap: 3, dust: 2, shard: lvl >= 10 ? 1 : 0 }); const SL = CLASS_SLOTS[p.cls], rl = CLASSES[p.cls].roles, role = this.specRole(p);
+    const it = this.makeItem(SL[Math.floor(Math.random() * SL.length)], Math.max(lvl + 1, Math.min(p.level, lvl + 3)), 3, rl.includes(role) ? role : rl[0]); it.from = E.name; const ok = this.addItem(p, it);
+    this.msg(`🏆 ${E.name} complete! +${gold} gold${xp ? `, +${xp} XP` : ''}, ${mats}${ok ? `, ${it.name}` : ' (bags full: no item)'}.`, 'quest'); this.emit({ t: 'sfx', k: 'level' }); this.emit({ t: 'event' }); },
   // ---------- saving
   save() {
     const p = this.player(); return JSON.stringify({ v: 1, p: { ...p, input: null, goto: null, chase: null, pending: null, charging: null, casting: null, target: null, auto: false, moving: false, path: null }, nextItem: NEXT_ITEM, savedAt: Date.now() });

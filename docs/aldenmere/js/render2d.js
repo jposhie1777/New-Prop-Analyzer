@@ -80,7 +80,7 @@ const R2 = {
   },
   drawEnt(e, now, targeted) {
     const x = this.ctx, px = this.px, p = Sim.s.player;
-    let art, h; if (e.kind === 'player') { art = CLASSES[e.cls].sprite; h = 2.3; } else if (e.kind === 'npc') { art = NPCS[e.key].art; h = 2.3; } else if (e.kind === 'node') { art = e.art; h = 0.9; } else if (e.kind === 'ally') { art = ALLY_KIT[e.kit].art; h = 2.2; } else if (e.kind === 'portal') { art = e.exit ? 'decals/shrine.webp' : 'decals/mine_ore.webp'; h = 2.8; } else if (e.kind === 'waystone') { art = 'decals/shrine.webp'; h = 2.4; } else { art = MOBS[e.type].art; h = MOBS[e.type].h * (e.boss ? 1.3 : e.champ ? 1.12 : 1); }
+    let art, h; if (e.kind === 'player') { art = CLASSES[e.cls].sprite; h = 2.3; } else if (e.kind === 'npc') { art = NPCS[e.key].art; h = 2.3; } else if (e.kind === 'node') { art = e.art; h = 0.9; } else if (e.kind === 'ally') { art = ALLY_KIT[e.kit].art; h = 2.2; } else if (e.kind === 'portal') { art = e.exit ? 'decals/shrine.webp' : 'decals/mine_ore.webp'; h = 2.8; } else if (e.kind === 'waystone') { art = 'decals/shrine.webp'; h = 2.4; } else { art = MOBS[e.type].art; h = MOBS[e.type].h * (e.wb ? 1.7 : e.boss ? 1.3 : e.champ || e.rare ? 1.12 : 1); }
     if (e.kind === 'node' && e.ready > Sim.s.t) return;
     const im = this.img[art]; let [sx, sy] = this.toScreen(e.x, e.y);
     // ring under the target and the player
@@ -101,7 +101,7 @@ const R2 = {
     // name, level and health
     if (e.kind === 'mob' && (targeted || e.state === 'chase' || e.hp < e.hpMax)) {
       const bw = px * 1.1, by = sy - hh - 10; x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(sx - bw / 2 - 1, by - 1, bw + 2, 7); x.fillStyle = e.elite ? '#ff9a3a' : '#e0453a'; x.fillRect(sx - bw / 2, by, bw * e.hp / e.hpMax, 5);
-      if (targeted || e.elite) { x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.fillStyle = this.conColor(e.level - p.level); x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 3; const n = `${e.champ ? 'Champion ' : ''}${MOBS[e.type].name}${e.boss ? ' (Boss)' : e.elite && !e.champ ? ' (Elite)' : ''}`; if (e.champ) x.fillStyle = '#ffcf5a'; x.strokeText(n, sx, by - 4); x.fillText(n, sx, by - 4); }
+      if (targeted || e.elite) { x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.fillStyle = this.conColor(e.level - p.level); x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 3; const n = `${e.champ ? 'Champion ' : e.rare ? '★ ' : ''}${Sim.mobName(e)}${e.wb ? ' (World Boss)' : e.boss ? ' (Boss)' : e.rare ? ' (Rare)' : e.elite && !e.champ ? ' (Elite)' : ''}`; if (e.champ) x.fillStyle = '#ffcf5a'; if (e.rare && !targeted) x.fillStyle = '#d58cff'; x.strokeText(n, sx, by - 4); x.fillText(n, sx, by - 4); }
     }
     if (e.kind === 'npc') {
       x.font = '700 11px Inter, sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#9cff9c'; x.strokeText(NPCS[e.key].name, sx, sy - hh - 4); x.fillText(NPCS[e.key].name, sx, sy - hh - 4);

@@ -692,3 +692,39 @@ const TRAVEL_KEYS = {
   hearth: { name: 'Hearthstone', icon: '🏠', desc: 'Return to the inn where you last rested. 5 second cast, 5 minute cooldown.' },
   mount: { name: 'Summon Horse', icon: '🐎', desc: 'Ride at 170% speed. Not in combat or dungeons; taking damage or attacking dismounts you.' },
 };
+
+// ===================== Crafting materials, rare monsters, world bosses and zone events =====================
+const MATS = { scrap: { name: 'Iron Scrap', icon: '🔩' }, dust: { name: 'Arcane Dust', icon: '✨' }, shard: { name: 'Radiant Shard', icon: '💎' }, ember: { name: 'Ember of Legends', icon: '🔥' } };
+// what breaking down an item gives, by rarity (gray, white, green, blue, purple, legendary)
+const SALVAGE = [{ scrap: 1 }, { scrap: 2 }, { scrap: 2, dust: 2 }, { dust: 3, shard: 1 }, { shard: 3, ember: 1 }, { ember: 3 }];
+const UPGRADE_MAX = 5;
+// named rare monsters that appear now and then; each reuses a monster's look
+const RARES = {
+  greymane: { zone: 'thornvale', type: 'wolf', name: 'Old Greymane', level: 4, area: 'meadow' },
+  tusker: { zone: 'thornvale', type: 'boar', name: 'Tusker the Unbroken', level: 5, area: 'fields' },
+  scrapjaw: { zone: 'thornvale', type: 'thug', name: 'Scrapjaw', level: 7, area: 'camp' },
+  nettle: { zone: 'thornvale', type: 'spider', name: 'Widow Nettle', level: 9, area: 'silk' },
+  bramblehide: { zone: 'thornvale', type: 'bear', name: 'Bramblehide', level: 10, area: 'thorn' },
+  emberfang: { zone: 'emberreach', type: 'cinderfox', name: 'Emberfang', level: 12, area: 'ashfields' },
+  charhorn: { zone: 'emberreach', type: 'ashbull', name: 'Old Charhorn', level: 13, area: 'ashfields' },
+  grimtusk: { zone: 'emberreach', type: 'skullsplitter', name: 'Grimtusk the Exile', level: 15, area: 'warcamp' },
+  weeping: { zone: 'emberreach', type: 'shade', name: 'The Weeping Knight', level: 17, area: 'hollowmere' },
+  gloomcap: { zone: 'emberreach', type: 'croaker', name: 'Gloomcap', level: 18, area: 'fungal' },
+  xal: { zone: 'emberreach', type: 'fiend', name: 'Rift Stalker Xal', level: 20, area: 'rift' },
+};
+// one world boss per zone: very tough, with dungeon-style mechanics; returns 30 minutes after it falls
+const WORLD_BOSSES = {
+  thornvale: { type: 'bear', name: 'Gorehowl the Ancient', level: 12, area: 'thorn', mech: ['slam', 'frenzy', 'summon'], adds: 'wolf' },
+  emberreach: { type: 'fiend', name: 'Kazzrath the Worldbreaker', level: 22, area: 'sootmere', mech: ['slam', 'burn', 'cleave', 'summon'], adds: 'voidling' },
+};
+const WORLD_BOSS_RESPAWN = 30 * 60 * 1000;
+// timed zone events: defeat the invaders before time runs out
+const ZONE_EVENTS = {
+  raid: { zone: 'thornvale', name: 'Redcap Raid', area: 'fields', types: ['thug', 'cutter'], lvl: [3, 5], n: 12, text: 'Redcaps are raiding the South Fields! Drive them off.' },
+  wolves: { zone: 'thornvale', name: 'The Hungry Pack', area: 'meadow', types: ['wolf'], lvl: [2, 4], n: 12, text: 'A starving wolf pack is running wild in Greyfang Meadow!' },
+  brood: { zone: 'thornvale', name: 'Silkwood Swarm', area: 'silk', types: ['spider'], lvl: [7, 9], n: 12, text: 'Spiders are pouring out of Silkwood!' },
+  warparty: { zone: 'emberreach', name: 'Skarn War Party', area: 'ashfields', types: ['raider', 'skullsplitter'], lvl: [11, 13], n: 12, text: 'A Skarn war party is marching across the Ashfields!' },
+  dead: { zone: 'emberreach', name: 'The Restless Dead', area: 'hollowmere', types: ['shade', 'wailer'], lvl: [14, 16], n: 12, text: 'The dead are rising in Hollowmere Ruins!' },
+  surge: { zone: 'emberreach', name: 'Rift Surge', area: 'rift', types: ['fiend', 'voidling'], lvl: [17, 19], n: 12, text: 'The Ashen Rift is surging. Close it by slaying what comes through!' },
+};
+const EVENT_TIME = 240;

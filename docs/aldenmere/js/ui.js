@@ -9,7 +9,7 @@ const UI = {
       <div class="uf me" id="meframe" role="button" aria-label="Open menu"><b class="dot" id="taldot" hidden></b><span class="mehint">☰</span><div class="pt" id="mepic"></div><div class="bars"><span class="nm" id="mename"></span><div class="bar hp"><i id="mehp"></i><span id="mehpt"></span></div><div class="bar rage"><i id="merage"></i></div><div class="buffs" id="mebuffs"></div></div></div>
       <div class="uf tg" id="tgframe" hidden><div class="pt" id="tgpic"></div><div class="bars"><span class="nm" id="tgname"></span><div class="bar ehp"><i id="tghp"></i><span id="tghpt"></span></div><div class="buffs" id="tgbuffs"></div></div></div>
       <div class="mini" id="minibtn"><canvas id="mini" width="200" height="200"></canvas></div><div class="zoom"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">－</button></div><button class="leavebtn" id="leavebtn" hidden>🚪 Leave</button>
-      <div class="qtrack" id="qtrack"></div><div class="partyf" id="partyf"></div><div class="elist" id="elist"></div>
+      <button class="evbar" id="evbar"></button><div class="qtrack" id="qtrack"></div><div class="partyf" id="partyf"></div><div class="elist" id="elist"></div>
 
       <div class="abar" id="abar"></div><div class="ubar" id="ubar"></div><button class="setbtn" id="setbtn" aria-label="Switch action bar set"><b>⇄</b><small id="setname"></small></button><div class="castbar" id="castbar" hidden><i></i><span></span></div><div class="hint" id="hint" hidden></div>
       <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
@@ -21,6 +21,7 @@ const UI = {
     const ab = $('#abar'); ab.innerHTML = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i + 1}</small></button>`).join('');
     const ub = $('#ubar'); ub.innerHTML = [0, 1, 2, 3, 4].map(i => `<button class="ab" data-u="${i}"><span class="ic"></span><i class="cd"></i></button>`).join('');
     ub.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().util[+b.dataset.u]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } else Main.arrange(); }));
+    $('#evbar').onclick = () => { this.worldMap(); };
     $('#setbtn').onclick = () => { const p = Sim.player(), sp = p.specs[p.spec]; if (sp.sets.length > 1) Sim.nextBarSet(); else Main.arrange(); };
     ab.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().bar[+b.dataset.slot]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } }));
     this.miniBase = this.renderMiniBase();
@@ -58,9 +59,9 @@ const UI = {
       $('#tghp').parentElement.classList.remove('fr'); $('#tghp').style.width = (t.dead ? 0 : t.hp / t.hpMax * 100) + '%'; $('#tghpt').textContent = t.dead ? 'Dead' : `${Math.round(t.hp)} / ${t.hpMax}`;
       const tb = (t.buffs || []).map(b => `<span class="bf">${this.buffIco(b.k)}</span>`).join(''); if (tb !== this._tb) { this._tb = tb; $('#tgbuffs').innerHTML = tb; } }
     else if (t && (t.kind === 'mob' || t.kind === 'npc')) { tf.hidden = false;
-      const isMob = t.kind === 'mob'; const name = isMob ? MOBS[t.type].name : NPCS[t.key].name;
+      const isMob = t.kind === 'mob'; const name = isMob ? Sim.mobName(t) : NPCS[t.key].name;
       $('#tgpic').style.backgroundImage = `url(${ART}${isMob ? MOBS[t.type].art : NPCS[t.key].portrait})`;
-      $('#tgname').innerHTML = isMob ? `<b style="color:${R2.conColor(t.level - p.level)}">${t.level}</b> ${esc(name)}${t.boss ? ' <em class="boss">Boss</em>' : t.champ ? ' <em class="champ">Champion</em>' : t.elite ? ' <em>Elite</em>' : ''}${t.casting ? ' <em class="cast">Casting!</em>' : ''}` : esc(name);
+      $('#tgname').innerHTML = isMob ? `<b style="color:${R2.conColor(t.level - p.level)}">${t.level}</b> ${esc(name)}${t.wb ? ' <em class="boss">World Boss</em>' : t.rare ? ' <em class="rare">★ Rare</em>' : t.boss ? ' <em class="boss">Boss</em>' : t.champ ? ' <em class="champ">Champion</em>' : t.elite ? ' <em>Elite</em>' : ''}${t.casting ? ' <em class="cast">Casting!</em>' : ''}` : esc(name);
       $('#tghp').parentElement.classList.toggle('fr', !isMob); $('#tghp').style.width = isMob ? (t.hp / t.hpMax * 100) + '%' : '100%'; $('#tghpt').textContent = isMob ? (t.state === 'dead' ? 'Dead' : `${Math.round(t.hp)} / ${t.hpMax}`) : NPCS[t.key].title;
       const tb = (t.buffs || []).map(b => `<span class="bf">${this.buffIco(b.k)}</span>`).join(''); if (tb !== this._tb) { this._tb = tb; $('#tgbuffs').innerHTML = tb; }
     } else tf.hidden = true;
@@ -80,6 +81,7 @@ const UI = {
     $('#taldot').hidden = !(Sim.talentPoints(p) - Sim.spent(p) > 0);
     $('#abar').classList.toggle('two', p.bar.slice(5, 10).some(Boolean));
     this.drawMini();
+    { const v = Sim.s.ev, eb = $('#evbar'); if (v) { const E = ZONE_EVENTS[v.key], left = Math.max(0, Math.ceil(v.endT - Sim.s.t)), txt = `⚔️ <b>${esc(E.name)}</b> ${v.kills}/${v.n} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; if (eb._t !== txt) { eb._t = txt; eb.innerHTML = txt; } eb.style.display = 'block'; } else if (eb.style.display !== 'none') eb.style.display = 'none'; }
     if (this._qtrackKey !== this.questKey(p)) { this._qtrackKey = this.questKey(p); this.renderTracker(p); }
   },
   questKey(p) { return JSON.stringify(p.quests); },
@@ -142,7 +144,7 @@ const UI = {
     const eh = foes.map(m => { const on = Sim.ent(m.target), th = m.threat || {}, top = Math.max(1, ...Object.values(th)), mine = Math.round((th[p.id] || 0) / top * 100);
       const who = on === p ? '<em class="you">YOU</em>' : on ? `${ROLE_ICON[on.role] || ''} ${esc(on.name)}` : '';
       const loose = tank && on && on !== p, warn = !tank && on !== p && mine >= 90 && allies.length;
-      return `<button class="er${m.id === p.target ? ' on' : ''}${loose ? ' loose' : ''}" data-e="${m.id}"><span class="en"><b style="color:${R2.conColor(m.level - p.level)}">${m.level}</b> ${esc(MOBS[m.type].name)}</span><b class="eb${m.elite ? ' el' : ''}"><i style="width:${m.hp / m.hpMax * 100}%"></i></b><span class="et">${loose ? '⚠ loose · ' : ''}${who}${allies.length && on !== p ? ` · <span class="${warn ? 'hot' : ''}">your threat ${mine}%</span>` : ''}</span></button>`; }).join('');
+      return `<button class="er${m.id === p.target ? ' on' : ''}${loose ? ' loose' : ''}" data-e="${m.id}"><span class="en"><b style="color:${R2.conColor(m.level - p.level)}">${m.level}</b> ${esc(Sim.mobName(m))}</span><b class="eb${m.elite ? ' el' : ''}"><i style="width:${m.hp / m.hpMax * 100}%"></i></b><span class="et">${loose ? '⚠ loose · ' : ''}${who}${allies.length && on !== p ? ` · <span class="${warn ? 'hot' : ''}">your threat ${mine}%</span>` : ''}</span></button>`; }).join('');
     const sig = eh.replace(/width:[\d.]+%/g, w => 'width:' + Math.round(parseFloat(w.slice(6)) / 4) * 4 + '%');
     if (sig !== this._eh) { this._eh = sig; const el = $('#elist'); el.innerHTML = foes.length ? `<div class="eh">Enemies ${foes.length > 1 ? `(${foes.length})` : ''}<small>${tank ? 'keep them on you' : 'tap to switch target'}</small></div>${eh}` : '';
       el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const m = Sim.ent(+b.dataset.e); if (m && m.hp > 0) { if (Main.armed) { const k = Main.armed; Main.disarm(); p.target = m.id; Sim.use(k); } else Sim.interact(m); this._eh = null; } }); }
@@ -235,25 +237,59 @@ const UI = {
       <div class="stats"><span class="sh">${esc(Sim.specName(p, p.spec))}</span><span>❤️ Health <b>${p.hpMax}</b></span>${p.cls === 'warrior' ? `<span>💪 Strength <b>${st.str}</b></span>` : ''}<span>🛡️ Stamina <b>${st.sta}</b></span>${p.cls !== 'mage' && p.cls !== 'cleric' ? `<span>🦊 Agility <b>${st.agi}</b></span>` : `<span>🧠 Intellect <b>${st.int}</b></span><span>💧 Spirit <b>${st.spirit || 0}</b></span>`}<span>⛓️ Armor <b>${st.armor}</b></span>
         <span class="sh">⚔️ Damage</span>${p.sp ? `<span>Spell power <b>${Math.round(p.sp)}</b></span>` : `<span>Attack power <b>${Math.round(p.ap)}</b></span>`}<span>Critical strike <b>${(p.crit * 100).toFixed(1)}%</b></span><span>Hit <b>${(p.hit * 100).toFixed(0)}%</b></span><span>Haste <b>${(p.haste * 100).toFixed(0)}%</b></span>
         <span class="sh">🛡️ Defense</span><span>Dodge <b>${(p.dodge * 100).toFixed(1)}%</b></span>${p.cls === 'warrior' ? `<span>Parry <b>${(p.parry * 100).toFixed(1)}%</b></span><span>Block <b>${p.block ? (p.block * 100).toFixed(1) + '%' : 'no shield'}</b></span>` : ''}${p.block ? `<span>Block value <b>${p.blockv}</b></span>` : ''}<span>🪙 Gold <b>${p.gold}</b></span></div></div>
-      <h3 class="bagh">Bags <small class="muted">${p.bags.filter(Boolean).length}/${p.bags.length} · tap an item · 🛡️ tank · ⚔️ damage</small><button class="btn sm" data-sort>🧹 Sort</button></h3><div class="acts left"><button class="btn sm" data-armory>🗄️ Armory (${p.armory.length})</button><button class="btn sm" data-stash>🧰 Stash${Sim.inTown(p) ? '' : ' (in town)'}</button></div><div class="bags">${p.bags.map((it, i) => this.cell(p, it, `data-b="${i}"`)).join('')}</div>
+      <h3 class="bagh">Bags <small class="muted">${p.bags.filter(Boolean).length}/${p.bags.length} · tap an item · 🛡️ tank · ⚔️ damage</small><button class="btn sm" data-sort>🧹 Sort</button></h3><div class="acts left"><button class="btn sm" data-armory>🗄️ Armory (${p.armory.length})</button><button class="btn sm" data-stash>🧰 Stash${Sim.inTown(p) ? '' : ' (in town)'}</button><button class="btn sm" data-forge>⚒️ Forge${Sim.inTown(p) ? '' : ' (in town)'}</button></div><div class="mats">${this.matsLine(p)}</div><div class="bags">${p.bags.map((it, i) => this.cell(p, it, `data-b="${i}"`)).join('')}</div>
       `, 'wide');
     // tapping an item opens a small window over everything, with its actions right there
     const pop = html => { document.querySelectorAll('.itempop-bg').forEach(e => e.remove()); const bg = document.createElement('div'); bg.className = 'itempop-bg';
       bg.innerHTML = `<div class="itempop"><button class="x" aria-label="Close">✕</button><div class="tip">${html}</div></div>`; document.body.appendChild(bg);
       bg.onclick = e => { if (e.target === bg || e.target.classList.contains('x')) bg.remove(); }; return bg.querySelector('.tip'); };
     w.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const i = +b.dataset.b, it = p.bags[i]; if (!it) return; const cmp = it.slot ? p.gear[it.slot] : null;
-      const tip = pop(`${this.itemTip(it, cmp)}${cmp ? `<div class="vs muted">Currently: <b style="color:${this.itemColor(cmp)}">${esc(cmp.name)}</b></div>` : ''}<div class="acts">${it.slot ? '<button class="btn primary" data-do="equip">Equip</button>' : it.cons ? '<button class="btn primary" data-do="use">Use</button>' : ''}${Sim.inTown(p) ? '<button class="btn" data-do="stash">🧰 Stash</button>' : ''}${it.slot || it.junk ? '<button class="btn" data-do="drop">Destroy</button>' : ''}</div>`);
+      const tip = pop(`${this.itemTip(it, cmp)}${cmp ? `<div class="vs muted">Currently: <b style="color:${this.itemColor(cmp)}">${esc(cmp.name)}</b></div>` : ''}<div class="acts">${it.slot ? '<button class="btn primary" data-do="equip">Equip</button>' : it.cons ? '<button class="btn primary" data-do="use">Use</button>' : ''}${Sim.inTown(p) ? '<button class="btn" data-do="stash">🧰 Stash</button>' : ''}${it.slot ? '<button class="btn" data-do="salvage">⚒️ Salvage</button>' : ''}${it.slot || it.junk ? '<button class="btn" data-do="drop">Destroy</button>' : ''}</div>`);
       const close = () => document.querySelectorAll('.itempop-bg').forEach(e => e.remove());
       const y = w.querySelector('.panel').scrollTop;
       const redo = () => { close(); this.character(); const nw = this.cur && this.cur.querySelector('.panel'); if (nw) nw.scrollTop = y; };
       const eq = tip.querySelector('[data-do=equip]'); if (eq) eq.onclick = () => { Sim.equip(p, i); Snd.play('equip'); redo(); };
       const us = tip.querySelector('[data-do=use]'); if (us) us.onclick = () => { Sim.useItem(p, i); redo(); };
+      const sv = tip.querySelector('[data-do=salvage]'); if (sv) sv.onclick = () => { const y = Sim.salvageYield(it), sets = Sim.setsOf(p, it); if (!confirm(`Salvage ${it.name} into ${this.costText(y)}?${sets.length ? ` It is part of your gear set ${sets.join(', ')}.` : ''}`)) return; Sim.salvage(p, i); Main.save(); redo(); };
       const sh = tip.querySelector('[data-do=stash]'); if (sh) sh.onclick = () => { Sim.toStash(p, i); Main.save(); redo(); };
       const dr = tip.querySelector('[data-do=drop]'); if (dr) dr.onclick = () => { const sets = Sim.setsOf(p, it); if (it.slot && !confirm(`Destroy ${it.name}?${sets.length ? ` It is part of your gear set ${sets.join(', ')}.` : ''}`)) return; p.bags[i] = null; redo(); }; });
+    w.querySelector('[data-forge]').onclick = () => { if (!Sim.inTown(p)) { this.log('The forge is in town. Visit Brightwater or Fort Dawnwatch.', 'bad'); return; } this.forge(); };
     w.querySelector('[data-armory]').onclick = () => this.armory();
     w.querySelector('[data-stash]').onclick = () => { if (!Sim.inTown(p)) { this.log('Your stash is kept in town. Visit Brightwater or another town (or an innkeeper).', 'bad'); return; } this.stash(); };
     w.querySelector('[data-sort]').onclick = () => { Sim.sortBags(p); Snd.play('click'); Main.save(); const y = w.querySelector('.panel').scrollTop; this.character(); this.cur.querySelector('.panel').scrollTop = y; };
     w.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const it = p.gear[b.dataset.g]; pop(it ? this.itemTip(it) + '<div class="vs muted">Equipped</div>' : '<span class="muted">Nothing equipped in this slot.</span>'); });
+  },
+  matsLine(p) { const m = p.mats || {}; return Object.entries(MATS).map(([k, M]) => `<span title="${M.name}">${M.icon} <b>${m[k] || 0}</b></span>`).join(''); },
+  costText(c, p) { const have = k => !p || (k === 'gold' ? p.gold >= c.gold : ((p.mats || {})[k] || 0) >= c[k]); return [...(c.gold ? [`<span class="${have('gold') ? '' : 'short'}">${c.gold} 🪙</span>`] : []), ...Object.keys(MATS).filter(k => c[k]).map(k => `<span class="${have(k) ? '' : 'short'}">${c[k]} ${MATS[k].icon}</span>`)].join(' ').replace(/<[^>]+>/g, p ? '$&' : ''); },
+  forge(tab) {
+    const p = Sim.player(); this.panelOpen = 'forge'; this.forgeTab = tab || this.forgeTab || 'up';
+    const gear = [...SLOTS.map(s => p.gear[s]).filter(Boolean), ...p.bags.filter(it => it && it.slot && it.cls === p.cls)];
+    const row = (it, right) => `<div class="frow"><span class="fic" style="border-color:${this.itemColor(it)}">${SLOT_ICON[it.slot]}</span><span class="fnm"><b style="color:${this.itemColor(it)}">${esc(it.name)}</b><small class="muted">${Object.values(p.gear).includes(it) ? 'equipped · ' : ''}item level ${it.ilvl}</small></span>${right}</div>`;
+    let body = '';
+    if (this.forgeTab === 'up') body = `<p class="muted">Each upgrade raises an item's stats by about 8% and its item level by 2, up to +${UPGRADE_MAX}. Better items need rarer materials.</p>` + (gear.length ? gear.map((it, i) => { const max = (it.up || 0) >= UPGRADE_MAX, c = Sim.upgradeCost(it);
+      return row(it, max ? '<small class="muted">Max</small>' : `<span class="fcost">${this.costText(c, p)}</span><button class="btn sm primary" data-upg="${i}" ${Sim.afford(p, c) ? '' : 'disabled'}>+${(it.up || 0) + 1}</button>`); }).join('') : '<p class="muted">No gear to upgrade.</p>');
+    if (this.forgeTab === 'ref') { const to = Sim.reforgeStats(p); body = `<p class="muted">Move one secondary stat (crit, hit, haste…) into another of your choice. Costs ${this.costText({ dust: 2 })} plus gold.</p>` + gear.map((it, i) => { const from = Object.keys(it.stats).filter(k => it.stats[k] > 0 && (PCT_STATS.includes(k) || k === 'spirit')); if (!from.length) return '';
+      return row(it, '') + `<div class="frf"><select data-rf="${i}">${from.map(k => `<option value="${k}">${STAT_NAME[k]} ${it.stats[k]}</option>`).join('')}</select>→<select data-rt="${i}">${to.map(k => `<option value="${k}">${STAT_NAME[k]}</option>`).join('')}</select><button class="btn sm primary" data-ref="${i}" ${Sim.afford(p, Sim.reforgeCost(it)) ? '' : 'disabled'}>${this.costText(Sim.reforgeCost(it))}</button></div>`; }).join(''); }
+    if (this.forgeTab === 'craft') { const SL = CLASS_SLOTS[p.cls], RL = CLASSES[p.cls].roles; this.craftSlot = SL.includes(this.craftSlot) ? this.craftSlot : SL[0]; this.craftRole = RL.includes(this.craftRole) ? this.craftRole : (RL.includes(Sim.specRole(p)) ? Sim.specRole(p) : RL[0]);
+      body = `<p class="muted">Forge a piece for the slot and role you choose.</p><div class="setrow">${SL.map(s => `<button class="st${s === this.craftSlot ? ' on' : ''}" data-cs="${s}">${SLOT_ICON[s]} ${SLOT_NAME[s]}</button>`).join('')}</div>
+        ${RL.length > 1 ? `<div class="setrow">${RL.map(r => `<button class="st${r === this.craftRole ? ' on' : ''}" data-cr="${r}">${ROLE[r].icon} ${ROLE[r].name}</button>`).join('')}</div>` : ''}
+        ${[['rare', 'Rare', 1, '#3d8bff'], ['epic', 'Epic', 3, '#b24dff']].map(([k, n, il, col]) => `<div class="frow"><span class="fnm"><b style="color:${col}">${n} ${SLOT_NAME[this.craftSlot].toLowerCase()}</b><small class="muted">item level ${p.level + il} · ${ROLE[this.craftRole].name}</small></span><span class="fcost">${this.costText(Sim.craftCost(k, p), p)}</span><button class="btn sm primary" data-craft="${k}" ${Sim.afford(p, Sim.craftCost(k, p)) ? '' : 'disabled'}>Forge</button></div>`).join('')}
+        <h3>Alchemy</h3><div class="frow"><span class="fnm"><b>2 Healing Draughts</b></span><span class="fcost">${this.costText(Sim.craftCost('potion', p), p)}</span><button class="btn sm primary" data-craft="potion" ${Sim.afford(p, Sim.craftCost('potion', p)) ? '' : 'disabled'}>Brew</button></div>`; }
+    if (this.forgeTab === 'salv') { const list = p.bags.map((it, i) => [it, i]).filter(([it]) => it && it.slot); body = `<p class="muted">Break gear down into materials: ${SALVAGE.slice(1, 5).map((y, r) => `<span style="color:${RARITY[r + 1].color}">${RARITY[r + 1].name}</span> → ${this.costText(y)}`).join(' · ')}. Gear-set items are skipped by "Salvage all".</p>
+      <div class="acts left"><button class="btn" data-salall="1">Salvage all white & green</button><button class="btn" data-salall="3">…and blue</button></div>` + (list.length ? list.map(([it, i]) => row(it, `<span class="fcost">${this.costText(Sim.salvageYield(it))}</span><button class="btn sm" data-sal="${i}">⚒️</button>`)).join('') : '<p class="muted">No gear in your bags.</p>'); }
+    const w = this.panel(`<h2>⚒️ The Forge <small class="muted">🪙 ${p.gold}</small></h2><div class="mats">${this.matsLine(p)}</div>
+      <div class="setrow">${[['up', '⬆️ Upgrade'], ['ref', '🔁 Reforge'], ['craft', '🔨 Craft'], ['salv', '♻️ Salvage']].map(([k, n]) => `<button class="st${k === this.forgeTab ? ' on' : ''}" data-ft="${k}">${n}</button>`).join('')}</div>${body}
+      <p class="muted small">Materials come from salvaging, rare monsters (★), world bosses, zone events and dungeon bosses (more on higher difficulties).</p>`, 'wide');
+    const redo = () => { const y = w.querySelector('.panel').scrollTop; Main.save(); this.forge(); this.cur.querySelector('.panel').scrollTop = y; };
+    w.querySelectorAll('[data-ft]').forEach(b => b.onclick = () => { this.forgeTab = b.dataset.ft; this.forge(); });
+    w.querySelectorAll('[data-upg]').forEach(b => b.onclick = () => { if (Sim.upgradeItem(p, gear[+b.dataset.upg])) redo(); });
+    w.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => { const i = +b.dataset.ref; if (Sim.reforge(p, gear[i], w.querySelector(`[data-rf="${i}"]`).value, w.querySelector(`[data-rt="${i}"]`).value)) redo(); });
+    w.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { this.craftSlot = b.dataset.cs; this.forge(); });
+    w.querySelectorAll('[data-cr]').forEach(b => b.onclick = () => { this.craftRole = b.dataset.cr; this.forge(); });
+    w.querySelectorAll('[data-craft]').forEach(b => b.onclick = () => { if (Sim.craft(p, b.dataset.craft, this.craftSlot, this.craftRole)) redo(); });
+    w.querySelectorAll('[data-sal]').forEach(b => b.onclick = () => { const it = p.bags[+b.dataset.sal], sets = Sim.setsOf(p, it); if ((it.rarity >= 3 || sets.length) && !confirm(`Salvage ${it.name}?${sets.length ? ` It is part of your gear set ${sets.join(', ')}.` : ''}`)) return; Sim.salvage(p, +b.dataset.sal); redo(); });
+    w.querySelectorAll('[data-salall]').forEach(b => b.onclick = () => { const top = +b.dataset.salall, idx = p.bags.map((it, i) => it && it.slot && it.rarity <= top && !it.leg && !Sim.setsOf(p, it).length && !Sim.isUpgrade(p, it) ? i : -1).filter(i => i >= 0);
+      if (!idx.length) { this.log('Nothing to salvage (upgrades and gear-set items are kept).', 'info'); return; } if (!confirm(`Salvage ${idx.length} item${idx.length > 1 ? 's' : ''}? Upgrades (▲) and gear-set items are kept.`)) return; idx.forEach(i => Sim.salvage(p, i)); redo(); });
   },
   stash() {
     const p = Sim.player(); this.panelOpen = 'stash';
@@ -451,7 +487,9 @@ const UI = {
       label(e.exit ? '🚪 Exit' : `🏰 ${D.name}`, e.x * S, e.y * S - 16, 18, '#e2ccff'); if (!e.exit) label(`Lv ${D.levels}`, e.x * S, e.y * S + 30, 15, f.c); }
     this.mapFocusPortal = null;
     for (const e of Sim.s.ents) if (e.kind === 'waystone') { const ok = (p.waystones || {})[e.key]; x.fillStyle = ok ? '#6fd8ff' : '#6a7a88'; x.strokeStyle = '#06202c'; x.lineWidth = 3; x.beginPath(); x.moveTo(e.x * S, e.y * S - 12); x.lineTo(e.x * S + 9, e.y * S); x.lineTo(e.x * S, e.y * S + 12); x.lineTo(e.x * S - 9, e.y * S); x.closePath(); x.fill(); x.stroke(); label(ok ? WAYSTONES[e.key].name : 'Waystone?', e.x * S, e.y * S - 18, 15, ok ? '#bfefff' : '#aab'); }
-    for (const e of Sim.s.ents) if (e.kind === 'mob' && e.boss) { const dead = e.state === 'dead'; label(dead ? '✔' : '💀', e.x * S, e.y * S + 9, 26, dead ? '#7f7' : '#fff'); label(MOBS[e.type].name.split(' ')[0], e.x * S, e.y * S + 30, 14, dead ? '#9c9' : '#ffb0a0'); }
+    for (const e of Sim.s.ents) if (e.kind === 'mob' && e.boss) { const dead = e.state === 'dead'; label(dead ? '✔' : '💀', e.x * S, e.y * S + 9, 26, dead ? '#7f7' : '#fff'); label(Sim.mobName(e).split(' ')[0], e.x * S, e.y * S + 30, 14, dead ? '#9c9' : '#ffb0a0'); }
+    for (const e of Sim.s.ents) if (e.kind === 'mob' && e.rare && e.state !== 'dead') { label('★', e.x * S, e.y * S + 9, 26, '#d58cff'); label(e.name, e.x * S, e.y * S + 30, 14, '#e2b8ff'); }
+    if (Sim.s.ev) { const A = AREAS[ZONE_EVENTS[Sim.s.ev.key].area]; label('⚔️', A.x * S, A.y * S - 10, 34, '#fff'); label(ZONE_EVENTS[Sim.s.ev.key].name, A.x * S, A.y * S + 18, 16, '#ffd23a'); }
     for (const e of Sim.s.ents) { if (e.kind === 'npc') { const mk = this.npcMark(e.key); x.fillStyle = '#9cff9c'; x.beginPath(); x.arc(e.x * S, e.y * S, 5, 0, 7); x.fill(); if (mk === '!' || mk === '?') label(mk, e.x * S, e.y * S - 8, 30, '#ffd23a'); }
       if (e.kind === 'mob' && e.state !== 'dead' && Math.hypot(e.x - p.x, e.y - p.y) < 22) { x.fillStyle = e.elite ? '#ff9a3a' : '#ff5a4a'; x.beginPath(); x.arc(e.x * S, e.y * S, 4, 0, 7); x.fill(); } }
     x.fillStyle = '#ffe28a'; x.strokeStyle = '#000'; x.lineWidth = 3; x.beginPath(); x.moveTo(p.x * S, p.y * S - 14); x.lineTo(p.x * S + 11, p.y * S + 9); x.lineTo(p.x * S - 11, p.y * S + 9); x.closePath(); x.fill(); x.stroke();

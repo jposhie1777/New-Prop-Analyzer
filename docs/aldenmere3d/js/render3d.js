@@ -340,7 +340,7 @@ const R3 = {
       this.world.add(o); v = { e, node: o, portal: true, way: true, tag: this.makeTag(e) }; }
     else if (e.kind === 'node') { const o = this.cloneAsset(e.m3 || 'crate'); o.scale.setScalar(e.m3 ? 0.3 : 0.55); this.scene.add(o); v = { e, node: o, tag: this.makeTag(e) }; }
     else { const L = this.lookOf(e); if (!L) return null; if (!this.gl[CHAR[L.m].file]) { this.loadModel(CHAR[L.m].file); return null; } const u = this.spawnUnit(L.m, L); v = { e, u, L, tag: this.makeTag(e), px: e.x, py: e.y, spd: 0, hp: e.hp, deadShown: false, hitT: 0 };
-      if (e.champ || (e.boss && !L.size)) u.g.scale.multiplyScalar(e.boss ? 1.3 : 1.15);
+      if (e.wb) u.g.scale.multiplyScalar(1.7); else if (e.champ || e.rare || (e.boss && !L.size)) u.g.scale.multiplyScalar(e.boss ? 1.3 : 1.15);
       u.heading = e.kind === 'npc' ? 0 : (e.facing < 0 ? -Math.PI / 2 : Math.PI / 2); this.playAnim(u, 'idle'); if (u.cur) u.cur.time = Math.random() * 2; }
     this.views.set(e.id, v); return v;
   },
@@ -465,7 +465,7 @@ const R3 = {
   updateTags(p, tgt, now) {
     for (const v of this.views.values()) {
       const e = v.e, el = v.tag; if (!el) continue;
-      const h = v.way ? 2.6 : v.portal ? 2.4 : v.node ? 1.0 : v.L.h * (e.boss && !v.L.size ? 1.3 : e.champ ? 1.15 : 1) + (e.kind === 'player' && v.horse ? 0.78 : 0); const [sx, sy, sz] = this.screen(e.x, e.y, h + 0.15);
+      const h = v.way ? 2.6 : v.portal ? 2.4 : v.node ? 1.0 : v.L.h * (e.wb ? 1.7 : e.boss && !v.L.size ? 1.3 : e.champ || e.rare ? 1.15 : 1) + (e.kind === 'player' && v.horse ? 0.78 : 0); const [sx, sy, sz] = this.screen(e.x, e.y, h + 0.15);
       const far = Math.hypot(e.x - p.x, e.y - p.y) > 30;
       if (sz > 1 || far || e === p) { el.style.display = 'none'; continue; }
       let name = '', mark = '', bar = null, color = '', show = true;
@@ -478,7 +478,7 @@ const R3 = {
         if (e.state === 'dead') { show = !!e.loot; mark = e.loot ? '✨' : ''; }
         else { const M = MOBS[e.type], t = e === tgt;
           if (t || e.elite || e.state === 'chase' || e.hp < e.hpMax) { bar = e.hp / e.hpMax; }
-          if (t || e.elite) { name = (e.champ ? 'Champion ' : '') + M.name + (e.boss ? ' (Boss)' : e.elite && !e.champ ? ' (Elite)' : ''); color = e.champ && !t ? '#ffcf5a' : this.conColor(e.level - p.level); }
+          if (t || e.elite) { name = (e.champ ? 'Champion ' : e.rare ? '★ ' : '') + Sim.mobName(e) + (e.wb ? ' (World Boss)' : e.boss ? ' (Boss)' : e.rare ? ' (Rare)' : e.elite && !e.champ ? ' (Elite)' : ''); color = e.champ && !t ? '#ffcf5a' : e.rare && !t ? '#d58cff' : this.conColor(e.level - p.level); }
           show = !!(bar !== null || name); }
       }
       if (!show) { el.style.display = 'none'; continue; }

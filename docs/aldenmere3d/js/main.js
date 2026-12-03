@@ -90,12 +90,13 @@ const Main = {
   save() { try { if (Sim.s && Sim.player()) localStorage.setItem(SAVE_KEY, Sim.save()); } catch (e) { /* storage full or blocked */ } },
   menu() {
     const w = UI.panel(`<h2>☰ Menu</h2><div class="opts"><button class="opt" data-m="save">💾 Save now</button><button class="opt" data-m="snd">🔊 Sound: ${Snd.on ? 'On' : 'Off'}</button><button class="opt" data-m="ret">⚔️ Fight back automatically: ${Sim.player().autoRetaliate ? 'On' : 'Off'}</button><button class="opt" data-m="loot">💰 Auto-loot: ${Sim.player().autoLoot !== false ? 'On' : 'Off'}</button>
-      ${R2.setQuality ? `<button class="opt" data-m="gfx">🖥️ Graphics: ${R2.hq ? 'High' : 'Battery saver'}</button>` : ''}<button class="opt" data-m="bar">⌨️ Arrange action bar</button><button class="opt" data-m="help">❔ How to play</button><button class="opt" data-m="home">🏠 Back to the game list</button></div>`);
+      ${R2.setQuality ? `<button class="opt" data-m="gfx">🖥️ Graphics: ${R2.hq ? 'High' : 'Battery saver'}</button>` : ''}<button class="opt" data-m="bar">⌨️ Arrange action bar</button><button class="opt" data-m="backup">📦 Back up or restore your save</button><button class="opt" data-m="help">❔ How to play</button><button class="opt" data-m="home">🏠 Back to the game list</button></div>`);
     w.querySelector('[data-m=save]').onclick = () => { this.save(); UI.log('Game saved.', 'good'); UI.close(); };
     w.querySelector('[data-m=snd]').onclick = () => { Snd.on = !Snd.on; this.menu(); };
     w.querySelector('[data-m=loot]').onclick = () => { const p = Sim.player(); p.autoLoot = p.autoLoot === false; this.save(); this.menu(); };
     w.querySelector('[data-m=ret]').onclick = () => { const p = Sim.player(); p.autoRetaliate = !p.autoRetaliate; this.save(); this.menu(); };
     w.querySelector('[data-m=help]').onclick = () => this.help();
+    w.querySelector('[data-m=backup]').onclick = () => { this.save(); this.backup(); };
     const gfx = w.querySelector('[data-m=gfx]'); if (gfx) gfx.onclick = () => { R2.setQuality(!R2.hq); this.menu(); };
     w.querySelector('[data-m=bar]').onclick = () => this.arrange();
     w.querySelector('[data-m=home]').onclick = () => { this.save(); location.href = '../'; };
@@ -107,7 +108,7 @@ const Main = {
       <li><b>Talents (🌟):</b> from level 3 you earn a talent point each level. Weapons makes you a damage dealer, Bulwark a tank.</li>
       <li><b>Getting around:</b> 🏠 Hearthstone takes you back to the inn where you last rested. From level ${MOUNT_LEVEL}, 🐎 Summon Horse lets you ride 70% faster. Walk up to 🗿 waystones to discover them, then travel between them from the world map. In a dungeon, 🚪 Leave (under the minimap) takes you straight out.</li>
       <li><b>Dungeons:</b> long crawls of monster packs, gold champions and four bosses. Step out of red circles before they explode, and stun bosses that try to heal. Clear Normal to unlock Heroic, then Mythic, where legendary items can drop. A green ▲ on an item means it is likely better than what you wear.</li>
-      <li><b>Two setups:</b> keep a damage setup and a tank setup, each with its own talents, action bar sets and gear. Swap bar sets with ⇄ left of the bar (each setup and bar set can be linked to a saved gear set, which goes on automatically); food, Hearthstone and horse live on the small utility bar on the right. Switch between them from the talent screen when out of combat.</li><li><b>Gear sets and stash:</b> open your character sheet. The 🗄️ Armory saves what you're wearing as a named set and equips it in one tap; bag items that belong to a set get a gold tag. The 🧰 Stash holds 48 extra items and opens in any town or from an innkeeper.</li>
+      <li><b>Two setups:</b> keep a damage setup and a tank setup, each with its own talents, action bar sets and gear. Use the ⚒️ Forge on your character sheet in town to salvage gear into materials, upgrade items (+1 to +5), reforge stats and craft gear of your choice.</li><li><b>Living world:</b> ★ rare monsters appear now and then, each zone has a world boss that returns every 30 minutes, and timed zone events pop up: watch the banner at the top. Back up your save from the menu (📦) so you never lose your hero.</li><li>Swap bar sets with ⇄ left of the bar (each setup and bar set can be linked to a saved gear set, which goes on automatically); food, Hearthstone and horse live on the small utility bar on the right. Switch between them from the talent screen when out of combat.</li><li><b>Gear sets and stash:</b> open your character sheet. The 🗄️ Armory saves what you're wearing as a named set and equips it in one tap; bag items that belong to a set get a gold tag. The 🧰 Stash holds 48 extra items and opens in any town or from an innkeeper.</li>
       <li><b>Dungeons (🏰 in your portrait menu):</b> walk into a cave entrance to go alone, or queue from anywhere for a group of five (tank, healer, three damage). The guide shows which dungeons suit your level. Bosses drop two rare items and can drop epics. In a group, the enemy list on the right shows who each enemy is attacking and your threat; as the tank, Taunt anything marked ⚠ loose.</li><li><b>Gear roles:</b> items are marked 🛡️ tank (Stamina, Dodge, Parry, Block) or ⚔️ damage (Strength, Crit, Hit, Haste). Quest rewards let you choose.</li></ul>`, 'wide');
   },
   arrange() {
@@ -132,6 +133,34 @@ const Main = {
     w.querySelector('[data-ren]').onclick = () => { const n = prompt('Rename this set:', sp.sets[sp.setIdx].name); if (!n || !n.trim()) return; sp.sets[sp.setIdx].name = n.trim().slice(0, 20); this.save(); redo(); };
     const del = w.querySelector('[data-del]'); if (del) del.onclick = () => { if (!confirm(`Delete the set "${sp.sets[sp.setIdx].name}"?`)) return; Sim.removeBarSet(sp.setIdx); this.save(); redo(); };
   },
+  // ---------- save backups: a code or file you keep somewhere safe (browser storage can be wiped)
+  async packSave(json) { const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }, raw = new TextEncoder().encode(json);
+    if (window.CompressionStream) { try { const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); return 'ALD2.' + b64(z); } catch (e) { /* fall back */ } } return 'ALD1.' + b64(raw); },
+  async unpackSave(code) { code = (code || '').trim().replace(/\s+/g, ''); if (code.startsWith('{')) return code; const m = /^ALD([12])\.(.+)$/.exec(code); if (!m) throw new Error('That is not an Aldenmere backup code.');
+    const bin = atob(m[2]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    if (m[1] === '1') return new TextDecoder().decode(u8); if (!window.DecompressionStream) throw new Error('This browser cannot read compressed backups.'); return new TextDecoder().decode(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); },
+  async restore(code) { try { const json = await this.unpackSave(code), d = JSON.parse(json); if (!d || !d.p || !CLASSES[d.p.cls]) throw new Error('The backup looks damaged.');
+      if (!confirm(`Restore ${d.p.name}, level ${d.p.level} ${CLASSES[d.p.cls].name.toLowerCase()}${d.savedAt ? ` (saved ${new Date(d.savedAt).toLocaleString()})` : ''}? This replaces the hero saved in this browser.`)) return;
+      localStorage.setItem(SAVE_KEY, json); location.reload(); } catch (e) { alert('Could not restore: ' + e.message); } },
+  async backup(fromTitle) {
+    let json = null; try { json = localStorage.getItem(SAVE_KEY); } catch (e) { /* blocked */ }
+    const code = json ? await this.packSave(json) : '', d = json ? JSON.parse(json).p : null, fname = d ? `aldenmere-${d.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-lv${d.level}-${new Date().toISOString().slice(0, 10)}.txt` : '';
+    const w = UI.panel(`<h2>📦 Save backup</h2>
+      <p class="muted">Your hero is saved in this browser only. Phones can clear browser storage, so keep a backup: save the file (to Files, Drive or email it to yourself), or copy the code into a note. You can also use it to move your hero to another device.</p>
+      ${d ? `<h3>Back up ${esc(d.name)} <small class="muted">level ${d.level} ${CLASSES[d.cls].name.toLowerCase()}</small></h3>
+      <div class="acts left">${navigator.canShare && navigator.canShare({ files: [new File([''], 'a.txt', { type: 'text/plain' })] }) ? '<button class="btn primary" data-share>📤 Share / save file</button>' : ''}<button class="btn ${navigator.canShare ? '' : 'primary'}" data-dl>💾 Download file</button><button class="btn" data-copy>📋 Copy code</button></div>
+      <textarea class="code" readonly rows="3">${code}</textarea>` : '<p class="muted">No saved hero in this browser yet.</p>'}
+      <h3>Restore</h3><p class="muted">Pick a backup file, or paste a code. This replaces the hero saved in this browser.</p>
+      <div class="acts left"><label class="btn">📂 Choose file<input type="file" accept=".txt,.json,text/plain,application/json" data-file hidden></label></div>
+      <textarea class="code" data-paste rows="3" placeholder="Paste a backup code here"></textarea><div class="acts left"><button class="btn primary" data-restore>Restore from code</button></div>`, 'wide');
+    const file = () => new File([code], fname, { type: 'text/plain' });
+    const sh = w.querySelector('[data-share]'); if (sh) sh.onclick = async () => { try { await navigator.share({ files: [file()], title: 'Aldenmere save' }); } catch (e) { /* cancelled */ } };
+    const dl = w.querySelector('[data-dl]'); if (dl) dl.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(file()); a.download = fname; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+    const cp = w.querySelector('[data-copy]'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(code); cp.textContent = '✅ Copied'; } catch (e) { const t = w.querySelector('textarea.code'); t.select(); document.execCommand('copy'); cp.textContent = '✅ Copied'; } };
+    w.querySelector('[data-file]').onchange = async ev => { const f = ev.target.files[0]; if (f) this.restore(await f.text()); };
+    w.querySelector('[data-restore]').onclick = () => this.restore(w.querySelector('[data-paste]').value);
+    if (fromTitle) w.classList.add('over-title');
+  },
   title() {
     let has = null; try { has = localStorage.getItem(SAVE_KEY); } catch (e) { /* storage blocked */ }
     let info = ''; if (has) { try { const d = JSON.parse(has).p; info = `${esc(d.name)} · level ${d.level} ${(CLASSES[d.cls] || CLASSES.warrior).name.toLowerCase()}`; } catch (e) { has = null; } }
@@ -139,8 +168,9 @@ const Main = {
       ${has ? `<button class="btn primary big" id="t-cont">Continue <small>${info}</small></button>` : ''}
       <div class="newchar"><h3>${has ? 'Or start a new hero' : 'Create your hero'}</h3><div class="cls">${[['warrior', '⚔️', 'A tough fighter who thrives in melee and builds rage in battle. Tank or damage.'], ['ranger', '🏹', CLASSES.ranger.blurb + ' Damage.'], ['mage', '🔥', CLASSES.mage.blurb + ' Damage.'], ['cleric', '✨', CLASSES.cleric.blurb + ' Healer or damage.']].map(([k, ic, d]) => `<button class="clsb${(this.newClass || 'warrior') === k ? ' on' : ''}" data-cls="${k}"><span>${ic}</span><b>${CLASSES[k].name}</b><small>${d}</small></button>`).join('')}</div>
       <input id="t-name" maxlength="16" placeholder="Name your hero" value="Aldren"><button class="btn ${has ? '' : 'primary'} big" id="t-new">Begin your journey</button></div>
-      <a class="t-back" href="../">← All games</a></div>`;
+      <button class="t-back linkbtn" id="t-restore">📦 Back up or restore a save</button><a class="t-back" href="../">← All games</a></div>`;
     const c = $('#t-cont'); if (c) c.onclick = () => this.start(has);
+    $('#t-restore').onclick = () => this.backup(true);
     document.querySelectorAll('[data-cls]').forEach(b => b.onclick = () => { this.newClass = b.dataset.cls; document.querySelectorAll('[data-cls]').forEach(x => x.classList.toggle('on', x === b)); });
     $('#t-new').onclick = () => { if (has && !confirm('Start a new hero? Your current hero will be replaced.')) return; this.newName = ($('#t-name').value || 'Aldren').trim().slice(0, 16); this.start(null); };
   },
