@@ -1,0 +1,31 @@
+{
+ "date": "2026-12-03",
+ "updatedAt": "2026-12-03T22:39:40.601Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 21718245,
+   "matchup": "WAS @ MIA",
+   "status": "2026-12-04T00:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718246,
+   "matchup": "CLE @ CHI",
+   "status": "2026-12-04T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718248,
+   "matchup": "UTA @ POR",
+   "status": "2026-12-04T03:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-04T00:30:00.000Z"
+}
