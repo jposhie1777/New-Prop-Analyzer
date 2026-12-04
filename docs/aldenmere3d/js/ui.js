@@ -89,7 +89,7 @@ const UI = {
     const act = Object.keys(p.quests).filter(k => p.quests[k].state !== 'done');
     let open = true; try { open = localStorage.getItem('aldenmere-qopen') !== '0'; } catch (e) { /* storage blocked */ }
     const head = act.length ? `<button class="qhead" id="qhead">📜 Quests (${act.length}) <span>${open ? '▾' : '▸'}</span></button>` : '';
-    $('#qtrack').innerHTML = head + (open ? act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('') : '');
+    $('#qtrack').innerHTML = head + (open ? act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${this.qTag(k, true)}${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('') : '');
     const h = $('#qhead'); if (h) h.onclick = () => { try { localStorage.setItem('aldenmere-qopen', open ? '0' : '1'); } catch (e) { /* storage blocked */ } this._qtrackKey = null; };
     $('#qtrack').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { this.focus = b.dataset.q; this._qtrackKey = null; this.worldMap(b.dataset.q); });
   },
@@ -184,7 +184,7 @@ const UI = {
     const greet = { maren: 'The valley is troubled, traveller. We could use a strong arm.', caelan: 'The Dawn watches over Brightwater. How may I help?', hobb: 'Ach, another visitor. Mind the wolves.', tamsin: 'Keep your blade sharp. Thornvale is not safe.', gamlin: 'Welcome to the Sleeping Stag! A bed and a hot meal await.', odessa: 'Goods from three kingdoms, friend. Take a look.', bram: 'So you would learn the ways of the warrior?' }[k] || N.greet || 'Well met, traveller.';
     const w = this.panel(`<div class="npc-head"><div class="pt big" style="background-image:url(${ART}${N.portrait})"></div><div><h2>${esc(N.name)}</h2><small>${esc(N.title)}</small></div></div>
       <p class="say">“${esc(greet)}”</p>
-      <div class="opts">${qs.map(qk => { const st = Sim.questState(p, qk); return `<button class="opt" data-q="${qk}"><span class="mk ${st}">${st === 'ready' ? '?' : st === 'available' ? '!' : '?'}</span>${esc(QUESTS[qk].name)}</button>`; }).join('')}
+      <div class="opts">${qs.map(qk => { const st = Sim.questState(p, qk); return `<button class="opt" data-q="${qk}"><span class="mk ${st}">${st === 'ready' ? '?' : st === 'available' ? '!' : '?'}</span>${esc(QUESTS[qk].name)}${this.qTag(qk)}</button>`; }).join('')}
       ${N.role === 'travel' ? `<button class="opt" data-svc="travel">🐎 Ride to ${ZONES[N.dest].name} <small>levels ${ZONES[N.dest].levels}${p.level < (N.minLvl || 0) ? ` · recommended from level ${N.minLvl}` : ''}</small></button>` : ''}${N.role === 'vendor' ? '<button class="opt" data-svc="vendor">💰 Browse goods</button>' : ''}${N.role === 'trainer' ? '<button class="opt" data-svc="trainer">📖 Train skills</button>' : ''}${N.role === 'inn' ? '<button class="opt" data-svc="inn">🛏️ Rest and save (free)</button><button class="opt" data-svc="food">🍞 Buy Honey Bread (10g)</button><button class="opt" data-svc="stash">🧰 Open your stash</button>' : ''}
       <button class="opt" data-bye>👋 Goodbye</button></div>`, 'talk');
     w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => this.questDetail(b.dataset.q, k));
@@ -194,7 +194,8 @@ const UI = {
   questDetail(qk, npc) {
     const q = QUESTS[qk], p = Sim.player(), st = Sim.questState(p, qk);
     const reward = `${q.xp} XP${q.gold ? ` · ${q.gold} gold` : ''}${q.reward ? ` · ${RARITY[q.rarity || 2].name.toLowerCase()} ${SLOT_NAME[q.reward].toLowerCase()} item` : ''}`;
-    const w = this.panel(`<h2>${esc(q.name)}</h2><p class="say">${esc(st === 'ready' ? q.done : q.text)}</p>
+    const qkd = this.questKind(qk);
+    const w = this.panel(`<h2>${esc(q.name)} ${this.qTag(qk)}</h2>${qkd ? `<p class="qkind ${qkd.k}">${qkd.icon} <b>${qkd.label} quest.</b> ${esc(qkd.tip)}</p>` : ''}<p class="say">${esc(st === 'ready' ? q.done : q.text)}</p>
       ${st !== 'ready' ? `<h3>Objective</h3><p>${esc(this.objText(q, p.quests[qk] || { count: 0 }))}</p>` : ''}<h3>Rewards</h3><p>${reward}</p>
       <div class="acts">${st === 'available' ? '<button class="btn primary" data-a="accept">Accept</button>' : st === 'ready' && q.turnin === npc ? '<button class="btn primary" data-a="turnin">Complete quest</button>' : '<span class="muted">In progress</span>'}<button class="btn" data-a="back">Back</button></div>`, 'talk');
     w.querySelector('[data-a=back]').onclick = () => this.talk(npc);
@@ -207,6 +208,11 @@ const UI = {
         box.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { pick = +b.dataset.r; box.querySelectorAll('.rw').forEach(x => x.classList.toggle('on', x === b)); t.disabled = false; t.textContent = 'Complete quest'; }); }
       t.onclick = () => { Sim.turnIn(qk, pick || 0); Main.save(); this.talk(npc); }; }
   },
+  // what kind of fight a quest asks for: a dungeon run or an elite out in the world
+  questKind(qk) { const q = QUESTS[qk]; if (!q || q.kind !== 'kill' || !q.mob) return null; const dz = Object.keys(ZONES).find(z => ZONES[z].dungeon && (ZONES[z].bosses || []).includes(q.mob));
+    if (dz) return { k: 'dun', icon: '🏰', label: 'Dungeon', where: ZONES[dz].name, tip: `Complete the dungeon ${ZONES[dz].name} (any difficulty). Bring a group from the Dungeon Finder or go solo if you're well geared.` };
+    if (MOBS[q.mob] && MOBS[q.mob].elite) return { k: 'eli', icon: '💀', label: 'Elite', tip: `${MOBS[q.mob].name} is an elite: much tougher than normal enemies. Bring potions and food, or come back a level or two higher.` }; return null; },
+  qTag(qk, short) { const t = this.questKind(qk); return t ? `<em class="qtag ${t.k}" title="${esc(t.tip)}">${t.icon}${short ? '' : ' ' + t.label}</em>` : ''; },
   ico(key, emoji, cls = '') { const k = ICON_ALIAS[key] || key; return ICON_ART.has(k) ? `<img class="aic ${cls}" src="icons/${k}.webp" alt="" draggable="false">` : emoji; },
   talIco(t, cls = '') { return this.ico(t.ability || t.id, t.icon, cls); },
   buffIco(k) { return ICON_FOR_BUFF[k] ? this.ico(ICON_FOR_BUFF[k], BUFFS[k].icon) : BUFFS[k].icon; },
@@ -454,7 +460,7 @@ const UI = {
   questLog() {
     const p = Sim.player(); const act = Object.keys(p.quests).filter(k => p.quests[k].state !== 'done'), done = Object.keys(p.quests).filter(k => p.quests[k].state === 'done').length;
     const w = this.panel(`<h2>📜 Quest Log <small class="muted">${done} completed</small></h2>${act.length ? act.map(k => { const q = QUESTS[k], st = p.quests[k];
-      return `<div class="qlog"><b>${esc(q.name)}</b> <small class="muted">level ${q.lvl}</small><p>${esc(q.text)}</p><p class="obj">${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : esc(this.objText(q, st))}</p><button class="btn sm" data-ab="${k}">Abandon</button></div>`; }).join('') : '<p class="muted">No active quests. Look for villagers with a yellow ! above their heads.</p>'}`, 'wide');
+      return `<div class="qlog"><b>${esc(q.name)}</b> ${this.qTag(k)} <small class="muted">level ${q.lvl}</small><p>${esc(q.text)}</p><p class="obj">${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : esc(this.objText(q, st))}</p><button class="btn sm" data-ab="${k}">Abandon</button></div>`; }).join('') : '<p class="muted">No active quests. Look for villagers with a yellow ! above their heads.</p>'}`, 'wide');
     w.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => { delete p.quests[b.dataset.ab]; Main.save(); this.questLog(); });
   },
   worldMap(focus) {
@@ -462,7 +468,7 @@ const UI = {
     const fk = act.includes(this.focus) ? this.focus : null;
     const zAreas = Object.entries(AREAS).filter(([k, a]) => zoneOf(a) === Sim.s.zoneId);
     const w = this.panel(`<h2>🗺️ ${ZONES[Sim.s.zoneId].name} <small class="muted">levels ${ZONES[Sim.s.zoneId].levels}</small><button class="btn sm" data-ways>🗿 Waystones</button></h2><canvas id="wmap" width="${z.W * S}" height="${z.H * S}"></canvas>
-      <div class="mq">${act.length ? act.map((k, i) => { const g = this.questGoal(k), st = p.quests[k]; return `<button class="mqb${k === fk ? ' on' : ''}" data-f="${k}"><i class="qn">${i + 1}</i><span><b>${esc(QUESTS[k].name)}</b><small>${st.state === 'ready' ? `✅ Hand in to ${esc(NPCS[QUESTS[k].turnin].name)}` : esc(this.objText(QUESTS[k], st))}${g ? ` · 📍 ${esc(g.name)}` : ''}</small></span></button>`; }).join('') : '<p class="muted">No active quests. Villagers marked <b style="color:#ffd23a">!</b> have work for you.</p>'}</div>
+      <div class="mq">${act.length ? act.map((k, i) => { const g = this.questGoal(k), st = p.quests[k]; return `<button class="mqb${k === fk ? ' on' : ''}" data-f="${k}"><i class="qn">${i + 1}</i><span><b>${esc(QUESTS[k].name)} ${this.qTag(k)}</b><small>${st.state === 'ready' ? `✅ Hand in to ${esc(NPCS[QUESTS[k].turnin].name)}` : esc(this.objText(QUESTS[k], st))}${g ? ` · 📍 ${esc(g.name)}` : ''}</small></span></button>`; }).join('') : '<p class="muted">No active quests. Villagers marked <b style="color:#ffd23a">!</b> have work for you.</p>'}</div>
       <h3>Key</h3><div class="key">
         <span><i class="sw you"></i>You</span><span><i class="sym">!</i>Quest available</span><span><i class="sym">?</i>Quest ready to hand in</span><span><i class="sw qa"></i>Quest area (numbered)</span>
         <span><i class="sw npc"></i>Villager</span><span><i class="sw town"></i>Buildings</span><span><i class="sw road"></i>Road</span><span><i class="sw forest"></i>Forest</span>
