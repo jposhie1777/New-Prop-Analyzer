@@ -1,0 +1,24 @@
+{
+ "date": "2026-12-05",
+ "updatedAt": "2026-12-05T22:35:56.608Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 24974481,
+   "matchup": "BOS @ DET",
+   "status": "2026-12-06T00:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 24974482,
+   "matchup": "MEM @ POR",
+   "status": "2026-12-06T03:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-06T00:30:00.000Z"
+}
