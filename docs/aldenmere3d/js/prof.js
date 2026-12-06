@@ -77,6 +77,12 @@ Object.assign(Sim, {
   socketGem(p, it, i, key) { p.cut = p.cut || {}; if (!it || !(it.sockets > i) || !(p.cut[key] > 0)) return false; const cut = key.replace(/\d+$/, ''), t = +key.match(/\d+$/)[0];
     it.gems = it.gems || []; it.gems[i] = { cut, t }; p.cut[key]--; if (!p.cut[key]) delete p.cut[key]; this.recalc(p); this.emit({ t: 'sfx', k: 'equip' }); this.msg(`${gemName(cut, t)} set into ${it.name}.`, 'good'); return true; },
 });
+// heroes never fall behind: every profession is known at the rank your level allows, with skill at least 6 per level
+Sim.profCatchUp = function (p, quiet) { p.prof = p.prof || {}; const want = Math.min(300, p.level * 6); let up = 0;
+  for (const k in PROFS) { const P = this.profOf(p, k); let r = P.rank; while (r + 1 < PROF_RANKS.length && PROF_RANKS[r + 1].lvl <= p.level) r++;
+    const sk = Math.max(P.skill, Math.min(PROF_RANKS[r].cap, want)); if (r !== P.rank || sk !== P.skill) { p.prof[k] = { rank: r, skill: sk }; up++; } }
+  if (up && !quiet) this.msg(`⚒️ Your professions keep pace with you: all ${Object.keys(PROFS).length} are now skill ${want} or better.`, 'good'); };
+{ const ld = Sim.load; Sim.load = function (...a) { const r = ld.apply(this, a); const p = this.player(); if (p) this.profCatchUp(p); return r; }; }
 // hook the new systems into the existing flow
 { const nw = Sim.newWorld; Sim.newWorld = function (zid = 'thornvale', opts = {}) { const s = nw.call(this, zid, opts); if (!ZONES[zid].dungeon) this.placeNodes(zid); return s; }; }
 { const tn = Sim.takeNode; Sim.takeNode = function (e) { if (e.gather) return this.gather(e); return tn.call(this, e); }; }

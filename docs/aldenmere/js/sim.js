@@ -394,7 +394,7 @@ const Sim = {
   gainXp(p, n) {
     if (p.level >= MAX_LEVEL) return; p.xp += n;
     while (p.level < MAX_LEVEL && p.xp >= XP_NEXT[p.level]) {
-      p.xp -= XP_NEXT[p.level]; p.level++; this.recalc(p); p.hp = p.hpMax;
+      p.xp -= XP_NEXT[p.level]; p.level++; this.recalc(p); p.hp = p.hpMax; if (this.profCatchUp) this.profCatchUp(p, true);
       this.emit({ t: 'level', level: p.level }); const learn = Object.entries(ABILITIES).filter(([k, A]) => A.lvl === p.level && A.train).map(([, A]) => A.name);
       this.msg(`You reached level ${p.level}!${learn.length ? ` New skills await at the trainer: ${learn.join(', ')}.` : ''}`, 'good');
     }
