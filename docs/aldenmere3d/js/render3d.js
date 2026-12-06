@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../lib/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from '../lib/utils/BufferGeometryUtils.js';
-import { installAtmos, patchMat } from './atmos.js?v=1796563391';
+import { installAtmos, patchMat } from './atmos.js?v=1796564238';
 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
 const MODELS_DIR = 'models/';
-const HERO_S = 2.0; // the detailed hero is built one unit tall; this sets its in-game height
+const HERO_S = 2.6; // the detailed hero is built one unit tall; this sets its in-game height
 const rngFrom = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 // ---------- the detailed hero's look per class (free outfits: ranger and peasant, told apart by colour and what they hold) ----------
@@ -343,8 +343,11 @@ const R3 = {
     this.kit = this.kit || {}; this.kitMats = this.kitMats || new Map();
     return Promise.all(names.map(n => this.kit[n] || (this.kit[n] = new Promise(res => this.loader.load(`${MODELS_DIR}town/${n}.gltf`, g => {
       // every file brings its own copy of the shared textures; keep one material per name so the phone holds each texture once
-      g.scene.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material];
-        const out = ms.map(m => { const k = m.name || m.uuid; if (!this.kitMats.has(k)) { m.envMapIntensity = 0.55; if (m.map) m.map.anisotropy = 4; this.kitMats.set(k, m); } return this.kitMats.get(k); });
+      // plant models keep wind masks in their vertex colours, not real colour: drop them or the leaves turn black
+      const plant = /^(Bush|Flower|Fern|Grass|Plant|Rock|CommonTree|Pine)/.test(n);
+      g.scene.traverse(o => { if (!o.isMesh) return; if (plant && o.geometry.attributes.color) { o.geometry.deleteAttribute('color'); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.vertexColors = false; m.needsUpdate = true; }); }
+        const ms = Array.isArray(o.material) ? o.material : [o.material];
+        const out = ms.map(m => { const k = m.name || m.uuid; if (!this.kitMats.has(k)) { m.envMapIntensity = 0.55; if (m.map) m.map.anisotropy = 4; if (m.transparent || m.alphaTest) { m.alphaTest = 0.45; m.transparent = false; m.depthWrite = true; m.side = THREE.DoubleSide; } this.kitMats.set(k, m); } return this.kitMats.get(k); });
         o.material = Array.isArray(o.material) ? out : out[0]; o.castShadow = true; o.receiveShadow = true; });
       res(g.scene);
     }, undefined, () => res(null)))))).then(() => null);
