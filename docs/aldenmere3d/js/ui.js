@@ -89,7 +89,8 @@ const UI = {
     const act = Object.keys(p.quests).filter(k => p.quests[k].state !== 'done');
     let open = true; try { open = localStorage.getItem('aldenmere-qopen') !== '0'; } catch (e) { /* storage blocked */ }
     const head = act.length ? `<button class="qhead" id="qhead">📜 Quests (${act.length}) <span>${open ? '▾' : '▸'}</span></button>` : '';
-    $('#qtrack').innerHTML = head + (open ? act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${this.qTag(k, true)}${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('') : '');
+    $('#qtrack').innerHTML = head + (open ? act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${this.qTag(k, true)}${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('') + '<button class="qt qlogb" id="qlogb">📜 Open quest log ›</button>' : '');
+    const lb = $('#qlogb'); if (lb) lb.onclick = () => this.questLog();
     const h = $('#qhead'); if (h) h.onclick = () => { try { localStorage.setItem('aldenmere-qopen', open ? '0' : '1'); } catch (e) { /* storage blocked */ } this._qtrackKey = null; };
     $('#qtrack').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { this.focus = b.dataset.q; this._qtrackKey = null; this.worldMap(b.dataset.q); });
   },
@@ -139,14 +140,14 @@ const UI = {
     const head = allies.length ? `<div class="ph">Party · you are ${ROLE_ICON[p.partyRole] || '⚔️'} ${ROLE_LABEL(p.partyRole).toLowerCase()}${p.partyRole === 'heal' ? ' · tap to target' : ''}</div>` : '';
     if (ph + head !== this._ph) { this._ph = ph + head; const pf = $('#partyf'); pf.innerHTML = head + ph; pf.querySelectorAll('[data-pt]').forEach(r => r.onclick = () => { p.target = +r.dataset.pt; p.auto = false; this._ph = null; }); }
     const party = Sim.partyAlive(), ids = new Set(party.map(e => e.id));
-    const foes = Sim.s.ents.filter(m => m.kind === 'mob' && m.state === 'chase' && m.hp > 0 && ids.has(m.target) && Math.hypot(m.x - p.x, m.y - p.y) < 25).sort((a, b) => a.id - b.id).slice(0, 6);
+    const foes = Sim.s.ents.filter(m => m.kind === 'mob' && m.state === 'chase' && m.hp > 0 && ids.has(m.target) && Math.hypot(m.x - p.x, m.y - p.y) < 25).sort((a, b) => a.id - b.id); const more = Math.max(0, foes.length - 5); foes.length = Math.min(foes.length, 5);
     const tank = p.partyRole === 'tank';
     const eh = foes.map(m => { const on = Sim.ent(m.target), th = m.threat || {}, top = Math.max(1, ...Object.values(th)), mine = Math.round((th[p.id] || 0) / top * 100);
       const who = on === p ? '<em class="you">YOU</em>' : on ? `${ROLE_ICON[on.role] || ''} ${esc(on.name)}` : '';
       const loose = tank && on && on !== p, warn = !tank && on !== p && mine >= 90 && allies.length;
-      return `<button class="er${m.id === p.target ? ' on' : ''}${loose ? ' loose' : ''}" data-e="${m.id}"><span class="en"><b style="color:${R2.conColor(m.level - p.level)}">${m.level}</b> ${esc(Sim.mobName(m))}</span><b class="eb${m.elite ? ' el' : ''}"><i style="width:${m.hp / m.hpMax * 100}%"></i></b><span class="et">${loose ? '⚠ loose · ' : ''}${who}${allies.length && on !== p ? ` · <span class="${warn ? 'hot' : ''}">your threat ${mine}%</span>` : ''}</span></button>`; }).join('');
+      return `<button class="er${m.id === p.target ? ' on' : ''}${loose ? ' loose' : ''}" data-e="${m.id}"><span class="en"><b style="color:${R2.conColor(m.level - p.level)}">${m.level}</b> ${esc(Sim.mobName(m))}</span><b class="eb${m.elite ? ' el' : ''}"><i style="width:${m.hp / m.hpMax * 100}%"></i></b>${on === p ? '' : `<span class="et">${loose ? '⚠ loose · ' : ''}${who}${allies.length && on !== p ? ` · <span class="${warn ? 'hot' : ''}">your threat ${mine}%</span>` : ''}</span>`}</button>`; }).join('') + (more ? `<div class="emore">+${more} more</div>` : '');
     const sig = eh.replace(/width:[\d.]+%/g, w => 'width:' + Math.round(parseFloat(w.slice(6)) / 4) * 4 + '%');
-    if (sig !== this._eh) { this._eh = sig; const el = $('#elist'); el.innerHTML = foes.length ? `<div class="eh">Enemies ${foes.length > 1 ? `(${foes.length})` : ''}<small>${tank ? 'keep them on you' : 'tap to switch target'}</small></div>${eh}` : '';
+    if (sig !== this._eh) { this._eh = sig; const el = $('#elist'); el.innerHTML = foes.length ? `<div class="eh">Enemies ${foes.length + more > 1 ? `(${foes.length + more})` : ''}${tank ? '<small>keep them on you</small>' : ''}</div>${eh}` : '';
       el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const m = Sim.ent(+b.dataset.e); if (m && m.hp > 0) { if (Main.armed) { const k = Main.armed; Main.disarm(); p.target = m.id; Sim.use(k); } else Sim.interact(m); this._eh = null; } }); }
   },
   onEvent(ev) {
@@ -460,8 +461,11 @@ const UI = {
   questLog() {
     const p = Sim.player(); const act = Object.keys(p.quests).filter(k => p.quests[k].state !== 'done'), done = Object.keys(p.quests).filter(k => p.quests[k].state === 'done').length;
     const w = this.panel(`<h2>📜 Quest Log <small class="muted">${done} completed</small></h2>${act.length ? act.map(k => { const q = QUESTS[k], st = p.quests[k];
-      return `<div class="qlog"><b>${esc(q.name)}</b> ${this.qTag(k)} <small class="muted">level ${q.lvl}</small><p>${esc(q.text)}</p><p class="obj">${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : esc(this.objText(q, st))}</p><button class="btn sm" data-ab="${k}">Abandon</button></div>`; }).join('') : '<p class="muted">No active quests. Look for villagers with a yellow ! above their heads.</p>'}`, 'wide');
-    w.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => { delete p.quests[b.dataset.ab]; Main.save(); this.questLog(); });
+      return `<div class="qlog"><b>${esc(q.name)}</b> ${this.qTag(k)} <small class="muted">level ${q.lvl}</small><p>${esc(q.text)}</p><p class="obj">${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : esc(this.objText(q, st))}</p><button class="btn sm qab" data-ab="${k}">🗑️ Abandon</button></div>`; }).join('') : '<p class="muted">No active quests. Look for villagers with a yellow ! above their heads.</p>'}`, 'wide');
+    // abandoning takes a second tap, so a stray tap never drops a quest; it can be picked up again from the same villager
+    w.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => { const k = b.dataset.ab;
+      if (!b.classList.contains('sure')) { w.querySelectorAll('.qab.sure').forEach(x => { x.classList.remove('sure'); x.textContent = '🗑️ Abandon'; }); b.classList.add('sure'); b.textContent = 'Tap again to abandon'; return; }
+      delete p.quests[k]; if (this.focus === k) this.focus = null; this._qtrackKey = null; Sim.msg(`Quest abandoned: ${QUESTS[k].name}. You can take it again from ${NPCS[QUESTS[k].giver] ? NPCS[QUESTS[k].giver].name : 'the quest giver'}.`, 'quest'); Main.save(); this.questLog(); });
   },
   worldMap(focus) {
     const p = Sim.player(), z = Sim.s.zone, S = 4, act = this.activeQuests(p); if (focus) this.focus = focus;
