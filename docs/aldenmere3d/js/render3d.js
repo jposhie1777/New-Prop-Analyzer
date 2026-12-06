@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../lib/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from '../lib/utils/BufferGeometryUtils.js';
-import { installAtmos, patchMat } from './atmos.js?v=1796572676';
+import { installAtmos, patchMat } from './atmos.js?v=1796572864';
 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
 const MODELS_DIR = 'models/';
@@ -85,6 +85,10 @@ for (const k in LOOK) LOOK[k].h *= CS;
 const HDZ = {
   thornvale: { town: 'town', sq: [62, 87, 4.1], reach: 15, fr: 14.5, flora: ['Bush_Common', 'Bush_Common_Flowers', 'Flower_3_Group', 'Flower_4_Group', 'Grass_Common_Tall', 'Fern_1', 'Plant_1_Big'], nFlora: 110, wild: ['fern', 'fern', 'fern', 'bush', 'bush', 'fl0', 'fl0', 'fl1', 'plant', 'plant'], wildP: 0.05 },
   emberreach: { town: 'fort', sq: [30.5, 85, 3.3], reach: 13, fr: 9.5, flora: ['Grass_Common_Tall', 'Grass_Common_Tall', 'Fern_1', 'Plant_1_Big'], nFlora: 55, wild: ['fern', 'fern', 'plant', 'plant'], wildP: 0.035 },
+  // the newer zones: the square is found from the town's campfire
+  frostspire: { town: 'rimeholt', reach: 13, fr: 9.5, flora: ['Rock_Medium_1'], nFlora: 10, wild: [], wildP: 0, garrison: true },
+  mirewood: { town: 'stilthaven', reach: 13, fr: 9.5, flora: ['Bush_Common', 'Bush_Common_Flowers', 'Flower_3_Group', 'Grass_Common_Tall', 'Grass_Common_Tall', 'Fern_1', 'Fern_1', 'Plant_1_Big'], nFlora: 100, wild: ['fern', 'fern', 'fern', 'bush', 'plant', 'plant', 'fl0'], wildP: 0.07, garrison: true },
+  dreadlands: { town: 'bastion', reach: 13, fr: 9.5, flora: ['Grass_Common_Tall', 'Fern_1', 'Rock_Medium_1'], nFlora: 30, wild: ['plant', 'fern'], wildP: 0.015, garrison: true },
 };
 // newer creatures and villagers carry their 3D look in the data (look3)
 for (const T of [MOBS, NPCS]) for (const k in T) if (!LOOK[k] && T[k].look3 && CHAR[T[k].look3.m]) LOOK[k] = { ...T[k].look3, h: T[k].look3.h * CS };
@@ -307,7 +311,7 @@ const R3 = {
         if (hd) { let inner = true; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (z.obs[i + dx + dy * z.W] !== OB.TREE) inner = false; if (rnd() < (inner ? 0.82 : 0.3)) continue; }
         const s = 0.95 + rnd() * 0.45; let col = new THREE.Color(1, 1, 1);
         if (kind === 'oak' && rnd() < this.look().autumn) col = new THREE.Color(1.9, 1.05, 0.45); else if (kind !== 'dead') col.setScalar(0.85 + rnd() * 0.3);
-        if (this.look().snowAll && kind !== 'dead' && rnd() < 0.7) col = new THREE.Color(1.25, 1.35, 1.45);
+        if (this.look().snowAll && kind !== 'dead' && rnd() < 0.85) col = hd ? new THREE.Color(2.1, 2.25, 2.5) : new THREE.Color(1.25, 1.35, 1.45);
         const tx = x + 0.5 + (rnd() - 0.5) * 0.35, ty = y + 0.6 + (rnd() - 0.5) * 0.3;
         const c = put(hd ? kind + (kind === 'dead' ? 0 : kind === 'pine' ? (rnd() < 0.3 ? 0 : 1) : (rnd() < 0.35 ? 0 : 1)) : kind, tx, ty, s, s * (0.9 + rnd() * 0.25), rnd() * 6.28, col); const it = c.items[c.items.length - 1]; it.tree = true;
       }
@@ -379,7 +383,9 @@ const R3 = {
     o.scale.setScalar(s); o.position.set(x, y, z); o.rotation.y = ry; parent.add(o); return o;
   },
   async buildTownHD(world) {
-    const z = Sim.s.zone, HZ = this.hdZone(), zid = Sim.s.zoneId; if (!HZ) return; const T = AREAS[HZ.town], K = 0.55, [SX, SY, SR] = HZ.sq;
+    const z = Sim.s.zone, HZ = this.hdZone(), zid = Sim.s.zoneId; if (!HZ) return; const T = AREAS[HZ.town], K = 0.55;
+    let sq0 = HZ.sq; if (!sq0) { let best = null; for (const d of z.decos || []) if (d.m3 === 'campfire') { const r = Math.hypot(d.x - T.x, d.y - T.y); if (!best || r < best.r) best = { r, d }; } sq0 = best ? [best.d.x, best.d.y, 3.3] : [T.x, T.y, 3.3]; }
+    const [SX, SY, SR] = sq0;
     const ROOFS = [[4, 4], [4, 6], [6, 4], [6, 6], [6, 8], [8, 8]];
     const walls = st => st === 'Brick' ? ['Wall_UnevenBrick_Straight', 'Wall_UnevenBrick_Window_Wide_Round', 'Wall_UnevenBrick_Window_Thin_Round', 'Wall_UnevenBrick_Door_Round'] : ['Wall_Plaster_Straight', 'Wall_Plaster_Window_Wide_Round', 'Wall_Plaster_Window_Thin_Round', 'Wall_Plaster_Door_Round', 'Wall_Plaster_WoodGrid'];
     const need = [...walls('Plaster'), ...walls('Brick'), 'Corner_Exterior_Wood', 'Corner_Exterior_Brick', ...ROOFS.map(([w, d]) => `Roof_RoundTiles_${w}x${d}`), 'Roof_Front_Brick4', 'Roof_Front_Brick6', 'Roof_Front_Brick8', 'Prop_Chimney', 'Door_1_Round', 'Prop_WoodenFence_Single', 'Prop_Wagon', 'Prop_Vine2', 'Prop_Vine5', 'WindowShutters_Wide_Round_Open',
@@ -453,6 +459,16 @@ const R3 = {
       putF('Banner_1', 40.4, 83.6); putF('Banner_2', 40.4, 86.6); putF('Banner_1', 28.6, 75.2); putF('Banner_2', 32.0, 75.0);
       putF('Crate_Wooden', 38.4, 81.4, { ry: 0.2 }); putF('Barrel', 39.2, 81.9); putF('Barrel', 38.6, 82.4); putF('Crate_Wooden', 20.6, 80.6, { ry: -0.4 }); putF('Barrel', 21.4, 80.2);
       putF('Bucket_Wooden_1', 31.8, 86.6); putF('Barrel_Apples', 29.0, 88.8);
+    } else if (HZ.garrison) {
+      // benches round the fire, then a smithy, a training yard and supplies wherever the town has room
+      putF('Bench', SX - 2.5, SY + 0.4, { ry: Math.PI / 2 }); putF('Bench', SX + 2.5, SY + 0.6, { ry: -Math.PI / 2 }); putF('Bench', SX + 0.1, SY + 2.9, {});
+      const r2 = rngFrom(57), spot = (r0, r1) => { for (let k = 0; k < 40; k++) { const a = r2() * 6.283, r = r0 + r2() * (r1 - r0), x = SX + Math.cos(a) * r, y = SY + Math.sin(a) * r; let ok = true; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (!free(x + dx, y + dy)) ok = false; if (ok) return [x, y]; } return null; };
+      const grp = (r0, r1, items) => { const at = spot(r0, r1); if (at) for (const [n, dx, dy, ry] of items) putF(n, at[0] + dx, at[1] + dy, { ry }); };
+      grp(4.5, 8, [['Anvil_Log', 0, 0, 0.4], ['WeaponStand', 1.2, -0.3, -0.3], ['Workbench', 0.6, 1.4, Math.PI]]);
+      grp(4.5, 8, [['Dummy', 0, 0, 0.6], ['Dummy', -1.1, 1.2, 0.9], ['WeaponStand', 1.0, 0.4, 1.4]]);
+      grp(5, 9, [['Crate_Wooden', 0, 0, 0.2], ['Barrel', 0.8, 0.5, 0], ['Barrel', 0.2, 0.9, 0]]);
+      grp(5, 9, [['Crate_Wooden', 0, 0, -0.4], ['Barrel', 0.8, -0.3, 0], ['Barrel_Apples', -0.6, 0.7, 0]]);
+      grp(6, 9.5, [['Banner_1', 0, 0, 0], ['Banner_2', 1.6, 0, 0]]);
     }
     // plants and flowers off the roads
     const rnd = rngFrom(41), P = HZ.flora;
@@ -462,7 +478,7 @@ const R3 = {
       if (z.obs[i] || z.road[i] || Math.hypot(x - SX, y - SY) < SR + 0.5) continue;
       let nearRoad = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (z.road[i + dx + dy * z.W]) nearRoad = true;
       const t = P[(rnd() * P.length) | 0]; if (nearRoad && t.startsWith('Bush')) continue;
-      put(t, x, y, { s: (t.startsWith('Bush') ? 0.32 : 0.22) * (0.8 + rnd() * 0.4), ry: rnd() * 6.28, cast: t.startsWith('Bush') }); n++;
+      put(t, x, y, { s: (t.startsWith('Bush') ? 0.32 : t.startsWith('Rock') ? 0.1 : 0.22) * (0.8 + rnd() * 0.4), ry: rnd() * 6.28, cast: t.startsWith('Bush') }); n++;
     }
     for (let k = 0; k < 6; k++) { const a = rnd() * 6.28, r = HZ.fr * 0.62 + rnd() * HZ.fr * 0.35, x = T.x + Math.cos(a) * r, y = T.y + Math.sin(a) * r, i = Math.floor(y) * z.W + Math.floor(x); if (!z.obs[i] && !z.road[i]) put('Rock_Medium_1', x, y, { s: S * 0.35, ry: rnd() * 6 }); }
   },
