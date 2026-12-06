@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../lib/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from '../lib/utils/BufferGeometryUtils.js';
-import { installAtmos, patchMat } from './atmos.js?v=1796523394';
+import { installAtmos, patchMat } from './atmos.js?v=1796551133';
 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
 const MODELS_DIR = 'models/';
@@ -72,7 +72,7 @@ function addNoise(m, scale, amt) { return patchMat(m, { noise: [scale, amt] }); 
 
 const R3 = {
   cam: { x: 0, y: 0 }, zoom: +store.get('aldenmere-zoom3d', 0.68), ring: null, yaw: +store.get('aldenmere-yaw', 0.35), pitch: 0.66,
-  views: new Map(), floats: [], fx: [], hq: store.get('aldenmere-hq', '1') === '1',
+  views: new Map(), floats: [], fx: [], hq: store.get('aldenmere-hq', '1') === '1', townHD: store.get('aldenmere-town', '1') === '1',
 
   async init(cv) {
     this.cv = cv;
@@ -147,7 +147,7 @@ const R3 = {
     this.clearGhosts(); this.spin = []; this.fires = []; this.decoUnits = []; this.trees = []; this.treeAt = new Map(); this.lightSpots = [];
     const cave = !!L.cave; this.hemi.intensity = cave ? 0.42 : 0.85; this.hemi.color.set(cave ? 0xffd9b0 : 0xd8e6ff); this.hemi.groundColor.set(cave ? 0x2a2018 : 0x55663a);
     this.sun.intensity = cave ? 0.4 : 3.0; this.renderer.toneMappingExposure = cave ? 1.35 : 1.15; this.scene.fog.near = L.fogNear || 30; this.scene.fog.far = L.fogFar || 95;
-    this.buildGround(); this.buildScenery(); this.buildProps();
+    this.buildGround(); this.buildScenery(); this.buildProps(); if (this.townHD && Sim.s.zoneId === 'thornvale') this.buildTownHD(this.world);
   },
   // a new zone: clear the old world and build the new one; models load in the background
   async onZone() {
@@ -169,6 +169,8 @@ const R3 = {
     const c = sun.shadow.camera; c.left = c.bottom = -24; c.right = c.top = 24; c.near = 1; c.far = 90; c.updateProjectionMatrix();
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
   },
+  // Brightwater's look: the detailed village kit, or the original lighter buildings
+  setTownLook(on) { this.townHD = on; store.set('aldenmere-town', on ? '1' : '0'); this.onZone(); },
   setQuality(hq) { this.hq = hq; store.set('aldenmere-hq', hq ? '1' : '0'); this.applyQuality(); this.resize(); this.setupPost(); },
   resize() {
     const rc = this.cv.getBoundingClientRect(); this.w = rc.width; this.h = rc.height;
@@ -291,17 +293,113 @@ const R3 = {
   cloneAsset(name) { const src = this.assets[name]; if (!src) return null; const o = src.clone(true); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; },
   buildProps() {
     const z = Sim.s.zone; this.spin = []; this.fires = [];
+    const hd = this.townHD && Sim.s.zoneId === 'thornvale', T = AREAS.town, inTown = (x, y) => hd && Math.hypot(x - T.x, y - T.y) < 15;
+    const HOUSES = ['house_inn', 'house_green', 'house_blue'], NEWDECO = ['plaza', 'props', 'lamp', 'crate', 'cart'];
     for (const p of z.props) {
-      if (!p.m3) continue; const o = this.cloneAsset(p.m3); if (!o) continue;
+      if (!p.m3 || (inTown(p.x, p.y) && HOUSES.includes(p.m3))) continue; const o = this.cloneAsset(p.m3); if (!o) continue;
       o.scale.setScalar(p.s); o.rotation.y = p.rot || 0; o.position.set(p.x, 0, p.y - p.fd / 2); this.world.add(o);
       if (p.m3 === 'windmill') { const b = this.cloneAsset('windmill_blades'); b.scale.setScalar(p.s); const off = new THREE.Vector3(0, 6.6, 2.62).multiplyScalar(p.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), o.rotation.y); b.position.copy(o.position).add(off); b.rotation.y = o.rotation.y; this.world.add(b); this.spin.push(b); }
     }
     for (const d of z.decos || []) {
+      if (inTown(d.x, d.y) && NEWDECO.includes(d.m3)) { if (d.m3 === 'lamp') this.lightSpots.push({ x: d.x, y: d.y, h: 1.25, lamp: true }); continue; }
       if (d.m3 === 'horse') { if (!this.gl.horse) continue; const u = this.spawnUnit('horse', {}); this.scene.remove(u.g); this.world.add(u.g); u.g.position.set(d.x, 0, d.y); u.g.rotation.y = d.rot; this.playAnim(u, 'eat'); this.decoUnits.push(u); continue; }
       const o = this.cloneAsset(d.m3); if (!o) continue; o.scale.setScalar(d.s); o.rotation.y = d.rot; o.position.set(d.x, 0, d.y); this.world.add(o);
       if (d.m3 === 'campfire' || d.m3 === 'torch') this.lightSpots.push({ x: d.x, y: d.y, h: d.m3 === 'torch' ? 1.6 : 1.0, big: d.m3 === 'campfire' });
       if (d.m3 === 'lamp') this.lightSpots.push({ x: d.x, y: d.y, h: 2.1 * d.s / 0.62, lamp: true });
     }
+  },
+
+  // ---------- Brightwater, detailed: modular village kit, market props and plants (Quaternius, CC0) and Poly Haven cobblestones ----------
+  townKit(names) {
+    this.kit = this.kit || {}; this.kitMats = this.kitMats || new Map();
+    return Promise.all(names.map(n => this.kit[n] || (this.kit[n] = new Promise(res => this.loader.load(`${MODELS_DIR}town/${n}.gltf`, g => {
+      // every file brings its own copy of the shared textures; keep one material per name so the phone holds each texture once
+      g.scene.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material];
+        const out = ms.map(m => { const k = m.name || m.uuid; if (!this.kitMats.has(k)) { m.envMapIntensity = 0.55; if (m.map) m.map.anisotropy = 4; this.kitMats.set(k, m); } return this.kitMats.get(k); });
+        o.material = Array.isArray(o.material) ? out : out[0]; o.castShadow = true; o.receiveShadow = true; });
+      res(g.scene);
+    }, undefined, () => res(null)))))).then(() => null);
+  },
+  kitPut(parent, n, x, z, { s = 1, ry = 0, y = 0, cast = true } = {}) {
+    const src = this.kit[n] && this.kit[n]._v; if (!src) return null; const o = src.clone(true);
+    if (!cast) o.traverse(m => { if (m.isMesh) m.castShadow = false; });
+    o.scale.setScalar(s); o.position.set(x, y, z); o.rotation.y = ry; parent.add(o); return o;
+  },
+  async buildTownHD(world) {
+    const z = Sim.s.zone, T = AREAS.town, K = 0.55;
+    const ROOFS = [[4, 4], [4, 6], [6, 4], [6, 6], [6, 8], [8, 8]];
+    const walls = st => st === 'Brick' ? ['Wall_UnevenBrick_Straight', 'Wall_UnevenBrick_Window_Wide_Round', 'Wall_UnevenBrick_Window_Thin_Round', 'Wall_UnevenBrick_Door_Round'] : ['Wall_Plaster_Straight', 'Wall_Plaster_Window_Wide_Round', 'Wall_Plaster_Window_Thin_Round', 'Wall_Plaster_Door_Round', 'Wall_Plaster_WoodGrid'];
+    const need = [...walls('Plaster'), ...walls('Brick'), 'Corner_Exterior_Wood', 'Corner_Exterior_Brick', ...ROOFS.map(([w, d]) => `Roof_RoundTiles_${w}x${d}`), 'Roof_Front_Brick4', 'Roof_Front_Brick6', 'Roof_Front_Brick8', 'Prop_Chimney', 'Door_1_Round', 'Prop_WoodenFence_Single', 'Prop_Wagon', 'Prop_Vine2', 'Prop_Vine5', 'WindowShutters_Wide_Round_Open',
+      'Stall_Empty', 'Stall_Cart_Empty', 'FarmCrate_Apple', 'FarmCrate_Carrot', 'Barrel', 'Barrel_Apples', 'Crate_Wooden', 'Anvil_Log', 'WeaponStand', 'Workbench', 'Bench', 'Banner_1', 'Banner_2', 'Bucket_Wooden_1', 'Lantern_Wall', 'Dummy',
+      'Bush_Common', 'Bush_Common_Flowers', 'Flower_3_Group', 'Flower_4_Group', 'Grass_Common_Tall', 'Fern_1', 'Plant_1_Big', 'Rock_Medium_1', 'RockPath_Round_Wide'];
+    await this.townKit(need);
+    for (const n of need) if (this.kit[n] && !this.kit[n]._v) this.kit[n]._v = await this.kit[n];
+    if (this.world !== world) return; // the zone changed while the kit loaded
+    const G = new THREE.Group(); G.name = 'townHD'; world.add(G);
+    const inTown = (x, y) => Math.hypot(x - T.x, y - T.y) < 15;
+
+    // cobblestone square around the well, a stone road through town
+    const tl = new THREE.TextureLoader(), tex = (f, srgb, rep) => { const t = tl.load(`${MODELS_DIR}town/${f}.jpg`); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 4; return t; };
+    const cob = new THREE.MeshStandardMaterial({ map: tex('grassy_cobblestone_diff', true, 9), normalMap: tex('grassy_cobblestone_nor_gl', false, 9), roughness: 0.95, envMapIntensity: 0.2, color: 0xc8c0b4 });
+    const sq = new THREE.Mesh(new THREE.CircleGeometry(4.1, 48), cob); sq.rotation.x = -Math.PI / 2; sq.position.set(62, 0.015, 87); sq.receiveShadow = true; G.add(sq);
+    // road tiles in town get stones too
+    const rm = new THREE.MeshStandardMaterial({ map: tex('grassy_cobblestone_diff', true, 1), normalMap: tex('grassy_cobblestone_nor_gl', false, 1), roughness: 0.95, envMapIntensity: 0.2, color: 0xc8c0b4, transparent: true, opacity: 0.85 });
+    const rg = []; for (let ty = 0; ty < z.H; ty++) for (let tx = 0; tx < z.W; tx++) if (z.road[ty * z.W + tx] && inTown(tx + 0.5, ty + 0.5) && Math.hypot(tx + 0.5 - 62, ty + 0.5 - 87) > 3.6) { const p = new THREE.PlaneGeometry(1.06, 1.06); p.rotateX(-Math.PI / 2); p.translate(tx + 0.5, 0.012, ty + 0.5); const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + tx) * 0.9, (uv.getY(i) + ty) * 0.9); rg.push(p); }
+    if (rg.length) { const m = new THREE.Mesh(mergeGeometries(rg), rm); m.receiveShadow = true; G.add(m); }
+
+    // houses: built from 2 m wall bays, sized to each old building's footprint (the walk-blocking tiles do not change)
+    const house = (p, i) => {
+      let best = null; for (const [w, d] of ROOFS) { const kx = p.fw / (w * K), kz = p.fd / (d * K), sc = Math.abs(Math.log(kx / kz)) * 2 + Math.abs(Math.log((kx + kz) / 2)); if (!best || sc < best.sc) best = { w, d, kx, kz, sc }; }
+      const { w, d } = best, floors = p.m3 === 'house_inn' && p.fw >= 4.4 ? 2 : 1, style = i % 2 ? 'Brick' : 'Plaster', W = walls(style), door = Math.max(0, Math.floor(w / 4));
+      const g = new THREE.Group(); g.position.set(p.x, 0, p.y - p.fd / 2); g.rotation.y = p.rot || 0; g.scale.set(K * best.kx, K * 0.82 * (best.kx + best.kz) / 2, K * best.kz); G.add(g);
+      for (let fl = 0; fl < floors; fl++) { const y = fl * 3.12;
+        for (let b = 0; b < w / 2; b++) { const x = -w / 2 + 1 + b * 2;
+          this.kitPut(g, fl === 0 && b === door ? W[3] : b % 2 ? W[1] : fl > 0 && style === 'Plaster' ? W[4] : W[0], x, d / 2, { y });
+          this.kitPut(g, b % 2 ? W[2] : W[0], x, -d / 2, { y, ry: Math.PI }); }
+        for (let b = 0; b < d / 2; b++) { const zz = -d / 2 + 1 + b * 2; this.kitPut(g, b % 2 ? W[1] : W[0], w / 2, zz, { y, ry: Math.PI / 2 }); this.kitPut(g, W[0], -w / 2, zz, { y, ry: -Math.PI / 2 }); }
+        for (const [x, zz] of [[w / 2, d / 2], [-w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]]) this.kitPut(g, style === 'Brick' ? 'Corner_Exterior_Brick' : 'Corner_Exterior_Wood', x, zz, { y });
+      }
+      const top = floors * 3.12 - 0.05; this.kitPut(g, `Roof_RoundTiles_${w}x${d}`, 0, 0, { y: top });
+      for (const [zz, r] of [[d / 2, 0], [-d / 2, Math.PI]]) this.kitPut(g, `Roof_Front_Brick${w}`, 0, zz, { y: top, ry: r });
+      this.kitPut(g, 'Prop_Chimney', w / 2 - 1, -d / 4, { y: top + 0.4 });
+      this.kitPut(g, 'Door_1_Round', -w / 2 + 1 + door * 2 - 0.53, d / 2 + 0.02, {});
+      if (i % 3 === 0) this.kitPut(g, 'Prop_Vine5', w / 2 - 0.2, d / 2 + 0.05, {});
+    };
+    z.props.filter(p => inTown(p.x, p.y) && ['house_inn', 'house_green', 'house_blue'].includes(p.m3)).forEach(house);
+
+    // the old small decorations become a market, lantern posts and a wagon
+    const S = 0.4, put = (n, x, y, o = {}) => this.kitPut(G, n, x, y, { s: S, ...o });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 });
+    for (const d of z.decos || []) {
+      if (!inTown(d.x, d.y)) continue;
+      if (d.m3 === 'lamp') { const L = new THREE.Group(); L.position.set(d.x, 0, d.y); L.rotation.y = d.rot; G.add(L);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.5, 8), postMat); post.position.y = 0.75; post.castShadow = true; L.add(post);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.04), postMat); arm.position.set(0.14, 1.44, 0); L.add(arm);
+        this.kitPut(L, 'Lantern_Wall', 0.26, 0, { s: 0.3, y: 1.08, ry: -Math.PI / 2 });
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc060 })); glow.position.set(0.26, 1.22, 0); L.add(glow); }
+      else if (d.m3 === 'props') { // market corner
+        put('Stall_Empty', d.x - 1.2, d.y + 0.2, { ry: 0.4 }); put('Stall_Cart_Empty', d.x + 1.6, d.y - 0.2, { ry: -0.5 });
+        put('FarmCrate_Apple', d.x - 0.4, d.y + 0.9, { ry: 0.2 }); put('FarmCrate_Carrot', d.x - 2.0, d.y + 0.9, { ry: -0.3 });
+        put('Barrel', d.x + 2.6, d.y + 0.6); put('Barrel_Apples', d.x + 3.0, d.y + 0.1); put('Bucket_Wooden_1', d.x + 0.6, d.y + 1.0); }
+      else if (d.m3 === 'crate') { put('Crate_Wooden', d.x, d.y, { ry: d.rot }); put('Barrel', d.x + 0.6, d.y + 0.3); }
+      else if (d.m3 === 'cart') put('Prop_Wagon', d.x, d.y, { ry: d.rot });
+    }
+    // smithy corner by the east houses, benches and banners on the square
+    put('Anvil_Log', 68.2, 85.6, { ry: 0.3 }); put('WeaponStand', 69.3, 85.4, { ry: -0.4 }); put('Dummy', 67.4, 86.4, { ry: -0.8 });
+    put('Bench', 57.6, 87.8, { ry: Math.PI / 2 }); put('Bench', 64.0, 91.0, { ry: 0.2 }); put('Banner_1', 56.2, 85.4); put('Banner_2', 65.2, 81.4);
+    // fences along the town edge, plants and flowers off the roads
+    for (let k = 0; k < 4; k++) put('Prop_WoodenFence_Single', 48.6 + k * 1.13, 85.8, {});
+    for (let k = 0; k < 3; k++) put('Prop_WoodenFence_Single', 76.6, 80.6 + k * 1.13, { ry: Math.PI / 2 });
+    const rnd = rngFrom(41), P = ['Bush_Common', 'Bush_Common_Flowers', 'Flower_3_Group', 'Flower_4_Group', 'Grass_Common_Tall', 'Fern_1', 'Plant_1_Big'];
+    for (let k = 0, n = 0; k < 600 && n < 110; k++) {
+      const a = rnd() * 6.283, r = 2 + rnd() * 12.5, x = T.x + Math.cos(a) * r, y = T.y + Math.sin(a) * r, tx = Math.floor(x), ty = Math.floor(y);
+      if (tx < 1 || ty < 1 || tx >= z.W - 1 || ty >= z.H - 1) continue; const i = ty * z.W + tx;
+      if (z.obs[i] || z.road[i] || Math.hypot(x - 62, y - 87) < 4.6) continue;
+      let nearRoad = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (z.road[i + dx + dy * z.W]) nearRoad = true;
+      const t = P[(rnd() * P.length) | 0]; if (nearRoad && t.startsWith('Bush')) continue;
+      put(t, x, y, { s: (t.startsWith('Bush') ? 0.32 : 0.22) * (0.8 + rnd() * 0.4), ry: rnd() * 6.28, cast: t.startsWith('Bush') }); n++;
+    }
+    for (let k = 0; k < 6; k++) { const a = rnd() * 6.28, r = 9 + rnd() * 5, x = T.x + Math.cos(a) * r, y = T.y + Math.sin(a) * r, i = Math.floor(y) * z.W + Math.floor(x); if (!z.obs[i] && !z.road[i]) put('Rock_Medium_1', x, y, { s: S * 0.35, ry: rnd() * 6 }); }
   },
 
   // ---------- animated characters ----------

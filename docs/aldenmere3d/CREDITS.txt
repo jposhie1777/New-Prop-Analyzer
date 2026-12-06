@@ -1,3 +1,4 @@
 Characters and creatures: Quaternius (quaternius.com), CC0 1.0.
 Buildings and props: built in Blender (tools/blender/village.py).
+Brightwater (detailed look): Quaternius Medieval Village MegaKit, Fantasy Props and Stylized Nature packs (quaternius.com), CC0 1.0; cobblestone and grass textures from Poly Haven (polyhaven.com), CC0.
 Three.js: MIT license (lib/THREE-LICENSE.txt).
