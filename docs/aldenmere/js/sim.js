@@ -52,7 +52,7 @@ const Sim = {
     // (players start with auto-retaliate on; it can be switched off in the menu)
     const C = CLASSES[cls]; const sp = this.townSpawn();
     const p = { id: NEXT_ID++, kind: 'player', name, cls, level: 1, xp: 0, x: sp[0], y: sp[1], facing: 1, gold: 0, res: 0, hp: 1, hpMax: 1,
-      known: [...C.start], bar: [...C.start, null, null, null, null, null, null, 'bread', 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
+      known: [...C.start], bar: [...C.start, ...new Array(10 - C.start.length).fill(null), 'bread', 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
       gear: {}, bags: new Array(16).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0, autoRetaliate: true, autoLoot: true, waystones: { brightwater: true } };
     const kit = {
       warrior: [{ name: 'Worn Shortsword', slot: 'weapon', dmg: [3, 6], speed: 2.2, stats: {} }, { name: 'Battered Buckler', slot: 'shield', stats: { armor: 18 } }, { name: 'Recruit\'s Jerkin', slot: 'chest', stats: { armor: 24, sta: 1 } }],
@@ -154,9 +154,11 @@ const Sim = {
   // ---------- talents and the two saved setups (talents, action bar and gear for each)
   ensureSpecs(p) {
     if (!p.specs) { p.specs = [{ name: 'Setup 1', pts: {}, bar: p.bar || ['strike', 'charge', null, null, null, 'potion'], gear: {} }, { name: 'Setup 2', pts: {}, bar: [...(p.bar || ['strike', 'charge', null, null, null, 'potion'])], gear: {} }]; p.spec = 0; }
-    for (const sp of p.specs) { while (sp.bar.length < 10) sp.bar.push(null); }
+    // bars hold 12 slots, 6 per row; older 10-slot bars (5 per row) gain an empty slot at the end of each row, so every skill stays where it was on screen
+    const widen = b => { while (b.length < 10) b.push(null); if (b.length === 10) { b.splice(5, 0, null); b.push(null); } };
+    for (const sp of p.specs) widen(sp.bar);
     // each setup keeps several named battle bars ("sets"); sp.bar always points at the active one
-    for (const sp of p.specs) { if (!sp.sets) { sp.sets = [{ name: 'Main', bar: sp.bar }]; sp.setIdx = 0; } sp.setIdx = Math.min(sp.setIdx || 0, sp.sets.length - 1); for (const st of sp.sets) while (st.bar.length < 10) st.bar.push(null); sp.bar = sp.sets[sp.setIdx].bar; }
+    for (const sp of p.specs) { if (!sp.sets) { sp.sets = [{ name: 'Main', bar: sp.bar }]; sp.setIdx = 0; } sp.setIdx = Math.min(sp.setIdx || 0, sp.sets.length - 1); for (const st of sp.sets) widen(st.bar); sp.bar = sp.sets[sp.setIdx].bar; }
     // a small utility bar shared by every setup: food, hearthstone, horse and other out-of-combat things
     if (!p.util) { p.util = [null, null, null, null, null]; for (const k of ['bread', 'hearth', 'mount']) { let had = false; for (const sp of p.specs) for (const st of sp.sets) { const i = st.bar.indexOf(k); if (i >= 0) { st.bar[i] = null; had = true; } } if (had || k === 'bread') this.putUtil(p, k); } }
     // the hearthstone (and, from level 5, the horse) go on the utility bar once; after that you can move or remove them
@@ -753,7 +755,7 @@ const Sim = {
   buy(k) { const p = this.player(), C = CONSUMABLES[k]; if (p.gold < C.price) { this.msg('Not enough gold.', 'bad'); return false; } if (!this.addItem(p, { cons: k, n: 1 })) return false; p.gold -= C.price; return true; },
   sell(i) { const p = this.player(), it = p.bags[i]; if (!it) return; const v = it.cons ? CONSUMABLES[it.cons].sell * it.n : (it.value || 1) * (it.n || 1); p.gold += v; p.bags[i] = null; this.emit({ t: 'sfx', k: 'coin' }); return v; },
   sellJunk() { const p = this.player(); let v = 0; p.bags.forEach((it, i) => { if (it && (it.junk || it.rarity === 0) && !this.setsOf(p, it).length) v += this.sell(i); }); return v; },
-  learn(k) { const p = this.player(), A = ABILITIES[k]; if (p.level < A.lvl || p.gold < A.train || p.known.includes(k)) return false; p.gold -= A.train; p.known.push(k); for (const sp of p.specs) { const e = sp.bar.indexOf(null); if (e >= 0 && e < 5) sp.bar[e] = k; } this.msg(`You have learned ${A.name}.`, 'good'); return true; },
+  learn(k) { const p = this.player(), A = ABILITIES[k]; if (p.level < A.lvl || p.gold < A.train || p.known.includes(k)) return false; p.gold -= A.train; p.known.push(k); for (const sp of p.specs) { const e = sp.bar.indexOf(null); if (e >= 0 && e < 6) sp.bar[e] = k; } this.msg(`You have learned ${A.name}.`, 'good'); return true; },
   rest() { const p = this.player(); p.hp = p.hpMax; p.res = 0; p.bind = { zone: this.s.zoneId, x: p.x, y: p.y }; this.msg(`You rest at the inn. Health restored, progress saved, and your Hearthstone is set to ${AREAS[ZONES[this.s.zoneId].town].name}.`, 'good'); },
   release() { const p = this.player(); const [x, y] = this.townSpawn(); Object.assign(p, { dead: false, x, y, hp: Math.round(p.hpMax * 0.5), res: 0, target: null, auto: false, buffs: [] }); this.recalc(p); const Z = ZONES[this.s.zoneId]; this.msg(Z.dungeon ? 'You wake at the dungeon entrance, weakened but alive.' : `You return to ${AREAS[Z.town].name}, weakened but alive.`, 'info');
     for (const e of this.s.ents) if (e.kind === 'ally') { e.dead = false; e.hp = Math.round(e.hpMax * 0.6); e.x = x + e.slot[0]; e.y = y + e.slot[1]; } for (const m of this.s.ents) if (m.kind === 'mob' && m.state === 'chase') this.evade(m); },

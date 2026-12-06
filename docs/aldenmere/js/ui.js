@@ -18,7 +18,7 @@ const UI = {
     $('#minibtn').onclick = () => this.worldMap(); $('#zin').onclick = () => R2.setZoom(R2.zoom * 1.15); $('#zout').onclick = () => R2.setZoom(R2.zoom / 1.15); $('#meframe').onclick = () => this.playerMenu();
     $('#release').onclick = () => { Sim.release(); Main.save(); };
     $('#leavebtn').onclick = () => { const e = Sim.s.ents.find(e => e.kind === 'portal' && e.exit); if (e) this.portal(e); };
-    const ab = $('#abar'); ab.innerHTML = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i + 1}</small></button>`).join('');
+    const ab = $('#abar'); ab.innerHTML = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i < 10 ? i + 1 : ''}</small></button>`).join('');
     const ub = $('#ubar'); ub.innerHTML = [0, 1, 2, 3, 4].map(i => `<button class="ab" data-u="${i}"><span class="ic"></span><i class="cd"></i></button>`).join('');
     ub.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().util[+b.dataset.u]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } else Main.arrange(); }));
     $('#evbar').onclick = () => { this.worldMap(); };
@@ -79,7 +79,7 @@ const UI = {
     $('#death').hidden = !p.dead; $('#leavebtn').hidden = !ZONES[Sim.s.zoneId].dungeon;
     const cb = $('#castbar'); if (p.casting) { cb.hidden = false; cb.querySelector('i').style.width = ((1 - p.casting.left / p.casting.total) * 100) + '%'; cb.querySelector('span').textContent = p.casting.name; } else cb.hidden = true;
     $('#taldot').hidden = !(Sim.talentPoints(p) - Sim.spent(p) > 0);
-    $('#abar').classList.toggle('two', p.bar.slice(5, 10).some(Boolean));
+    $('#abar').classList.toggle('two', p.bar.slice(6, 12).some(Boolean));
     this.drawMini();
     { const v = Sim.s.ev, eb = $('#evbar'); if (v) { const E = ZONE_EVENTS[v.key], left = Math.max(0, Math.ceil(v.endT - Sim.s.t)), txt = `⚔️ <b>${esc(E.name)}</b> ${v.kills}/${v.n} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; if (eb._t !== txt) { eb._t = txt; eb.innerHTML = txt; } eb.style.display = 'block'; } else if (eb.style.display !== 'none') eb.style.display = 'none'; }
     if (this._qtrackKey !== this.questKey(p)) { this._qtrackKey = this.questKey(p); this.renderTracker(p); }
@@ -89,7 +89,7 @@ const UI = {
     const act = Object.keys(p.quests).filter(k => p.quests[k].state !== 'done');
     let open = true; try { open = localStorage.getItem('aldenmere-qopen') !== '0'; } catch (e) { /* storage blocked */ }
     const head = act.length ? `<button class="qhead" id="qhead">📜 Quests (${act.length}) <span>${open ? '▾' : '▸'}</span></button>` : '';
-    $('#qtrack').innerHTML = head + (open ? act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${this.qTag(k, true)}${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('') + '<button class="qt qlogb" id="qlogb">📜 Open quest log ›</button>' : '');
+    $('#qtrack').innerHTML = head + (open ? act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${this.qTag(k, true)}${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('') + (act.length ? '<button class="qt qlogb" id="qlogb">📜 Open quest log ›</button>' : '') : '');
     const lb = $('#qlogb'); if (lb) lb.onclick = () => this.questLog();
     const h = $('#qhead'); if (h) h.onclick = () => { try { localStorage.setItem('aldenmere-qopen', open ? '0' : '1'); } catch (e) { /* storage blocked */ } this._qtrackKey = null; };
     $('#qtrack').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { this.focus = b.dataset.q; this._qtrackKey = null; this.worldMap(b.dataset.q); });
