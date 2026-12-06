@@ -60,6 +60,8 @@ const UI = {
     $('#mehp').style.width = (p.hp / p.hpMax * 100) + '%'; $('#mehpt').textContent = `${Math.round(p.hp)} / ${p.hpMax}`;
     $('#merage').style.width = p.res + '%'; $('#merage').parentElement.dataset.res = CLASSES[p.cls].resource;
     const bh = p.buffs.map(b => `<span class="bf" title="${BUFFS[b.k].name}">${this.buffIco(b.k)}<i>${b.left > 3600 ? '' : Math.ceil(b.left) > 60 ? Math.ceil(b.left / 60) + 'm' : Math.ceil(b.left)}</i></span>`).join(''); if (bh !== this._bh) { this._bh = bh; $('#mebuffs').innerHTML = bh; }
+    // the target frame and event banner sit under the player frame, however tall its buff rows make it
+    { const me = $('#meframe'), h = me.offsetTop + me.offsetHeight; if (h !== this._meH && h > 0) { this._meH = h; const tg = $('#tgframe'), ev = $('#evbar'); if (tg) tg.style.top = (h + 6) + 'px'; if (ev) ev.style.top = (h + 6 + 56) + 'px'; } }
     const t = p.target ? Sim.ent(p.target) : null; const tf = $('#tgframe');
     if (t && (t.kind === 'ally' || (t.kind === 'player' && t !== p) || (t === p && p.target === p.id))) { tf.hidden = false; const isA = t.kind === 'ally';
       $('#tgpic').style.backgroundImage = `url(${ART}${isA ? ALLY_KIT[t.kit].portrait : CLASSES[p.cls].portrait})`; $('#tgname').innerHTML = `<b style="color:#9fd0ff">${esc(isA ? t.name : 'You')}</b>`;

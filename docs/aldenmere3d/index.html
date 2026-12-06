@@ -43,7 +43,7 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .bars { display: flex; flex-direction: column; gap: 3px; width: 128px; } .nm { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .nm em { color: #ff9a3a; font-style: normal; font-size: 10px; }
 .bar { position: relative; height: 11px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; } .bar i { display: block; height: 100%; transition: width .15s; } .bar span { position: absolute; inset: 0; font-size: 9px; font-weight: 700; text-align: center; line-height: 11px; text-shadow: 0 1px 2px #000; }
 .bar.rage { height: 7px; } .bar.rage[data-res=mana] i { background: linear-gradient(#5aa8ff, #2a5fc2); } .bar.rage[data-res=focus] i { background: linear-gradient(#ffb85a, #c2742a); } .hp i { background: linear-gradient(#6fdc6a, #2f9b3a); } .rage i { background: linear-gradient(#ff6a5a, #b8322a); } .ehp i { background: linear-gradient(#ff7a6a, #b8322a); } .ehp.fr i { background: linear-gradient(#6fdc6a, #2f9b3a); }
-.buffs { display: flex; gap: 3px; min-height: 0; } .bf { position: relative; font-size: 14px; } .bf i { position: absolute; right: -4px; bottom: -4px; font-size: 8px; font-style: normal; font-weight: 800; text-shadow: 0 1px 2px #000; }
+.buffs { display: flex; flex-wrap: wrap; gap: 3px 11px; min-height: 0; max-width: 190px; padding-bottom: 3px; } .bf { position: relative; font-size: 14px; } .bf i { position: absolute; right: -4px; bottom: -4px; font-size: 8px; font-style: normal; font-weight: 800; text-shadow: 0 1px 2px #000; }
 .mini { position: absolute; top: calc(var(--safe-t) + 8px); right: calc(var(--safe-r) + 8px); width: 96px; height: 96px; border-radius: 50%; border: 2px solid rgba(232,182,90,.85); box-shadow: 0 4px 18px rgba(0,0,0,.5); overflow: hidden; background: #3c5a2c; cursor: pointer; } .mini canvas { width: 100%; height: 100%; }
 .zoom { position: absolute; top: calc(var(--safe-t) + 108px); right: calc(var(--safe-r) + 8px); display: flex; gap: 6px; } .zoom button { width: 45px; height: 30px; border-radius: 10px; background: rgba(24,20,16,.85); border: 1px solid var(--line); font-size: 18px; font-weight: 800; }
 .qtrack { position: absolute; right: calc(var(--safe-r) + 8px); top: calc(var(--safe-t) + 146px); width: 160px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: none !important; }
@@ -242,15 +242,15 @@ textarea.code { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.35)
 <body>
 <div id="title"></div>
 <div id="game" hidden><canvas id="world"></canvas><div id="hud"></div><div id="joy" hidden><i></i></div></div>
-<script src="js/data.js?v=1796573537"></script>
-<script src="js/data2.js?v=1796573537"></script>
-<script src="js/zones2.js?v=1796573537"></script>
-<script src="js/world.js?v=1796573537"></script>
-<script src="js/sim.js?v=1796573537"></script>
+<script src="js/data.js?v=1796575012"></script>
+<script src="js/data2.js?v=1796575012"></script>
+<script src="js/zones2.js?v=1796575012"></script>
+<script src="js/world.js?v=1796575012"></script>
+<script src="js/sim.js?v=1796575012"></script>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
-<script type="module" src="js/render3d.js?v=1796573537"></script>
-<script src="js/ui.js?v=1796573537"></script>
-<script src="js/prof.js?v=1796573537"></script>
-<script src="js/main.js?v=1796573537"></script>
+<script type="module" src="js/render3d.js?v=1796575012"></script>
+<script src="js/ui.js?v=1796575012"></script>
+<script src="js/prof.js?v=1796575012"></script>
+<script src="js/main.js?v=1796575012"></script>
 </body>
 </html>

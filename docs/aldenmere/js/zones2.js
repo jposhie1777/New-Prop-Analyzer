@@ -20,7 +20,7 @@ ZONES.frostspire = { name: 'Frostspire', levels: '21–30', town: 'rimeholt', sp
     fog: 0xdbe5f0, skyTop: 0x7a9cc8, skyBot: 0xe8eef4, fx: { snow: 0.85 }, grade: { tint: [0.97, 1.0, 1.06], sat: 0.95, con: 1.05 }, mini: { grass: [210, 218, 226], dirt: [176, 190, 204], dead: [160, 170, 182] } },
   gen: { seed: 2101, style: 'iron', gates: [0, -Math.PI / 2],
     ground: [['spire', 4, 'dead', 'dirt'], ['frostfang', 1, 'dirt', 'grass'], ['barrow', 3, 'dead', 'dirt'], ['drifts', 2, 'grass', 'dirt']],
-    lakes: [['glimmer', 1.25]], deep: [['shiverpine', 8], ['barrow', 6]], bare: ['frostfang', 'spire', 'drifts'], open: 0.72, dense: 0.47,
+    lakes: [['glimmer', 1.25]], deep: [['shiverpine', 8], ['barrow', 6]], bare: ['frostfang', 'spire', 'drifts'], open: 0.78, dense: 0.58,
     roads: [[[30, 86], [44, 84], [52, 81], [60, 80], [74, 82], [88, 84], [98, 84]], [[30, 84], [30, 70], [33, 56], [34, 46]], [[60, 80], [64, 66], [70, 54], [70, 46]],
       [[40, 42], [54, 44], [64, 46]], [[76, 44], [84, 38], [96, 30], [104, 24]], [[34, 40], [26, 30], [21, 24]], [[84, 38], [84, 35]]],
     decor: [['camp', 'frostfang'], ['ruins', 'barrow'], ['crystals', 'spire'], ['rocks', 'drifts'], ['rocks', 'glacierwatch']] } };
@@ -91,7 +91,7 @@ ZONES.mirewood = { name: 'Mirewood', levels: '31–40', town: 'stilthaven', spaw
     fog: 0xb8c8a8, skyTop: 0x7aa09a, skyBot: 0xd8e4c8, fx: { flies: 1.2, pollen: 0.4 }, grade: { tint: [0.98, 1.04, 0.95], sat: 1.1, con: 1.04 }, mini: { grass: [80, 120, 60], dirt: [96, 92, 60], dead: [76, 92, 64] } },
   gen: { seed: 3107, style: 'sylvan', gates: [Math.PI, -Math.PI / 2],
     ground: [['glowreed', 3, 'dirt', 'dead'], ['heart', 4, 'dead', 'dirt'], ['sunken', 2, 'dirt', 'grass'], ['sporewood', 3, 'dead', 'grass']],
-    lakes: [['bloomwater', 1.2], { x: 62, y: 88, r: 3.5 }, { x: 78, y: 74, r: 3 }, { x: 42, y: 32, r: 3 }], deep: [['vinecanopy', 8], ['sporewood', 7], ['heart', 6]], bare: ['sunken', 'heart'], open: 0.66, dense: 0.45,
+    lakes: [['bloomwater', 1.2], { x: 62, y: 88, r: 3.5 }, { x: 78, y: 74, r: 3 }, { x: 42, y: 32, r: 3 }], deep: [['vinecanopy', 8], ['sporewood', 7], ['heart', 6]], bare: ['sunken', 'heart'], open: 0.74, dense: 0.57,
     roads: [[[100, 86], [86, 84], [70, 82], [52, 80], [34, 80]], [[102, 84], [106, 66], [104, 40], [104, 24]], [[70, 82], [68, 66], [66, 52], [66, 42]], [[34, 78], [32, 62], [30, 46]],
       [[36, 40], [50, 40], [60, 42]], [[72, 40], [88, 36], [100, 26]], [[28, 36], [22, 26], [18, 20]], [[50, 40], [50, 31]]],
     decor: [['mushrooms', 'sporewood'], ['ruins', 'sunken'], ['mushrooms', 'heart'], ['camp', 'vinecanopy'], ['ruins', 'drownedshrine']] } };
@@ -162,7 +162,7 @@ ZONES.dreadlands = { name: 'The Dreadlands', levels: '41–50', town: 'bastion',
     fog: 0x8a8090, skyTop: 0x4a4a66, skyBot: 0xb0a0a8, fx: { ash: 0.6, embers: 0.4 }, grade: { tint: [1.02, 0.96, 1.02], sat: 0.85, con: 1.1 }, mini: { grass: [94, 90, 76], dirt: [90, 74, 62], dead: [74, 69, 64], ash: [63, 60, 58], rift: [74, 42, 74] } },
   gen: { seed: 4111, style: 'grave', gates: [0, -Math.PI / 2],
     ground: [['bonefield', 3, 'dead', 'dirt'], ['scar', 4, 'rift', 'ash'], ['crown', 5, 'ash', 'rift'], ['citadel', 2, 'dirt', 'dead'], ['blightwood', 3, 'dead', 'grass']],
-    lakes: [['sorrow', 1.2]], deep: [['blightwood', 8]], bare: ['citadel', 'crown', 'scar'], open: 0.72, dense: 0.5,
+    lakes: [['sorrow', 1.2]], deep: [['blightwood', 8]], bare: ['citadel', 'crown', 'scar'], open: 0.78, dense: 0.6,
     roads: [[[30, 88], [44, 86], [52, 83], [62, 82], [80, 81], [96, 80]], [[30, 86], [30, 70], [32, 56], [32, 46]], [[62, 82], [66, 66], [70, 52], [72, 44]], [[42, 42], [56, 42], [64, 42]],
       [[80, 40], [92, 32], [100, 24], [106, 20]], [[32, 40], [24, 30], [18, 22]], [[52, 83], [48, 68]], [[66, 66], [80, 62]], [[30, 62], [20, 62]], [[96, 80], [110, 70], [115, 64]], [[56, 42], [58, 28], [62, 18]]],
     decor: [['ruins', 'citadel'], ['graves', 'bonefield'], ['crystals', 'scar'], ['ruins', 'crown'], ['ruins', 'memorial'], ['graves', 'blightwood']] } };

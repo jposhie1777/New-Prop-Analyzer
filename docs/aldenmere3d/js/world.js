@@ -78,7 +78,8 @@ const Zone = {
       const deep = inArea(AREAS.silk, x, y, 8) || inArea(AREAS.thorn, x, y, 6);
       const clearing = Object.values(AREAS).some(a => zoneOf(a) === 'thornvale' && a.spawns && inArea(a, x, y, -a.r * 0.45));
       const f = nzF(x, y) * 0.7 + nzF2(x, y) * 0.3;
-      if (!clearing && f > (deep ? 0.47 : 0.69)) obs[i] = OB.TREE;
+      const lane = Math.abs(nzT(x, y) - 0.5) < 0.05 || Math.abs(nzF2(x, y) - 0.45) < 0.03;
+      if (!clearing && !lane && f > (deep ? 0.5 : 0.71)) obs[i] = OB.TREE;
       else if (rng() < 0.012) obs[i] = OB.ROCK;
     }
     // buildings and scenery. Each has a 2D sprite (k) and a 3D model (m3, scale s, turn rot);
@@ -150,7 +151,8 @@ const Zone = {
       const clearing = Object.values(AREAS).some(a => zoneOf(a) === 'emberreach' && a.spawns && inArea(a, x, y, -a.r * 0.45));
       const deep = inArea(A('hollowmere'), x, y, 8) || inArea(A('fungal'), x, y, 7) || (x < 18 && y < 70) || (y > 92 && x > 50 && x < 80);
       const f = nzF(x, y) * 0.7 + nzF2(x, y) * 0.3;
-      if (!clearing && f > (deep ? 0.5 : 0.74)) obs[i] = OB.TREE; else if (rng() < (terr[i] === 'ash' ? 0.03 : 0.014)) obs[i] = OB.ROCK;
+      const lane = Math.abs(nzT(x, y) - 0.5) < 0.05 || Math.abs(nzF2(x, y) - 0.45) < 0.03;
+      if (!clearing && !lane && f > (deep ? 0.55 : 0.76)) obs[i] = OB.TREE; else if (rng() < (terr[i] === 'ash' ? 0.03 : 0.014)) obs[i] = OB.ROCK;
     }
     const block = (x0, y0, x1, y1) => { for (let ty = Math.floor(y0); ty <= Math.ceil(y1); ty++) for (let tx = Math.floor(x0); tx <= Math.ceil(x1); tx++) { if (!inb(tx, ty)) continue; const cx = tx + 0.5, cy = ty + 0.5; if (cx > x0 && cx < x1 && cy > y0 && cy < y1) { obs[at(tx, ty)] = OB.BUILDING; road[at(tx, ty)] = 0; } } };
     const prop = (k, x, y, h, m3, s, fw, fd, rot = 0) => { props.push({ k, x, y, h, m3, s, fw, fd, rot }); block(x - fw / 2, y - fd, x + fw / 2, y); };
@@ -215,7 +217,9 @@ const Zone = {
       const clearing = mine.some(a => a.spawns && inArea(a, x, y, -a.r * 0.45));
       const deep = (G.deep || []).some(([k, pad]) => inArea(A(k), x, y, pad));
       const f = nzF(x, y) * 0.7 + nzF2(x, y) * 0.3;
-      if (!clearing && f > (deep ? G.dense : G.open)) obs[i] = OB.TREE; else if (rng() < 0.014) obs[i] = OB.ROCK;
+      // winding trails along the noise contours keep every wood passable
+      const lane = Math.abs(nzT(x, y) - 0.5) < 0.06 || Math.abs(nzF2(x, y) - 0.45) < 0.035;
+      if (!clearing && !lane && f > (deep ? G.dense : G.open)) obs[i] = OB.TREE; else if (rng() < 0.012) obs[i] = OB.ROCK;
     }
     const block = (x0, y0, x1, y1) => { for (let ty = Math.floor(y0); ty <= Math.ceil(y1); ty++) for (let tx = Math.floor(x0); tx <= Math.ceil(x1); tx++) { if (!inb(tx, ty)) continue; const cx = tx + 0.5, cy = ty + 0.5; if (cx > x0 && cx < x1 && cy > y0 && cy < y1) { obs[at(tx, ty)] = OB.BUILDING; road[at(tx, ty)] = 0; } } };
     const prop = (k, x, y, h, m3, s, fw, fd, rot = 0) => { props.push({ k, x, y, h, m3, s, fw, fd, rot }); block(x - fw / 2, y - fd, x + fw / 2, y); };
