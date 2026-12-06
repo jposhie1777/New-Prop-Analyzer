@@ -59,20 +59,20 @@ const UI = {
     $('#mename').textContent = `${p.name} · Lv ${p.level}`;
     $('#mehp').style.width = (p.hp / p.hpMax * 100) + '%'; $('#mehpt').textContent = `${Math.round(p.hp)} / ${p.hpMax}`;
     $('#merage').style.width = p.res + '%'; $('#merage').parentElement.dataset.res = CLASSES[p.cls].resource;
-    const bh = p.buffs.map(b => `<span class="bf" title="${BUFFS[b.k].name}">${this.buffIco(b.k)}<i>${b.left > 3600 ? '' : Math.ceil(b.left) > 60 ? Math.ceil(b.left / 60) + 'm' : Math.ceil(b.left)}</i></span>`).join(''); if (bh !== this._bh) { this._bh = bh; $('#mebuffs').innerHTML = bh; }
+    const bh = p.buffs.map(b => this.buffCell(b)).join(''); if (bh !== this._bh) { this._bh = bh; $('#mebuffs').innerHTML = bh; }
     // the target frame and event banner sit under the player frame, however tall its buff rows make it
     { const me = $('#meframe'), h = me.offsetTop + me.offsetHeight; if (h !== this._meH && h > 0) { this._meH = h; const tg = $('#tgframe'), ev = $('#evbar'); if (tg) tg.style.top = (h + 6) + 'px'; if (ev) ev.style.top = (h + 6 + 56) + 'px'; } }
     const t = p.target ? Sim.ent(p.target) : null; const tf = $('#tgframe');
     if (t && (t.kind === 'ally' || (t.kind === 'player' && t !== p) || (t === p && p.target === p.id))) { tf.hidden = false; const isA = t.kind === 'ally';
       $('#tgpic').style.backgroundImage = `url(${ART}${isA ? ALLY_KIT[t.kit].portrait : CLASSES[p.cls].portrait})`; $('#tgname').innerHTML = `<b style="color:#9fd0ff">${esc(isA ? t.name : 'You')}</b>`;
       $('#tghp').parentElement.classList.remove('fr'); $('#tghp').style.width = (t.dead ? 0 : t.hp / t.hpMax * 100) + '%'; $('#tghpt').textContent = t.dead ? 'Dead' : `${Math.round(t.hp)} / ${t.hpMax}`;
-      const tb = (t.buffs || []).map(b => `<span class="bf">${this.buffIco(b.k)}</span>`).join(''); if (tb !== this._tb) { this._tb = tb; $('#tgbuffs').innerHTML = tb; } }
+      const tb = (t.buffs || []).map(b => this.buffCell(b)).join(''); if (tb !== this._tb) { this._tb = tb; $('#tgbuffs').innerHTML = tb; } }
     else if (t && (t.kind === 'mob' || t.kind === 'npc')) { tf.hidden = false;
       const isMob = t.kind === 'mob'; const name = isMob ? Sim.mobName(t) : NPCS[t.key].name;
       $('#tgpic').style.backgroundImage = `url(${ART}${isMob ? MOBS[t.type].art : NPCS[t.key].portrait})`;
       $('#tgname').innerHTML = isMob ? `<b style="color:${R2.conColor(t.level - p.level)}">${t.level}</b> ${esc(name)}${t.wb ? ' <em class="boss">World Boss</em>' : t.rare ? ' <em class="rare">★ Rare</em>' : t.boss ? ' <em class="boss">Boss</em>' : t.champ ? ' <em class="champ">Champion</em>' : t.elite ? ' <em>Elite</em>' : ''}${t.casting ? ' <em class="cast">Casting!</em>' : ''}` : esc(name);
       $('#tghp').parentElement.classList.toggle('fr', !isMob); $('#tghp').style.width = isMob ? (t.hp / t.hpMax * 100) + '%' : '100%'; $('#tghpt').textContent = isMob ? (t.state === 'dead' ? 'Dead' : `${Math.round(t.hp)} / ${t.hpMax}`) : NPCS[t.key].title;
-      const tb = (t.buffs || []).map(b => `<span class="bf">${this.buffIco(b.k)}</span>`).join(''); if (tb !== this._tb) { this._tb = tb; $('#tgbuffs').innerHTML = tb; }
+      const tb = (t.buffs || []).map(b => this.buffCell(b)).join(''); if (tb !== this._tb) { this._tb = tb; $('#tgbuffs').innerHTML = tb; }
     } else tf.hidden = true;
     const sp = p.specs[p.spec], sn = sp.sets.length > 1 ? `${sp.setIdx + 1}/${sp.sets.length}` : '+'; if ($('#setname').textContent !== sn) $('#setname').textContent = sn; $('#setbtn').title = sp.sets[sp.setIdx].name;
     document.querySelectorAll('#abar .ab, #ubar .ab').forEach(b => { const i = +b.dataset.slot, k = b.dataset.u !== undefined ? p.util[+b.dataset.u] : p.bar[i]; const ic = b.querySelector('.ic'), cd = b.querySelector('.cd');
@@ -229,6 +229,9 @@ const UI = {
   talIco(t, cls = '') { return this.ico(t.ability || t.id, t.icon, cls); },
   buffIco(k) { return ICON_FOR_BUFF[k] ? this.ico(ICON_FOR_BUFF[k], BUFFS[k].icon) : BUFFS[k].icon; },
   setBadge(p, it) { const n = Sim.setsOf(p, it); if (!n.length || Object.values(p.gear).includes(it)) return ''; return `<i class="gtag" title="${esc(n.join(', '))}">${n.length > 1 ? '🔖' + n.length : esc(n[0].slice(0, 2))}</i>`; },
+  // a buff or debuff icon: stacks in the top corner, time left underneath (red and blinking in its last 3 seconds)
+  buffCell(b) { const B = BUFFS[b.k] || {}, L = b.left, t = L === undefined || L > 3600 ? '' : Math.ceil(L) > 60 ? Math.ceil(L / 60) + 'm' : Math.ceil(L) + '';
+    return `<span class="bf${L !== undefined && L <= 3 ? ' ending' : ''}" title="${B.name || ''}">${this.buffIco(b.k)}${b.n > 1 ? `<b class="st">${b.n}</b>` : ''}<i>${t}</i></span>`; },
   // the three bags as tabs: Gear, Consumables, Junk (the cells keep their index in p.bags)
   bagTab: 0,
   bagTabs(p, attr) { const t = this.bagTab, n = b => p.bags.slice(b * BAG_N, (b + 1) * BAG_N).filter(Boolean).length;
