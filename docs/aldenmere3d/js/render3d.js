@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../lib/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from '../lib/utils/BufferGeometryUtils.js';
-import { installAtmos, patchMat } from './atmos.js?v=1796569953';
+import { installAtmos, patchMat } from './atmos.js?v=1796572676';
 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
 const MODELS_DIR = 'models/';
@@ -81,6 +81,11 @@ Object.assign(LOOK, {
 });
 const CS = 0.58; // characters relative to the map, so houses and trees tower over them like in the demo
 for (const k in LOOK) LOOK[k].h *= CS;
+// zones with the detailed look: their town area, the cobbled square (x, y, radius), how far the town reaches, plants in and out of town
+const HDZ = {
+  thornvale: { town: 'town', sq: [62, 87, 4.1], reach: 15, fr: 14.5, flora: ['Bush_Common', 'Bush_Common_Flowers', 'Flower_3_Group', 'Flower_4_Group', 'Grass_Common_Tall', 'Fern_1', 'Plant_1_Big'], nFlora: 110, wild: ['fern', 'fern', 'fern', 'bush', 'bush', 'fl0', 'fl0', 'fl1', 'plant', 'plant'], wildP: 0.05 },
+  emberreach: { town: 'fort', sq: [30.5, 85, 3.3], reach: 13, fr: 9.5, flora: ['Grass_Common_Tall', 'Grass_Common_Tall', 'Fern_1', 'Plant_1_Big'], nFlora: 55, wild: ['fern', 'fern', 'plant', 'plant'], wildP: 0.035 },
+};
 // newer creatures and villagers carry their 3D look in the data (look3)
 for (const T of [MOBS, NPCS]) for (const k in T) if (!LOOK[k] && T[k].look3 && CHAR[T[k].look3.m]) LOOK[k] = { ...T[k].look3, h: T[k].look3.h * CS };
 // painterly noise on flat-coloured surfaces (scale, strength)
@@ -127,7 +132,7 @@ const R3 = {
       got[f] = x.loaded; tot[f] = x.total || 6e5; const a = Object.values(got).reduce((s, v) => s + v, 0), b = files.reduce((s, k) => s + (tot[k] || 6e5), 0);
       ld.querySelector('i').style.width = Math.min(100, a / b * 100) + '%'; ld.querySelector('small').textContent = `Loading the valley… ${(a / 1e6).toFixed(1)} / ${(b / 1e6).toFixed(1)} MB`;
     }, rej))));
-    { const pc = Sim.player(), w = []; if (this.heroHD && pc && HERO[pc.cls]) w.push(this.loadModel('hero_' + pc.cls)); if (this.townHD && Sim.s.zoneId === 'thornvale') w.push(this.natureKit()); await Promise.all(w); }
+    { const pc = Sim.player(), w = []; if (this.heroHD && pc && HERO[pc.cls]) w.push(this.loadModel('hero_' + pc.cls)); if (this.hdZone()) w.push(this.natureKit()); await Promise.all(w); }
     this.assets = {}; for (const c of this.gl.assets.scene.children) this.assets[c.name] = c;
     this.allMats = new Set();
     const swap = new Map();
@@ -163,6 +168,7 @@ const R3 = {
     return this.loading[f];
   },
   look() { return ZONES[Sim.s.zoneId].look; },
+  hdZone() { return this.townHD ? HDZ[Sim.s.zoneId] || null : null; },
   pickTree(W, r) { let t = 0; for (const k in W) t += W[k]; let a = r * t; for (const k in W) { a -= W[k]; if (a <= 0) return k; } return 'pine'; },
   // a gathering node: ore is a rock with a glinting crystal, herbs a small glowing plant, fish a ring of bubbles
   gatherNode(e) {
@@ -180,7 +186,7 @@ const R3 = {
     this.clearGhosts(); this.spin = []; this.fires = []; this.decoUnits = []; this.trees = []; this.treeAt = new Map(); this.lightSpots = [];
     const cave = !!L.cave; this.hemi.intensity = cave ? 0.42 : 0.85; this.hemi.color.set(cave ? 0xffd9b0 : 0xd8e6ff); this.hemi.groundColor.set(cave ? 0x2a2018 : 0x55663a);
     this.sun.intensity = cave ? 0.4 : 3.0; this.renderer.toneMappingExposure = cave ? 1.35 : 1.15; this.scene.fog.near = L.fogNear || 30; this.scene.fog.far = L.fogFar || 95;
-    this.buildGround(); this.buildScenery(); this.buildProps(); if (this.townHD && Sim.s.zoneId === 'thornvale') this.buildTownHD(this.world);
+    this.buildGround(); this.buildScenery(); this.buildProps(); if (this.hdZone()) this.buildTownHD(this.world);
   },
   // a new zone: clear the old world and build the new one; models load in the background
   async onZone() {
@@ -190,7 +196,7 @@ const R3 = {
     this.scene.remove(this.world); this.world.traverse(o => { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); });
     this.world = new THREE.Group(); this.scene.add(this.world);
     const ld = document.createElement('div'); ld.className = 'load3d'; ld.innerHTML = `<b>${ZONES[Sim.s.zoneId].name}</b><div class="lbar"><i style="width:30%"></i></div><small>The caravan rolls on…</small>`; this.cv.parentElement.appendChild(ld);
-    await Promise.all(this.filesForZone().map(f => this.loadModel(f))); if (this.townHD && Sim.s.zoneId === 'thornvale') await this.natureKit();
+    await Promise.all(this.filesForZone().map(f => this.loadModel(f))); if (this.hdZone()) await this.natureKit();
     ld.querySelector('i').style.width = '100%'; this.buildWorld(); this.cam.x = Sim.player().x; this.cam.y = Sim.player().y; this.camD = 0;
     ld.classList.add('done'); setTimeout(() => ld.remove(), 700);
   },
@@ -271,7 +277,7 @@ const R3 = {
     return { oak: oak(), pine: pine(), dead: dead(), tuft: tuft(), rocks: [rock(1), rock(2.3), rock(4.1)] };
   },
   buildScenery() {
-    const z = Sim.s.zone, G = this.treeGeos(), rnd = rngFrom(99), CH = 16, hd = this.townHD && Sim.s.zoneId === 'thornvale' && this.nat && this.nat.oak0 && this.nat.pine0 && this.nat.rock0 ? this.nat : null, white = new THREE.Color(1, 1, 1);
+    const z = Sim.s.zone, G = this.treeGeos(), rnd = rngFrom(99), CH = 16, HZ = this.hdZone(), hd = HZ && this.nat && this.nat.oak0 && this.nat.pine0 && this.nat.rock0 ? this.nat : null, white = new THREE.Color(1, 1, 1);
     const mat = patchMat(new THREE.MeshLambertMaterial({ vertexColors: true }), { noise: NOISE.scenery });
     const treeMat = patchMat(new THREE.MeshLambertMaterial({ vertexColors: true }), { noise: NOISE.scenery, sway: 0.006 }), tuftMat = patchMat(new THREE.MeshLambertMaterial({ vertexColors: true }), { noise: NOISE.scenery, sway: 0.6 });
     const matOf = k => k === 'tuft' ? tuftMat : k === 'oak' || k === 'pine' || k === 'dead' ? treeMat : mat;
@@ -294,7 +300,7 @@ const R3 = {
         put('rock' + (i % 3), x + 0.5 + (rnd() - 0.5) * 0.6, y + 0.5 + (rnd() - 0.5) * 0.6, s, s * (0.9 + rnd() * 0.7), rnd() * 6.28, snow ? snowCol() : stoneCol(), d < 3);
       } else if (o === OB.ROCK) put('rock' + (i % 3), x + 0.5, y + 0.6, 0.45 + rnd() * 0.25, 0.4 + rnd() * 0.2, rnd() * 6.28, this.look().snowAll && rnd() < 0.6 ? snowCol() : stoneCol());
       else if (!this.look().cave && !this.look().noTufts && o === OB.NONE && !z.road[i] && (z.terr[i] === 'grass' || (z.terr[i] === 'dirt' && rnd() < 0.3))) { for (let k = 0; k < 2; k++) if (rnd() < 0.4) put('tuft', x + rnd(), y + rnd(), 0.55 + rnd() * 0.35, 0.5 + rnd() * 0.4, rnd() * 6.28, new THREE.Color(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4), false);
-        if (hd && rnd() < 0.05 && Math.hypot(x - AREAS.town.x, y - AREAS.town.y) > 15) { const r = rnd(), k = r < 0.3 ? 'fern' : r < 0.5 ? 'bush' : r < 0.7 ? 'fl0' : r < 0.85 ? 'fl1' : 'plant', sc = 0.8 + rnd() * 0.5; put(k, x + rnd(), y + rnd(), sc, sc, rnd() * 6.28, white, false); } }
+        if (hd && rnd() < HZ.wildP && Math.hypot(x - AREAS[HZ.town].x, y - AREAS[HZ.town].y) > HZ.reach) { const k = HZ.wild[(rnd() * HZ.wild.length) | 0], sc = 0.8 + rnd() * 0.5; put(k, x + rnd(), y + rnd(), sc, sc, rnd() * 6.28, white, false); } }
       else if (o === OB.TREE) {
         const t = z.terr[i], r = rnd(), TW = this.look().trees; const kind = TW && t !== 'dead' && t !== 'ash' && t !== 'rift' ? this.pickTree(TW, r) : t === 'dead' || t === 'ash' || t === 'rift' ? (r < 0.75 ? 'dead' : 'pine') : t === 'dirt' ? (r < 0.55 ? 'pine' : 'oak') : (r < 0.55 ? 'oak' : 'pine');
         // detailed trees are bigger, so deep forest keeps only some of them (the tiles still block the way)
@@ -337,7 +343,7 @@ const R3 = {
   cloneAsset(name) { const src = this.assets[name]; if (!src) return null; const o = src.clone(true); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; },
   buildProps() {
     const z = Sim.s.zone; this.spin = []; this.fires = [];
-    const hd = this.townHD && Sim.s.zoneId === 'thornvale', T = AREAS.town, inTown = (x, y) => hd && Math.hypot(x - T.x, y - T.y) < 15;
+    const HZ = this.hdZone(), hd = !!HZ, T = HZ ? AREAS[HZ.town] : AREAS.town, inTown = (x, y) => hd && Math.hypot(x - T.x, y - T.y) < HZ.reach;
     const HOUSES = ['house_inn', 'house_green', 'house_blue'], NEWDECO = ['plaza', 'props', 'lamp', 'crate', 'cart'];
     for (const p of z.props) {
       if (!p.m3 || (inTown(p.x, p.y) && HOUSES.includes(p.m3))) continue; const o = this.cloneAsset(p.m3); if (!o) continue;
@@ -373,7 +379,7 @@ const R3 = {
     o.scale.setScalar(s); o.position.set(x, y, z); o.rotation.y = ry; parent.add(o); return o;
   },
   async buildTownHD(world) {
-    const z = Sim.s.zone, T = AREAS.town, K = 0.55;
+    const z = Sim.s.zone, HZ = this.hdZone(), zid = Sim.s.zoneId; if (!HZ) return; const T = AREAS[HZ.town], K = 0.55, [SX, SY, SR] = HZ.sq;
     const ROOFS = [[4, 4], [4, 6], [6, 4], [6, 6], [6, 8], [8, 8]];
     const walls = st => st === 'Brick' ? ['Wall_UnevenBrick_Straight', 'Wall_UnevenBrick_Window_Wide_Round', 'Wall_UnevenBrick_Window_Thin_Round', 'Wall_UnevenBrick_Door_Round'] : ['Wall_Plaster_Straight', 'Wall_Plaster_Window_Wide_Round', 'Wall_Plaster_Window_Thin_Round', 'Wall_Plaster_Door_Round', 'Wall_Plaster_WoodGrid'];
     const need = [...walls('Plaster'), ...walls('Brick'), 'Corner_Exterior_Wood', 'Corner_Exterior_Brick', ...ROOFS.map(([w, d]) => `Roof_RoundTiles_${w}x${d}`), 'Roof_Front_Brick4', 'Roof_Front_Brick6', 'Roof_Front_Brick8', 'Prop_Chimney', 'Door_1_Round', 'Prop_WoodenFence_Single', 'Prop_Wagon', 'Prop_Vine2', 'Prop_Vine5', 'WindowShutters_Wide_Round_Open',
@@ -383,15 +389,15 @@ const R3 = {
     for (const n of need) if (this.kit[n] && !this.kit[n]._v) this.kit[n]._v = await this.kit[n];
     if (this.world !== world) return; // the zone changed while the kit loaded
     const G = new THREE.Group(); G.name = 'townHD'; world.add(G);
-    const inTown = (x, y) => Math.hypot(x - T.x, y - T.y) < 15;
+    const inTown = (x, y) => Math.hypot(x - T.x, y - T.y) < HZ.reach;
 
     // cobblestone square around the well, a stone road through town
     const tl = new THREE.TextureLoader(), tex = (f, srgb, rep) => { const t = tl.load(`${MODELS_DIR}town/${f}.jpg`); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 4; return t; };
     const cob = new THREE.MeshStandardMaterial({ map: tex('grassy_cobblestone_diff', true, 9), normalMap: tex('grassy_cobblestone_nor_gl', false, 9), roughness: 0.95, envMapIntensity: 0.2, color: 0xc8c0b4 });
-    const sq = new THREE.Mesh(new THREE.CircleGeometry(4.1, 48), cob); sq.rotation.x = -Math.PI / 2; sq.position.set(62, 0.015, 87); sq.receiveShadow = true; G.add(sq);
+    const sq = new THREE.Mesh(new THREE.CircleGeometry(SR, 48), cob); sq.rotation.x = -Math.PI / 2; sq.position.set(SX, 0.015, SY); sq.receiveShadow = true; G.add(sq);
     // road tiles in town get stones too
     const rm = new THREE.MeshStandardMaterial({ map: tex('grassy_cobblestone_diff', true, 1), normalMap: tex('grassy_cobblestone_nor_gl', false, 1), roughness: 0.95, envMapIntensity: 0.2, color: 0xc8c0b4, transparent: true, opacity: 0.85 });
-    const rg = []; for (let ty = 0; ty < z.H; ty++) for (let tx = 0; tx < z.W; tx++) if (z.road[ty * z.W + tx] && inTown(tx + 0.5, ty + 0.5) && Math.hypot(tx + 0.5 - 62, ty + 0.5 - 87) > 3.6) { const p = new THREE.PlaneGeometry(1.06, 1.06); p.rotateX(-Math.PI / 2); p.translate(tx + 0.5, 0.012, ty + 0.5); const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + tx) * 0.9, (uv.getY(i) + ty) * 0.9); rg.push(p); }
+    const rg = []; for (let ty = 0; ty < z.H; ty++) for (let tx = 0; tx < z.W; tx++) if (z.road[ty * z.W + tx] && inTown(tx + 0.5, ty + 0.5) && Math.hypot(tx + 0.5 - SX, ty + 0.5 - SY) > SR - 0.5) { const p = new THREE.PlaneGeometry(1.06, 1.06); p.rotateX(-Math.PI / 2); p.translate(tx + 0.5, 0.012, ty + 0.5); const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + tx) * 0.9, (uv.getY(i) + ty) * 0.9); rg.push(p); }
     if (rg.length) { const m = new THREE.Mesh(mergeGeometries(rg), rm); m.receiveShadow = true; G.add(m); }
 
     // houses: built from 2 m wall bays, sized to each old building's footprint (the walk-blocking tiles do not change)
@@ -432,21 +438,33 @@ const R3 = {
       else if (d.m3 === 'cart') put('Prop_Wagon', d.x, d.y, { ry: d.rot });
     }
     // smithy corner by the east houses, benches and banners on the square
-    put('Anvil_Log', 68.2, 85.6, { ry: 0.3 }); put('WeaponStand', 69.3, 85.4, { ry: -0.4 }); put('Dummy', 67.4, 86.4, { ry: -0.8 });
-    put('Bench', 57.6, 87.8, { ry: Math.PI / 2 }); put('Bench', 64.0, 91.0, { ry: 0.2 }); put('Banner_1', 56.2, 85.4); put('Banner_2', 65.2, 81.4);
-    // fences along the town edge, plants and flowers off the roads
-    for (let k = 0; k < 4; k++) put('Prop_WoodenFence_Single', 48.6 + k * 1.13, 85.8, {});
-    for (let k = 0; k < 3; k++) put('Prop_WoodenFence_Single', 76.6, 80.6 + k * 1.13, { ry: Math.PI / 2 });
-    const rnd = rngFrom(41), P = ['Bush_Common', 'Bush_Common_Flowers', 'Flower_3_Group', 'Flower_4_Group', 'Grass_Common_Tall', 'Fern_1', 'Plant_1_Big'];
-    for (let k = 0, n = 0; k < 600 && n < 110; k++) {
-      const a = rnd() * 6.283, r = 2 + rnd() * 12.5, x = T.x + Math.cos(a) * r, y = T.y + Math.sin(a) * r, tx = Math.floor(x), ty = Math.floor(y);
+    const free = (x, y) => { const i = Math.floor(y) * z.W + Math.floor(x); return !z.obs[i] && !z.road[i]; }, putF = (n, x, y, o) => { if (free(x, y)) put(n, x, y, o); };
+    if (zid === 'thornvale') {
+      put('Anvil_Log', 68.2, 85.6, { ry: 0.3 }); put('WeaponStand', 69.3, 85.4, { ry: -0.4 }); put('Dummy', 67.4, 86.4, { ry: -0.8 });
+      put('Bench', 57.6, 87.8, { ry: Math.PI / 2 }); put('Bench', 64.0, 91.0, { ry: 0.2 }); put('Banner_1', 56.2, 85.4); put('Banner_2', 65.2, 81.4);
+      // fences along the town edge
+      for (let k = 0; k < 4; k++) put('Prop_WoodenFence_Single', 48.6 + k * 1.13, 85.8, {});
+      for (let k = 0; k < 3; k++) put('Prop_WoodenFence_Single', 76.6, 80.6 + k * 1.13, { ry: Math.PI / 2 });
+    } else if (zid === 'emberreach') {
+      // a garrison fort: smithy and training yard, benches round the fire, banners at the gates, stacked supplies
+      putF('Anvil_Log', 35.6, 86.6, { ry: 0.4 }); putF('WeaponStand', 36.8, 86.2, { ry: -0.3 }); putF('Workbench', 36.4, 88.2, { ry: Math.PI });
+      putF('Dummy', 25.2, 86.6, { ry: 0.6 }); putF('Dummy', 24.2, 88.0, { ry: 0.9 }); putF('WeaponStand', 23.6, 86.4, { ry: 1.4 });
+      putF('Bench', 28.0, 85.4, { ry: Math.PI / 2 }); putF('Bench', 33.0, 85.6, { ry: -Math.PI / 2 }); putF('Bench', 30.6, 87.9, { ry: 0 });
+      putF('Banner_1', 40.4, 83.6); putF('Banner_2', 40.4, 86.6); putF('Banner_1', 28.6, 75.2); putF('Banner_2', 32.0, 75.0);
+      putF('Crate_Wooden', 38.4, 81.4, { ry: 0.2 }); putF('Barrel', 39.2, 81.9); putF('Barrel', 38.6, 82.4); putF('Crate_Wooden', 20.6, 80.6, { ry: -0.4 }); putF('Barrel', 21.4, 80.2);
+      putF('Bucket_Wooden_1', 31.8, 86.6); putF('Barrel_Apples', 29.0, 88.8);
+    }
+    // plants and flowers off the roads
+    const rnd = rngFrom(41), P = HZ.flora;
+    for (let k = 0, n = 0; k < 600 && n < HZ.nFlora; k++) {
+      const a = rnd() * 6.283, r = 2 + rnd() * HZ.fr, x = T.x + Math.cos(a) * r, y = T.y + Math.sin(a) * r, tx = Math.floor(x), ty = Math.floor(y);
       if (tx < 1 || ty < 1 || tx >= z.W - 1 || ty >= z.H - 1) continue; const i = ty * z.W + tx;
-      if (z.obs[i] || z.road[i] || Math.hypot(x - 62, y - 87) < 4.6) continue;
+      if (z.obs[i] || z.road[i] || Math.hypot(x - SX, y - SY) < SR + 0.5) continue;
       let nearRoad = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (z.road[i + dx + dy * z.W]) nearRoad = true;
       const t = P[(rnd() * P.length) | 0]; if (nearRoad && t.startsWith('Bush')) continue;
       put(t, x, y, { s: (t.startsWith('Bush') ? 0.32 : 0.22) * (0.8 + rnd() * 0.4), ry: rnd() * 6.28, cast: t.startsWith('Bush') }); n++;
     }
-    for (let k = 0; k < 6; k++) { const a = rnd() * 6.28, r = 9 + rnd() * 5, x = T.x + Math.cos(a) * r, y = T.y + Math.sin(a) * r, i = Math.floor(y) * z.W + Math.floor(x); if (!z.obs[i] && !z.road[i]) put('Rock_Medium_1', x, y, { s: S * 0.35, ry: rnd() * 6 }); }
+    for (let k = 0; k < 6; k++) { const a = rnd() * 6.28, r = HZ.fr * 0.62 + rnd() * HZ.fr * 0.35, x = T.x + Math.cos(a) * r, y = T.y + Math.sin(a) * r, i = Math.floor(y) * z.W + Math.floor(x); if (!z.obs[i] && !z.road[i]) put('Rock_Medium_1', x, y, { s: S * 0.35, ry: rnd() * 6 }); }
   },
 
   // ---------- the detailed hero: Quaternius modular body + outfit + hair, Universal Animation Library moves (CC0) ----------
