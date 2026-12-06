@@ -349,11 +349,15 @@ const UI = {
   },
   trainer() {
     const p = Sim.player();
-    const w = this.panel(`<h2>📖 ${CLASSES[p.cls].name} Training <small class="muted">🪙 ${p.gold}</small></h2><div class="opts">${Object.entries(ABILITIES).filter(([k, A]) => !A.talent && A.cls === p.cls).map(([k, A]) => { const known = p.known.includes(k);
+    // skills you already know stay hidden unless asked for, so only what you can still buy shows
+    const all = Object.entries(ABILITIES).filter(([k, A]) => !A.talent && A.cls === p.cls), nKnown = all.filter(([k]) => p.known.includes(k)).length, list = all.filter(([k]) => this._showKnown || !p.known.includes(k));
+    const w = this.panel(`<h2>📖 ${CLASSES[p.cls].name} Training <small class="muted">🪙 ${p.gold}</small></h2><div class="opts">${list.length ? '' : '<p class="muted">You know every skill this trainer teaches. Check back as new ones unlock.</p>'}${list.map(([k, A]) => { const known = p.known.includes(k);
       return `<div class="opt train ${known ? 'known' : ''}"><span class="ic">${this.ico(k, A.icon)}</span><span><b>${A.name}</b> <small class="muted">level ${A.lvl}${A.cost ? ` · ${A.cost} rage` : ''}${A.cd ? ` · ${A.cd}s cooldown` : ''}</small><br><small>${A.desc}</small></span>${known ? '<span class="muted">Known</span>' : `<button class="btn primary" data-l="${k}" ${p.level >= A.lvl && p.gold >= A.train ? '' : 'disabled'}>${A.train}g</button>`}</div>`; }).join('')}</div>
+      ${nKnown ? `<button class="btn sm" data-sk>${this._showKnown ? 'Hide' : 'Show'} ${nKnown} learned skill${nKnown > 1 ? 's' : ''}</button>` : ''}
       <p class="muted">New skills go on your action bar automatically. Rearrange them from the menu.</p>
       <div class="acts"><button class="btn" data-reset>Reset talents of ${esc(Sim.specName(p, p.spec))} (free)</button></div>`, 'wide');
     w.querySelector('[data-reset]').onclick = () => { Sim.resetTalents(); Main.save(); this.trainer(); };
+    const sk = w.querySelector('[data-sk]'); if (sk) sk.onclick = () => { this._showKnown = !this._showKnown; this.trainer(); };
     w.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { if (Sim.learn(b.dataset.l)) { Snd.play('level'); Main.save(); this.trainer(); } });
   },
   // how a dungeon's level range compares to you
