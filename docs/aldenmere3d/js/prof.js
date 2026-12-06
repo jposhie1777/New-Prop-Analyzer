@@ -63,7 +63,7 @@ Object.assign(Sim, {
   recipeOk(p, R) { return this.profOf(p, R.prof).skill >= R.req && this.profCap(p, R.prof) >= R.req; },
   craftRecipe(p, id, opt = {}) { const R = RECIPES[id]; if (!R) return false;
     if (!this.recipeOk(p, R)) { this.msg(`Needs ${PROFS[R.prof].name} ${R.req}.`, 'bad'); return false; } if (p.combatT > 0) { this.msg('You cannot craft in combat.', 'bad'); return false; }
-    if ((R.kind === 'gear' || R.kind === 'cons') && !p.bags.includes(null) && !(R.kind === 'cons' && p.bags.some(b => b && b.cons === R.item))) { this.msg('Your bags are full.', 'bad'); return false; }
+    if ((R.kind === 'gear' || R.kind === 'cons') && !this.hasRoom(p, R.kind === 'cons' ? { cons: R.item } : { slot: 'x', rarity: 2 }) && !(R.kind === 'cons' && p.bags.some(b => b && b.cons === R.item))) { this.msg('Your bags are full.', 'bad'); return false; }
     let it = opt.item; if (R.kind === 'ench') { if (!it || !it.slot || !ENCHANTS[R.ench].slots.includes(it.slot)) return false; }
     if (R.kind === 'socket') { if (!it || !it.slot || it.drilled || it.slot === 'shield' || (it.ilvl || 1) > R.maxIlvl) { this.msg('That item cannot take a drilled socket.', 'bad'); return false; } }
     if (!this.pay(p, R.cost)) return false;
@@ -178,4 +178,42 @@ Object.assign(UI, {
       : `Keystone <b style="color:#ff8000">+${ev.key}</b> complete!${ev.key < MYTHIC_MAX ? ` <b style="color:#ff8000">+${ev.key + 1}</b> is unlocked: tougher monsters, better loot.` : ' You have beaten the highest keystone.'}`;
     const w = this.panel(`<h2>🏆 ${esc(D.name)} cleared!</h2><p>${txt}</p><p class="muted">Loot the final boss, then head out.</p><div class="acts"><button class="btn primary" data-go>🚪 Leave</button><button class="btn" data-no>Stay a while</button></div>`, 'talk');
     w.querySelector('[data-go]').onclick = () => { this.close(); Sim.lootNearby(p, 6); Sim.leaveDungeon(); Main.save(); }; w.querySelector('[data-no]').onclick = () => this.close(); },
+});
+
+// ---------- the world map: every land of Aldenmere, fast travel to towns and waystones you have found ----------
+const REALM = {
+  thornvale: { at: [70, 245], col: '#5f9a48', icon: '🌳', town: 'brightwater' },
+  emberreach: { at: [190, 238], col: '#a0603a', icon: '🔥', town: 'fort' },
+  frostspire: { at: [108, 128], col: '#cfdbe8', icon: '❄️', town: 'rimeholt' },
+  mirewood: { at: [252, 150], col: '#3f7a3a', icon: '🍄', town: 'stilthaven' },
+  dreadlands: { at: [278, 58], col: '#5a4a58', icon: '💀', town: 'bastion' },
+};
+const REALM_ROADS = [['thornvale', 'emberreach'], ['emberreach', 'frostspire'], ['frostspire', 'mirewood'], ['mirewood', 'dreadlands']];
+// visiting a land unlocks its town on the world map
+Sim.markTown = function (p) { const zid = this.s.zoneId, Z = ZONES[zid]; p.waystones = p.waystones || {}; p.waystones.brightwater = true; if (!Z.dungeon && REALM[zid]) p.waystones[REALM[zid].town] = true; };
+{ const tr = Sim.travel; Sim.travel = function (...a) { const r = tr.apply(this, a); const p = this.player(); if (p) this.markTown(p); return r; }; }
+{ const ld = Sim.load; Sim.load = function (...a) { const r = ld.apply(this, a); const p = this.player(); if (p) this.markTown(p); return r; }; }
+Object.assign(UI, {
+  realm(sel) {
+    const p = Sim.player(), here = ZONES[Sim.s.zoneId].dungeon ? ZONES[Sim.s.zoneId].parent : Sim.s.zoneId, ws = p.waystones || {}; sel = sel || this.realmSel || here; this.realmSel = sel;
+    const lvOf = z => ZONES[z].minLvl || 0, seen = z => !!ws[REALM[z].town], con = z => { const L = (ZONES[z].levels || '').split(/[–-]/).map(Number); return L.length ? R2.conColor((L[1] || L[0]) - p.level) : '#ccc'; };
+    const blob = (z, i) => { const [x, y] = REALM[z].at, r = 44, pts = []; for (let k = 0; k < 28; k++) { const a = k / 28 * 6.283, rr = r * (0.82 + 0.12 * Math.sin(k * 0.9 + i * 1.7) + 0.06 * Math.cos(k * 1.6 + i)); pts.push(`${(x + Math.cos(a) * rr * 1.25).toFixed(1)},${(y + Math.sin(a) * rr * 0.85).toFixed(1)}`); } return pts.join(' '); };
+    const svg = `<svg class="realm" viewBox="0 0 360 300"><defs><radialGradient id="rg-sea" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#2d4a5c"/><stop offset="1" stop-color="#14222c"/></radialGradient>
+      <filter id="rf" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter></defs>
+      <rect width="360" height="300" fill="url(#rg-sea)"/>
+      <path d="M20,280 C10,200 30,120 60,80 C90,30 170,20 230,18 C300,14 345,40 348,90 C352,150 330,200 300,240 C270,280 200,292 130,290 C80,290 30,295 20,280Z" fill="#6b6046" opacity=".55" filter="url(#rf)"/>
+      ${REALM_ROADS.map(([a, b]) => { const [x1, y1] = REALM[a].at, [x2, y2] = REALM[b].at; return `<path d="M${x1},${y1} Q${(x1 + x2) / 2 + (y2 - y1) * 0.15},${(y1 + y2) / 2 - (x2 - x1) * 0.15} ${x2},${y2}" stroke="#e8d4a0" stroke-width="2.5" stroke-dasharray="5 5" fill="none" opacity=".7"/>`; }).join('')}
+      ${Object.keys(REALM).map((z, i) => { const R = REALM[z], [x, y] = R.at, s = seen(z); return `<g class="rz${z === sel ? ' on' : ''}" data-rz="${z}"><polygon points="${blob(z, i)}" fill="${R.col}" opacity="${s ? 0.95 : 0.45}" stroke="${z === sel ? '#ffd76a' : 'rgba(0,0,0,.5)'}" stroke-width="${z === sel ? 3 : 1.5}"/>
+        <text x="${x}" y="${y - 6}" text-anchor="middle" font-size="20">${s ? R.icon : '❔'}</text><text x="${x}" y="${y + 14}" text-anchor="middle" class="rzn">${esc(ZONES[z].name)}</text><text x="${x}" y="${y + 27}" text-anchor="middle" class="rzl" fill="${con(z)}">Lv ${ZONES[z].levels}</text>
+        ${z === here ? `<g class="rhere"><circle cx="${x + 34}" cy="${y - 22}" r="9" fill="#ffd76a"/><text x="${x + 34}" y="${y - 18}" text-anchor="middle" font-size="11">📍</text></g>` : ''}</g>`; }).join('')}</svg>`;
+    const Z = ZONES[sel], R = REALM[sel], stones = Object.keys(WAYSTONES).filter(k => WAYSTONES[k].zone === sel), dng = Object.keys(ZONES).filter(k => ZONES[k].dungeon && ZONES[k].parent === sel);
+    const from = REALM_ROADS.find(([a, b]) => b === sel); const s = seen(sel);
+    const w = this.panel(`<h2>🌍 World of Aldenmere</h2><p class="muted">Tap a land. Fast travel takes 3 seconds out of combat, to any town you have visited and any waystone you have found.</p>${svg}
+      <div class="rinfo"><h3>${R.icon} ${esc(Z.name)} <small class="muted">levels ${Z.levels}${sel === here ? ' · you are here' : ''}</small></h3>
+      ${s ? '' : `<p class="muted">Not visited yet.${from ? ` Reach it by caravan from ${esc(ZONES[from[0]].name)}${lvOf(sel) ? ` (meant for level ${lvOf(sel)}+)` : ''}.` : ''}</p>`}
+      <div class="opts">${stones.map(k => { const ok = ws[k], town = k === R.town; return `<button class="opt way" data-rw="${k}" ${ok ? '' : 'disabled'}><span class="vic">${ok ? (town ? '🏘️' : '🗿') : '❔'}</span><span>${ok ? esc(WAYSTONES[k].name) : 'Undiscovered waystone'}<small>${town ? 'Town · inn, trainers, merchants' : ok ? 'Waystone' : 'Find it in the wild to unlock it'}</small></span><b class="price">${ok ? 'Go' : ''}</b></button>`; }).join('')}</div>
+      ${dng.length ? `<p class="muted">🏰 ${dng.map(k => `${esc(ZONES[k].name)} <small>(${ZONES[k].raid ? 'raid' : ZONES[k].mythicDg ? 'Mythic+' : 'Lv ' + ZONES[k].levels})</small>`).join(' · ')}</p>` : ''}</div>`, 'wide');
+    w.querySelectorAll('[data-rz]').forEach(g => g.onclick = () => this.realm(g.dataset.rz));
+    w.querySelectorAll('[data-rw]').forEach(b => b.onclick = () => { if (Sim.waystoneTravel(b.dataset.rw)) this.close(); });
+  },
 });

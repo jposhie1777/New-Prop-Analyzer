@@ -59,7 +59,7 @@ const Sim = {
     const C = CLASSES[cls]; const sp = this.townSpawn();
     const p = { id: NEXT_ID++, kind: 'player', name, cls, level: 1, xp: 0, x: sp[0], y: sp[1], facing: 1, gold: 0, res: 0, hp: 1, hpMax: 1,
       known: [...C.start], bar: [...C.start, ...new Array(10 - C.start.length).fill(null), 'bread', 'potion'], cds: {}, gcd: 0, buffs: [], target: null, auto: false, swingT: 0, combatT: 0,
-      gear: {}, bags: new Array(16).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0, autoRetaliate: true, autoLoot: true, waystones: { brightwater: true } };
+      gear: {}, bags: new Array(BAG_N * 3).fill(null), quests: {}, explored: {}, eat: 0, victoryT: 0, potionCd: 0, kills: 0, autoRetaliate: true, autoLoot: true, waystones: { brightwater: true } };
     const kit = {
       warrior: [{ name: 'Worn Shortsword', slot: 'weapon', dmg: [3, 6], speed: 2.2, stats: {} }, { name: 'Battered Buckler', slot: 'shield', stats: { armor: 18 } }, { name: 'Recruit\'s Jerkin', slot: 'chest', stats: { armor: 24, sta: 1 } }],
       ranger: [{ name: 'Worn Shortbow', slot: 'weapon', dmg: [4, 8], speed: 2.6, twoHand: true, stats: { agi: 1 } }, { name: 'Scout\'s Jerkin', slot: 'chest', stats: { armor: 16, sta: 1 } }],
@@ -488,7 +488,7 @@ const Sim = {
   addItem(p, it) {
     if (it.quest) { const st = p.quests[it.quest]; if (st && st.state === 'active') { st.count = Math.min(QUESTS[it.quest].n, st.count + it.n); this.msg(`${it.name}: ${st.count}/${QUESTS[it.quest].n}`, 'quest'); this.checkReady(p, it.quest); } return true; }
     if (it.cons || it.junk) { const same = p.bags.find(b => b && ((it.cons && b.cons === it.cons) || (it.junk && b.junk && b.name === it.name))); if (same) { same.n += it.n || 1; return true; } }
-    const i = p.bags.findIndex(b => !b); if (i < 0) { this.msg('Your bags are full.', 'bad'); return false; }
+    const i = this.freeSlot(p, it); if (i < 0) { this.msg(`Your ${BAG_KINDS[bagOf(it)].name.toLowerCase()} bag is full.`, 'bad'); return false; }
     p.bags[i] = it.cons ? { cons: it.cons, n: it.n || 1 } : it; return true;
   },
   lootCorpse(m, reach = 2.6) {
@@ -501,10 +501,10 @@ const Sim = {
   // ---------- equipment and bags
   equip(p, bagIdx, quiet) {
     const it = p.bags[bagIdx]; if (!it || !it.slot) return;
-    const old = p.gear[it.slot]; p.gear[it.slot] = it; p.bags[bagIdx] = old || null;
+    const old = p.gear[it.slot]; p.gear[it.slot] = it; p.bags[bagIdx] = old || null; if (old && bagOf(old) !== Math.floor(bagIdx / BAG_N)) { const j = this.freeSlot(p, old); if (j >= 0) { p.bags[j] = old; p.bags[bagIdx] = null; } }
     // a two-handed weapon needs both hands: the shield goes to your bags (and the other way round)
     const clash = it.twoHand ? 'shield' : it.slot === 'shield' && p.gear.weapon && p.gear.weapon.twoHand ? 'weapon' : null;
-    if (clash && p.gear[clash]) { const free = p.bags.findIndex(b => !b); if (free >= 0) { p.bags[free] = p.gear[clash]; p.gear[clash] = null; if (!quiet) this.msg(it.twoHand ? 'Your shield goes to your bags: two-handed weapons need both hands.' : 'Your two-handed weapon goes to your bags.', 'info'); } else { p.gear[it.slot] = old || null; p.bags[bagIdx] = it; this.msg('No room in your bags to swap.', 'bad'); return; } }
+    if (clash && p.gear[clash]) { const free = this.freeSlot(p, p.gear[clash]); if (free >= 0) { p.bags[free] = p.gear[clash]; p.gear[clash] = null; if (!quiet) this.msg(it.twoHand ? 'Your shield goes to your bags: two-handed weapons need both hands.' : 'Your two-handed weapon goes to your bags.', 'info'); } else { p.gear[it.slot] = old || null; p.bags[bagIdx] = it; this.msg('No room in your bags to swap.', 'bad'); return; } }
     this.recalc(p); this.emit({ t: 'equip' });
   },
   useItem(p, bagIdx) {
@@ -747,11 +747,20 @@ const Sim = {
     this.msg(`Quest complete: ${q.name}. +${q.xp} XP${q.gold ? `, +${q.gold} gold` : ''}${reward ? `, ${reward.name}` : ''}`, 'quest'); this.emit({ t: 'sfx', k: 'complete' }); return reward;
   },
   // ---------- vendor, trainer, inn
-  // tidy the bags: everything packed to the front, like items together
-  sortBags(p) {
+  // the three bags: the slot range of an item's bag, a free slot in it, and moving items that sit in the wrong bag
+  freeSlot(p, it) { const b = bagOf(it); for (let i = b * BAG_N; i < (b + 1) * BAG_N; i++) if (!p.bags[i]) return i; return -1; },
+  hasRoom(p, it) { return this.freeSlot(p, it) >= 0; },
+  settleBags(p) { for (let i = 0; i < p.bags.length; i++) { const it = p.bags[i]; if (!it || Math.floor(i / BAG_N) === bagOf(it)) continue; const j = this.freeSlot(p, it); if (j >= 0) { p.bags[j] = it; p.bags[i] = null; } } },
+  // older saves: one bag of up to 32 slots becomes the three bags
+  splitBags(p) { if (p.bags.length === BAG_N * 3) { this.settleBags(p); return; } const old = p.bags.filter(Boolean), over = []; p.bags = new Array(BAG_N * 3).fill(null);
+    for (const it of old) { const j = this.freeSlot(p, it); if (j >= 0) p.bags[j] = it; else over.push(it); }
+    for (const it of over) { const j = p.bags.indexOf(null); if (j >= 0) p.bags[j] = it; } },
+  // tidy the bags: each bag packed to the front, like items together
+  sortBags(p) { const out = []; for (let b = 0; b < 3; b++) out.push(...this.sortList(p.bags.slice(b * BAG_N, (b + 1) * BAG_N))); p.bags = out; this.settleBags(p); },
+  sortList(list) {
     const rank = it => it.cons ? 0 : it.quest ? 1 : it.slot ? 2 : it.junk ? 4 : 3;
-    const items = p.bags.filter(Boolean).sort((a, b) => rank(a) - rank(b) || (a.cons || '').localeCompare(b.cons || '') || (SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot)) || ((b.rarity || 0) - (a.rarity || 0)) || ((b.ilvl || 0) - (a.ilvl || 0)) || (a.name || '').localeCompare(b.name || ''));
-    p.bags = [...items, ...new Array(p.bags.length - items.length).fill(null)];
+    const items = list.filter(Boolean).sort((a, b) => rank(a) - rank(b) || (a.cons || '').localeCompare(b.cons || '') || (SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot)) || ((b.rarity || 0) - (a.rarity || 0)) || ((b.ilvl || 0) - (a.ilvl || 0)) || (a.name || '').localeCompare(b.name || ''));
+    return [...items, ...new Array(list.length - items.length).fill(null)];
   },
   // ---------- stash (in towns) and the Armory: saved gear sets
   STASH_SIZE: 48,
@@ -762,10 +771,10 @@ const Sim = {
   toStash(p, bi) { const it = p.bags[bi]; if (!it) return false; this.ensureStorage(p);
     if (it.cons || it.junk) { const same = p.stash.find(b => b && ((it.cons && b.cons === it.cons) || (it.junk && b.junk && b.name === it.name))); if (same) { same.n = (same.n || 1) + (it.n || 1); p.bags[bi] = null; return true; } }
     const i = p.stash.indexOf(null); if (i < 0) { this.msg('Your stash is full.', 'bad'); return false; } p.stash[i] = it; p.bags[bi] = null; return true; },
-  fromStash(p, si) { const it = p.stash[si]; if (!it) return false; const i = p.bags.indexOf(null);
+  fromStash(p, si) { const it = p.stash[si]; if (!it) return false; const i = this.freeSlot(p, it);
     if (it.cons || it.junk) { const same = p.bags.find(b => b && ((it.cons && b.cons === it.cons) || (it.junk && b.junk && b.name === it.name))); if (same) { same.n = (same.n || 1) + (it.n || 1); p.stash[si] = null; return true; } }
     if (i < 0) { this.msg('Your bags are full.', 'bad'); return false; } p.bags[i] = it; p.stash[si] = null; return true; },
-  sortStash(p) { const save = p.bags; p.bags = p.stash; this.sortBags(p); p.stash = p.bags; p.bags = save; },
+  sortStash(p) { p.stash = this.sortList(p.stash); },
   saveGearSet(p, name, idx) { this.ensureStorage(p); const gear = {}; for (const s of SLOTS) if (p.gear[s]) gear[s] = p.gear[s].id;
     if (idx !== undefined && p.armory[idx]) { p.armory[idx].gear = gear; return p.armory[idx]; }
     if (p.armory.length >= 10) { this.msg('The Armory holds 10 sets. Delete one first.', 'bad'); return null; }
@@ -777,7 +786,7 @@ const Sim = {
     const order = ['weapon', ...SLOTS.filter(x => x !== 'weapon')];
     for (const s of order) { const id = a.gear[s]; if (!id || (p.gear[s] && p.gear[s].id === id)) continue;
       let bi = p.bags.findIndex(b => b && b.id === id);
-      if (bi < 0) { const si = (p.stash || []).findIndex(b => b && b.id === id); if (si >= 0 && town) { if (!p.bags.includes(null) && p.gear[s]) { const free = p.stash.indexOf(null); if (free >= 0) { p.stash[free] = p.gear[s]; p.gear[s] = null; } } if (this.fromStash(p, si)) bi = p.bags.findIndex(b => b && b.id === id); } else if (si >= 0) { stashed++; continue; } }
+      if (bi < 0) { const si = (p.stash || []).findIndex(b => b && b.id === id); if (si >= 0 && town) { if (!this.hasRoom(p, p.gear[s] || {}) && p.gear[s]) { const free = p.stash.indexOf(null); if (free >= 0) { p.stash[free] = p.gear[s]; p.gear[s] = null; } } if (this.fromStash(p, si)) bi = p.bags.findIndex(b => b && b.id === id); } else if (si >= 0) { stashed++; continue; } }
       if (bi < 0) { missing++; continue; } this.equip(p, bi, true); }
     this.recalc(p); this.emit({ t: 'sfx', k: 'equip' });
     this.msg(`Equipped ${a.name}${stashed ? ` (${stashed} item${stashed > 1 ? 's are' : ' is'} in your stash: visit a town)` : ''}${missing ? ` (${missing} item${missing > 1 ? 's' : ''} missing)` : ''}.`, missing || stashed ? 'info' : 'good'); },
@@ -906,7 +915,7 @@ const Sim = {
     this.applyUp(it); const B = it.base.stats; B[to] = (B[to] || 0) + (B[from] || 0); delete B[from]; this.applyUp(it); this.recalc(p); this.emit({ t: 'sfx', k: 'equip' }); this.msg(`Reforged ${it.name}: ${STAT_NAME[from]} → ${STAT_NAME[to]}.`, 'good'); return true; },
   craftCost(kind, p) { const L = p.level; return kind === 'epic' ? { gold: 80 + 10 * L, dust: 6, shard: 4, ember: 1 } : kind === 'rare' ? { gold: 30 + 5 * L, scrap: 6, dust: 4, shard: 2 } : { gold: 5, scrap: 3 }; },
   craft(p, kind, slot, role) { const c = this.craftCost(kind, p); if (kind === 'potion') { if (!this.pay(p, c)) return null; this.addItem(p, { cons: 'potion', n: 2 }); this.msg('You brew 2 Healing Draughts.', 'good'); return true; }
-    if (!p.bags.includes(null)) { this.msg('Your bags are full.', 'bad'); return null; } if (!CLASS_SLOTS[p.cls].includes(slot) || !CLASSES[p.cls].roles.includes(role)) return null; if (!this.pay(p, c)) return null;
+    if (!this.hasRoom(p, { slot: 'x', rarity: 2 })) { this.msg('Your gear bag is full.', 'bad'); return null; } if (!CLASS_SLOTS[p.cls].includes(slot) || !CLASSES[p.cls].roles.includes(role)) return null; if (!this.pay(p, c)) return null;
     const it = this.makeItem(slot, p.level + (kind === 'epic' ? 3 : 1), kind === 'epic' ? 4 : 3, role); it.from = 'Forged'; this.addItem(p, it); this.emit({ t: 'sfx', k: 'level' }); this.msg(`You forge: ${it.name}`, 'loot' + it.rarity); return it; },
   // ---------- the living world: rare monsters, world bosses and timed zone events
   killMats(e, p) { let m = null; const d = this.s.diff || 0, Z = ZONES[this.s.zoneId];
@@ -962,7 +971,7 @@ const Sim = {
   load(json) {
     const d = JSON.parse(json), zl = ZONES[d.p.zone] ? d.p.zone : 'thornvale'; this.newWorld(zl, { party: !!(ZONES[zl].dungeon && d.p.party), diff: d.p.diff || 0, key: d.p.key || 0 }); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.autoRetaliate === undefined) p.autoRetaliate = true; if (p.autoLoot === undefined) p.autoLoot = true; p.waystones = p.waystones || { brightwater: true }; p.buffs = p.buffs.filter(b => b.k !== 'mounted'); if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
     if (p.mats) for (const k in p.mats) if (typeof p.mats[k] !== 'number' || !(p.mats[k] >= 0)) delete p.mats[k];
-    p.zone = this.s.zoneId; this.s.player = p; this.recalc(p); if (!Zone.walk(this.s.zone, p.x, p.y)) [p.x, p.y] = this.townSpawn(); this.spawnParty(p); return p;
+    p.zone = this.s.zoneId; this.s.player = p; this.splitBags(p); this.recalc(p); if (!Zone.walk(this.s.zone, p.x, p.y)) [p.x, p.y] = this.townSpawn(); this.spawnParty(p); return p;
   },
 };
 const U3 = { clamp: (v, a, b) => Math.max(a, Math.min(b, v)) };

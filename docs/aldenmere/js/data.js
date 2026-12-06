@@ -305,7 +305,11 @@ Object.assign(QUESTS, {
     text: 'The dragon Cindermaw feeds the Rift with fire. While it lives, Emberreach burns. Climb Cinder Peak and kill it.', done: 'The dragon is dead. Emberreach is free. You are a legend now, warrior.' },
 });
 
-// bigger bags, sold by every merchant: each one adds 4 slots
+// three bags of 32 slots, one array: gear, consumables (food, potions, elixirs), junk (grey items and vendor trash)
+const BAG_N = 32;
+const BAG_KINDS = [{ k: 'gear', name: 'Gear', icon: '⚔️' }, { k: 'cons', name: 'Consumables', icon: '🧪' }, { k: 'junk', name: 'Junk', icon: '🗑️' }];
+const bagOf = it => it.cons ? 1 : it.junk || (it.slot && it.rarity === 0) ? 2 : 0;
+// bigger bags, sold by every merchant: each one adds 4 slots (no longer sold: every hero now carries three full bags)
 const BAG_UPGRADES = [
   { name: 'Linen Pouch', slots: 20, price: 40 }, { name: 'Traveler\'s Pack', slots: 24, price: 150 },
   { name: 'Frontier Rucksack', slots: 28, price: 400 }, { name: 'Skarnhide Haversack', slots: 32, price: 900 },

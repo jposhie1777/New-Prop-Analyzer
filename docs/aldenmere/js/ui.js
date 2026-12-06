@@ -227,6 +227,12 @@ const UI = {
   talIco(t, cls = '') { return this.ico(t.ability || t.id, t.icon, cls); },
   buffIco(k) { return ICON_FOR_BUFF[k] ? this.ico(ICON_FOR_BUFF[k], BUFFS[k].icon) : BUFFS[k].icon; },
   setBadge(p, it) { const n = Sim.setsOf(p, it); if (!n.length || Object.values(p.gear).includes(it)) return ''; return `<i class="gtag" title="${esc(n.join(', '))}">${n.length > 1 ? '🔖' + n.length : esc(n[0].slice(0, 2))}</i>`; },
+  // the three bags as tabs: Gear, Consumables, Junk (the cells keep their index in p.bags)
+  bagTab: 0,
+  bagTabs(p, attr) { const t = this.bagTab, n = b => p.bags.slice(b * BAG_N, (b + 1) * BAG_N).filter(Boolean).length;
+    return `<div class="btabs">${BAG_KINDS.map((B, b) => `<button class="btab${b === t ? ' on' : ''}" data-bt="${b}">${B.icon} ${B.name} <small>${n(b)}/${BAG_N}</small></button>`).join('')}</div>
+      <div class="bags">${p.bags.slice(t * BAG_N, (t + 1) * BAG_N).map((it, i) => this.cell(p, it, `${attr}="${t * BAG_N + i}"`)).join('')}</div>`; },
+  wireBagTabs(w, redo) { w.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { this.bagTab = +b.dataset.bt; const pn = w.querySelector('.panel'), y = pn ? pn.scrollTop : 0; redo(); const nw = this.cur && this.cur.querySelector('.panel'); if (nw) nw.scrollTop = y; }); },
   cell(p, it, attr) { return `<button class="bag" ${attr} style="border-color:${it ? this.itemColor(it) : 'rgba(255,255,255,.1)'}">${it ? this.itemIcon(it) : ''}${it && it.role ? `<i class="rb">${ROLE[it.role].icon}</i>` : ''}${it && Sim.isUpgrade(p, it) ? '<i class="up">▲</i>' : ''}${it ? this.setBadge(p, it) : ''}${it && it.n > 1 ? `<b class="cnt">${it.n}</b>` : ''}</button>`; },
   itemName(it) { if (!it) return ''; if (it.cons) return CONSUMABLES[it.cons].name; return it.name; },
   itemColor(it) { return it && it.rarity !== undefined ? RARITY[it.rarity].color : it && it.junk ? '#9d9d9d' : '#fff'; },
@@ -253,7 +259,7 @@ const UI = {
       <div class="stats"><span class="sh">${esc(Sim.specName(p, p.spec))}</span><span>❤️ Health <b>${p.hpMax}</b></span>${p.cls === 'warrior' ? `<span>💪 Strength <b>${st.str}</b></span>` : ''}<span>🛡️ Stamina <b>${st.sta}</b></span>${p.cls !== 'mage' && p.cls !== 'cleric' ? `<span>🦊 Agility <b>${st.agi}</b></span>` : `<span>🧠 Intellect <b>${st.int}</b></span><span>💧 Spirit <b>${st.spirit || 0}</b></span>`}<span>⛓️ Armor <b>${st.armor}</b></span>
         <span class="sh">⚔️ Damage</span>${p.sp ? `<span>Spell power <b>${Math.round(p.sp)}</b></span>` : `<span>Attack power <b>${Math.round(p.ap)}</b></span>`}<span>Critical strike <b>${(p.crit * 100).toFixed(1)}%</b></span><span>Hit <b>${(p.hit * 100).toFixed(0)}%</b></span><span>Haste <b>${(p.haste * 100).toFixed(0)}%</b></span>
         <span class="sh">🛡️ Defense</span><span>Dodge <b>${(p.dodge * 100).toFixed(1)}%</b></span>${p.cls === 'warrior' ? `<span>Parry <b>${(p.parry * 100).toFixed(1)}%</b></span><span>Block <b>${p.block ? (p.block * 100).toFixed(1) + '%' : 'no shield'}</b></span>` : ''}${p.block ? `<span>Block value <b>${p.blockv}</b></span>` : ''}<span>🪙 Gold <b>${p.gold}</b></span></div></div>
-      <h3 class="bagh">Bags <small class="muted">${p.bags.filter(Boolean).length}/${p.bags.length} · tap an item · 🛡️ tank · ⚔️ damage</small><button class="btn sm" data-sort>🧹 Sort</button></h3><div class="acts left"><button class="btn sm" data-armory>🗄️ Armory (${p.armory.length})</button><button class="btn sm" data-stash>🧰 Stash${Sim.inTown(p) ? '' : ' (in town)'}</button><button class="btn sm" data-forge>⚒️ Forge${Sim.inTown(p) ? '' : ' (in town)'}</button></div><div class="mats">${this.matsLine(p)}</div><div class="bags">${p.bags.map((it, i) => this.cell(p, it, `data-b="${i}"`)).join('')}</div>
+      <h3 class="bagh">Bags <small class="muted">tap an item · 🛡️ tank · ⚔️ damage</small><button class="btn sm" data-sort>🧹 Sort</button></h3><div class="acts left"><button class="btn sm" data-armory>🗄️ Armory (${p.armory.length})</button><button class="btn sm" data-stash>🧰 Stash${Sim.inTown(p) ? '' : ' (in town)'}</button><button class="btn sm" data-forge>⚒️ Forge${Sim.inTown(p) ? '' : ' (in town)'}</button></div><div class="mats">${this.matsLine(p)}</div>${this.bagTabs(p, 'data-b')}
       `, 'wide');
     // tapping an item opens a small window over everything, with its actions right there
     const pop = html => { document.querySelectorAll('.itempop-bg').forEach(e => e.remove()); const bg = document.createElement('div'); bg.className = 'itempop-bg';
@@ -273,6 +279,7 @@ const UI = {
     w.querySelector('[data-armory]').onclick = () => this.armory();
     w.querySelector('[data-stash]').onclick = () => { if (!Sim.inTown(p)) { this.log('Your stash is kept in town. Visit Brightwater or another town (or an innkeeper).', 'bad'); return; } this.stash(); };
     w.querySelector('[data-sort]').onclick = () => { Sim.sortBags(p); Snd.play('click'); Main.save(); const y = w.querySelector('.panel').scrollTop; this.character(); this.cur.querySelector('.panel').scrollTop = y; };
+    this.wireBagTabs(w, () => this.character());
     w.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const it = p.gear[b.dataset.g]; pop(it ? this.itemTip(it) + '<div class="vs muted">Equipped</div>' : '<span class="muted">Nothing equipped in this slot.</span>'); });
   },
   matsLine(p) { const m = p.mats || {}; return Object.entries(MATS).filter(([, M]) => !M.prof).map(([k, M]) => `<span title="${M.name}">${M.icon} <b>${m[k] || 0}</b></span>`).join(''); },
@@ -312,9 +319,10 @@ const UI = {
     const w = this.panel(`<h2>🧰 Stash <small class="muted">${p.stash.filter(Boolean).length}/${p.stash.length} · shared by every town</small></h2>
       <p class="muted">Tap an item to move it. Items in a saved gear set are tagged with the set's name.</p>
       <h3 class="bagh">Stash <small></small><button class="btn sm" data-ss>🧹 Sort</button></h3><div class="bags">${p.stash.map((it, i) => this.cell(p, it, `data-st="${i}"`)).join('')}</div>
-      <h3 class="bagh">Bags <small class="muted">${p.bags.filter(Boolean).length}/${p.bags.length}</small><button class="btn sm" data-sb>🧹 Sort</button><button class="btn sm" data-dump>Store all gear</button></h3><div class="bags">${p.bags.map((it, i) => this.cell(p, it, `data-bg="${i}"`)).join('')}</div>
+      <h3 class="bagh">Bags <small></small><button class="btn sm" data-sb>🧹 Sort</button><button class="btn sm" data-dump>Store all gear</button></h3>${this.bagTabs(p, 'data-bg')}
       <div class="acts"><button class="btn" data-armory>🗄️ Armory</button></div>`, 'wide');
     const redo = () => { const y = w.querySelector('.panel').scrollTop; Main.save(); this.stash(); this.cur.querySelector('.panel').scrollTop = y; };
+    this.wireBagTabs(w, () => this.stash());
     const pick = (it, cmp, label, fn) => { const tip = this.popup(''); tip.innerHTML = `${this.itemTip(it, cmp)}<div class="acts"><button class="btn primary" data-mv>${label}</button></div>`; tip.querySelector('[data-mv]').onclick = () => { document.querySelectorAll('.itempop-bg').forEach(e => e.remove()); fn(); redo(); }; };
     w.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const i = +b.dataset.st, it = p.stash[i]; if (it) pick(it, it.slot ? p.gear[it.slot] : null, '🎒 Take to bags', () => Sim.fromStash(p, i)); });
     w.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { const i = +b.dataset.bg, it = p.bags[i]; if (it) pick(it, it.slot ? p.gear[it.slot] : null, '🧰 Put in stash', () => Sim.toStash(p, i)); });
@@ -347,14 +355,15 @@ const UI = {
     const vk = Object.keys(NPCS).find(k => NPCS[k].role === 'vendor' && zoneOf(NPCS[k]) === Sim.s.zoneId), bag = Sim.nextBag(p);
     const w = this.panel(`<h2>💰 ${esc(vk ? NPCS[vk].name.split(' ').pop() : 'Merchant')}'s Wares <small class="muted">🪙 ${p.gold}</small></h2>
       <div class="opts">${Object.entries(CONSUMABLES).map(([k, C]) => `<button class="opt vbuy" data-buy="${k}"><span class="vic">${this.ico(k, C.icon)}</span><span>${C.name} <small>${C.desc}</small></span><b class="price">${C.price}g</b></button>`).join('')}
-      ${bag ? `<button class="opt vbuy" data-bag><span class="vic">${this.ico('bag', '🎒')}</span><span>${esc(bag.name)} <small>Bigger bags: ${p.bags.length} → ${bag.slots} slots</small></span><b class="price">${bag.price}g</b></button>` : `<div class="opt vbuy"><span class="vic">${this.ico('bag', '🎒')}</span><span>Your bags are as big as they get <small>${p.bags.length} slots</small></span></div>`}</div>
-      <h3>Sell <small class="muted">tap an item to sell it · ▲ upgrade</small></h3><div class="bags">${p.bags.map((it, i) => this.cell(p, it, `data-s="${i}"`)).join('')}</div>
+      ${bag ? `<button class="opt vbuy" data-bag><span class="vic">${this.ico('bag', '🎒')}</span><span>${esc(bag.name)} <small>Bigger bags: ${p.bags.length} → ${bag.slots} slots</small></span><b class="price">${bag.price}g</b></button>` : `<div class="opt vbuy"><span class="vic">${this.ico('bag', '🎒')}</span><span>Three bags: Gear, Consumables and Junk <small>${BAG_N} slots each · junk sorts itself into the Junk bag</small></span></div>`}</div>
+      <h3>Sell <small class="muted">tap an item to sell it · ▲ upgrade</small></h3>${this.bagTabs(p, 'data-s')}
       <div class="acts"><button class="btn" data-junk>Sell all junk</button></div>`, 'wide');
     w.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { if (Sim.buy(b.dataset.buy)) { Snd.play('coin'); this.vendor(); } });
     const bb = w.querySelector('[data-bag]'); if (bb) bb.onclick = () => { if (Sim.buyBag()) { Snd.play('coin'); Main.save(); this.vendor(); } };
     w.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const i = +b.dataset.s, it = p.bags[i]; if (!it) return; const tip = this.popup('');
       tip.innerHTML = `${this.itemTip(it, it.slot ? p.gear[it.slot] : null)}<div class="acts"><button class="btn primary" data-sell>Sell</button></div>`; tip.querySelector('[data-sell]').onclick = () => { const sets = Sim.setsOf(p, it); if (sets.length && !confirm(`${it.name} is part of your gear set ${sets.join(', ')}. Sell it anyway?`)) return; const v = Sim.sell(i); this.log(`Sold for ${v} gold.`, 'info'); this.vendor(); }; });
     w.querySelector('[data-junk]').onclick = () => { const v = Sim.sellJunk(); this.log(v ? `Sold junk for ${v} gold.` : 'No junk to sell.', 'info'); this.vendor(); };
+    this.wireBagTabs(w, () => this.vendor());
   },
   trainer() {
     const p = Sim.player();
@@ -442,12 +451,13 @@ const UI = {
         <button data-pm="tal"><span>🌟</span><b>Talents</b><small>${pts > 0 ? `<em class="new">${pts} point${pts > 1 ? 's' : ''} to spend</em>` : 'Trees and setups'}</small></button>
         <button data-pm="char"><span>🎒</span><b>Character & Bags</b><small>Gear and stats</small></button>
         <button data-pm="quests"><span>📜</span><b>Quest Log</b><small>${act} active</small></button>
-        <button data-pm="map"><span>🗺️</span><b>World Map</b><small>Regions and quest areas</small></button>
+        <button data-pm="map"><span>🗺️</span><b>Zone Map</b><small>Regions and quest areas</small></button>
         <button data-pm="dng"><span>🏰</span><b>Dungeons</b><small>${ZONES[Sim.s.zoneId].dungeon ? 'Leave · guide' : 'Guide · queue for a group'}</small></button>
+        <button data-pm="realm"><span>🌍</span><b>World Map</b><small>Fast travel between lands</small></button>
         <button data-pm="prof"><span>⚒️</span><b>Professions</b><small>Gather, craft, enchant, brew</small></button>
         <button data-pm="menu"><span>⚙️</span><b>Settings</b><small>Sound, saving, help</small></button>
       </div>`, 'pm');
-    const go = { prof: () => this.profs(), dng: () => this.dungeonGuide(), tal: () => this.talents(), char: () => this.character(), quests: () => this.questLog(), map: () => this.worldMap(), menu: () => Main.menu() };
+    const go = { prof: () => this.profs(), dng: () => this.dungeonGuide(), tal: () => this.talents(), char: () => this.character(), quests: () => this.questLog(), map: () => this.worldMap(), realm: () => this.realm(), menu: () => Main.menu() };
     w.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => go[b.dataset.pm]());
   },
   talents(tab) {
@@ -488,7 +498,7 @@ const UI = {
     const p = Sim.player(), z = Sim.s.zone, S = 4, act = this.activeQuests(p); if (focus) this.focus = focus;
     const fk = act.includes(this.focus) ? this.focus : null;
     const zAreas = Object.entries(AREAS).filter(([k, a]) => zoneOf(a) === Sim.s.zoneId);
-    const w = this.panel(`<h2>🗺️ ${ZONES[Sim.s.zoneId].name} <small class="muted">levels ${ZONES[Sim.s.zoneId].levels}</small><button class="btn sm" data-ways>🗿 Waystones</button></h2><canvas id="wmap" width="${z.W * S}" height="${z.H * S}"></canvas>
+    const w = this.panel(`<h2>🗺️ ${ZONES[Sim.s.zoneId].name} <small class="muted">levels ${ZONES[Sim.s.zoneId].levels}</small><button class="btn sm" data-ways>🗿 Waystones</button><button class="btn sm" data-realm>🌍 World</button></h2><canvas id="wmap" width="${z.W * S}" height="${z.H * S}"></canvas>
       <div class="mq">${act.length ? act.map((k, i) => { const g = this.questGoal(k), st = p.quests[k]; return `<button class="mqb${k === fk ? ' on' : ''}" data-f="${k}"><i class="qn">${i + 1}</i><span><b>${esc(QUESTS[k].name)} ${this.qTag(k)}</b><small>${st.state === 'ready' ? `✅ Hand in to ${esc(NPCS[QUESTS[k].turnin].name)}` : esc(this.objText(QUESTS[k], st))}${g ? ` · 📍 ${esc(g.name)}` : ''}</small></span></button>`; }).join('') : '<p class="muted">No active quests. Villagers marked <b style="color:#ffd23a">!</b> have work for you.</p>'}</div>
       <h3>Key</h3><div class="key">
         <span><i class="sw you"></i>You</span><span><i class="sym">!</i>Quest available</span><span><i class="sym">?</i>Quest ready to hand in</span><span><i class="sw qa"></i>Quest area (numbered)</span>
@@ -496,7 +506,7 @@ const UI = {
         <span><i class="sw water"></i>Water</span><span><i class="sw mtn"></i>Mountains</span><span><i class="sw dirt"></i>Bare ground</span><span><i class="sw mob"></i>Monster nearby</span><span><i class="sw dng"></i>Dungeon entrance</span><span><i class="sw way"></i>Waystone</span></div>
       <h3>Regions</h3><div class="regions">${zAreas.map(([k, a]) => { const lv = this.areaLevels(a); return `<span><b>${esc(a.name)}</b><em style="color:${a.safe ? '#9cff9c' : lv ? R2.conColor(lv[1] - p.level) : '#bbb'}">${a.safe ? 'Safe' : lv ? `Lv ${lv[0] === lv[1] ? lv[0] : lv[0] + '–' + lv[1]}${a.boss ? ' + elite' : ''}` : 'No monsters'}</em></span>`; }).join('')}</div>
       <p class="muted lvkey">Level colours compare to your level ${p.level}: <b style="color:#a0a0a0">trivial</b> · <b style="color:#42d442">easy</b> · <b style="color:#ffe14a">even</b> · <b style="color:#ff8c2a">hard</b> · <b style="color:#ff3b3b">deadly</b></p>`, 'wide map');
-    w.querySelector('[data-ways]').onclick = () => this.waystones();
+    w.querySelector('[data-ways]').onclick = () => this.waystones(); w.querySelector('[data-realm]').onclick = () => this.realm();
     const c = w.querySelector('#wmap'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(this.miniBase, 0, 0, c.width, c.height);
     const label = (t, px, py, size = 22, col = '#fff3d0') => { x.font = `800 ${size}px Inter, sans-serif`; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.75)'; x.fillStyle = col; x.strokeText(t, px, py); x.fillText(t, px, py); };
     // quest areas: a gold circle and a number, brightest for the one you picked
