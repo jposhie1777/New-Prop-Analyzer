@@ -84,9 +84,11 @@ const Sim = {
     if (!p.party || !ZONES[this.s.zoneId].dungeon) return;
     const offs = [[-1.4, 1.2], [1.4, 1.2], [-2.2, 2.4], [2.2, 2.4], [0, 2.6], [-3, 1], [3, 1], [-1.2, 3.6], [1.2, 3.6]];
     const Zp = ZONES[this.s.zoneId], dk = (1 + 0.25 * (this.s.diff || 0)) * (Zp.mythicDg ? 1.4 * Math.pow(1.06, this.s.key || 0) : 1) * (Zp.raid ? 1.6 : 1);
+    // their damage keeps pace with the monsters' health on harder difficulties (health and healing scale more gently)
+    const dd = 1.35 * [1, 1.55, 2.2][this.s.diff || 0] * (Zp.mythicDg ? 1.4 * Math.pow(1.06, this.s.key || 0) : 1) * (Zp.raid ? 1.6 : 1);
     p.party.forEach((m, i) => { const K = ALLY_KIT[m.kit], lv = p.level, hpMax = Math.round((K.hp0 + K.hpL * lv) * dk);
       this.s.ents.push({ id: NEXT_ID++, kind: 'ally', kit: m.kit, role: K.role, name: m.name, level: lv, x: p.x + offs[i][0], y: p.y + offs[i][1], slot: offs[i], hp: hpMax, hpMax, buffs: [], facing: 1,
-        dmg: K.dmg0 ? (K.dmg0 + K.dmgL * lv) * dk : 0, heal: K.heal0 ? (K.heal0 + K.healL * lv) * dk : 0, swing: K.swing || 2, swingT: 0, castT: 0, tauntCd: 0, ranged: !!K.ranged, target: null, dead: false }); });
+        dmg: K.dmg0 ? (K.dmg0 + K.dmgL * lv) * dd : 0, heal: K.heal0 ? (K.heal0 + K.healL * lv) * dk : 0, swing: K.swing || 2, swingT: 0, castT: 0, tauntCd: 0, ranged: !!K.ranged, target: null, dead: false }); });
   },
   // a companion's turn: tanks protect, healers heal, damage dealers assist and never pull
   updateAlly(a, dt) {
@@ -163,8 +165,8 @@ const Sim = {
   // ---------- talents and the two saved setups (talents, action bar and gear for each)
   ensureSpecs(p) {
     if (!p.specs) { p.specs = [{ name: 'Setup 1', pts: {}, bar: p.bar || ['strike', 'charge', null, null, null, 'potion'], gear: {} }, { name: 'Setup 2', pts: {}, bar: [...(p.bar || ['strike', 'charge', null, null, null, 'potion'])], gear: {} }]; p.spec = 0; }
-    // bars hold 18 slots, three rows of 6; older 10-slot bars (5 per row) gain an empty slot at the end of each row, so every skill stays where it was on screen
-    const widen = b => { while (b.length < 10) b.push(null); if (b.length === 10) { b.splice(5, 0, null); b.push(null); } while (b.length < 18) b.push(null); };
+    // bars hold 21 slots, three rows of 7; older bars (5 or 6 per row) gain empty slots at the end of each row, so every skill stays where it was on screen
+    const widen = b => { while (b.length < 10) b.push(null); if (b.length === 10) { b.splice(5, 0, null); b.push(null); } while (b.length < 18) b.push(null); if (b.length === 18) { b.splice(6, 0, null); b.splice(13, 0, null); b.push(null); } while (b.length < 21) b.push(null); };
     for (const sp of p.specs) widen(sp.bar);
     // each setup keeps several named battle bars ("sets"); sp.bar always points at the active one
     for (const sp of p.specs) { if (!sp.sets) { sp.sets = [{ name: 'Main', bar: sp.bar }]; sp.setIdx = 0; } sp.setIdx = Math.min(sp.setIdx || 0, sp.sets.length - 1); for (const st of sp.sets) widen(st.bar); sp.bar = sp.sets[sp.setIdx].bar; }
