@@ -4,14 +4,31 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../lib/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from '../lib/utils/BufferGeometryUtils.js';
-import { installAtmos, patchMat } from './atmos.js?v=1796551133';
+import { installAtmos, patchMat } from './atmos.js?v=1796563391';
 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
 const MODELS_DIR = 'models/';
+const HERO_S = 2.0; // the detailed hero is built one unit tall; this sets its in-game height
 const rngFrom = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
+// ---------- the detailed hero's look per class (free outfits: ranger and peasant, told apart by colour and what they hold) ----------
+const HERO = {
+  warrior: { sex: 'Male', outfit: 'Ranger', hide: ['Head_Hood'], hair: ['Hair_Buzzed', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0x6a4a30,
+    tint: { Body: 0x9aa6b8, Legs: 0x7a6a5a, Arms: 0xa8b0bc, Pauldron: 0xd8dee6, Feet: 0x6a5444 },
+    hold: [{ bone: 'hand_r', file: 'Sword_Bronze', h: 1.0, rot: [0, 0, -Math.PI / 2] }, { bone: 'hand_l', file: 'Shield_Wooden', h: 0.72, rot: [Math.PI / 2, 0, 0] }] },
+  ranger: { sex: 'Female', outfit: 'Ranger', hair: ['Hair_Long', 'Eyebrows_Female'], hairCol: 0x7a4422, hold: [{ bone: 'hand_l', bow: true, rot: [0, 0, 0] }] },
+  mage: { sex: 'Female', outfit: 'Peasant', hair: ['Hair_Buns', 'Eyebrows_Female'], hairCol: 0xe8dcc0, tint: { Body: 0x6a5fd0, Legs: 0x4a4098, Arms: 0x7a70e0, Feet: 0x3a2e28 },
+    hold: [{ bone: 'hand_l', file: 'Book_7', h: 0.32 }, { bone: 'hand_r', bow: false, orb: 0.09, glow: 0x66aaff, file: null }] },
+  cleric: { sex: 'Male', outfit: 'Peasant', hair: ['Hair_SimpleParted', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0xd0c8b8, tint: { Body: 0xf4ecd8, Legs: 0xd8ccb0, Arms: 0xf4ecd8, Feet: 0x6a5038 },
+    hold: [{ bone: 'hand_l', file: 'Book_5', h: 0.3 }, { bone: 'hand_r', orb: 0.08, glow: 0xffcc55, file: null }] },
+};
+const HERO_A = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', crun: 'Sprint_Loop', hit: 'Hit_Chest', death: 'Death01', loot: 'PickUp_Table' };
 // ---------- which model plays which character ----------
 const CHAR = {
+  hero_warrior: { file: 'hero_warrior', hero: 1, s: HERO_S, a: { ...HERO_A, cidle: 'Sword_Idle', atk: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] } },
+  hero_ranger: { file: 'hero_ranger', hero: 1, s: HERO_S, a: { ...HERO_A, atk: ['Spell_Simple_Shoot'] } },
+  hero_mage: { file: 'hero_mage', hero: 1, s: HERO_S, a: { ...HERO_A, atk: ['Spell_Simple_Shoot'] } },
+  hero_cleric: { file: 'hero_cleric', hero: 1, s: HERO_S, a: { ...HERO_A, atk: ['Spell_Simple_Shoot'] } },
   warrior: { file: 'warrior', s: 0.6, a: { idle: 'Idle', cidle: 'Idle_Weapon', walk: 'Walk', run: 'Run', crun: 'Run_Weapon', atk: ['Sword_Attack', 'Sword_Attack2'], hit: 'RecieveHit', death: 'Death', loot: 'PickUp' } },
   wizard: { file: 'wizard', s: 0.6, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Spell1', 'Staff_Attack'], hit: 'RecieveHit', death: 'Death' } },
   cleric: { file: 'cleric', s: 0.6, a: { idle: 'Idle', walk: 'Walk', run: 'Run', atk: ['Spell1'], hit: 'RecieveHit', death: 'Death' } },
@@ -72,7 +89,7 @@ function addNoise(m, scale, amt) { return patchMat(m, { noise: [scale, amt] }); 
 
 const R3 = {
   cam: { x: 0, y: 0 }, zoom: +store.get('aldenmere-zoom3d', 0.68), ring: null, yaw: +store.get('aldenmere-yaw', 0.35), pitch: 0.66,
-  views: new Map(), floats: [], fx: [], hq: store.get('aldenmere-hq', '1') === '1', townHD: store.get('aldenmere-town', '1') === '1',
+  views: new Map(), floats: [], fx: [], hq: store.get('aldenmere-hq', '1') === '1', townHD: store.get('aldenmere-town', '1') === '1', heroHD: store.get('aldenmere-hero', '1') === '1',
 
   async init(cv) {
     this.cv = cv;
@@ -108,6 +125,7 @@ const R3 = {
       got[f] = x.loaded; tot[f] = x.total || 6e5; const a = Object.values(got).reduce((s, v) => s + v, 0), b = files.reduce((s, k) => s + (tot[k] || 6e5), 0);
       ld.querySelector('i').style.width = Math.min(100, a / b * 100) + '%'; ld.querySelector('small').textContent = `Loading the valley… ${(a / 1e6).toFixed(1)} / ${(b / 1e6).toFixed(1)} MB`;
     }, rej))));
+    { const pc = Sim.player(), w = []; if (this.heroHD && pc && HERO[pc.cls]) w.push(this.loadModel('hero_' + pc.cls)); if (this.townHD && Sim.s.zoneId === 'thornvale') w.push(this.natureKit()); await Promise.all(w); }
     this.assets = {}; for (const c of this.gl.assets.scene.children) this.assets[c.name] = c;
     this.allMats = new Set();
     const swap = new Map();
@@ -138,7 +156,8 @@ const R3 = {
     return [...new Set([...keys].map(k => CHAR[k].file))];
   },
   loadModel(f) {
-    if (this.gl[f] || this.loading[f]) return this.loading[f]; this.loading[f] = new Promise(res => this.loader.load(`${MODELS_DIR}${f}.glb?v=5`, g => { this.gl[f] = g; res(); }, undefined, () => res()));
+    if (this.gl[f] || this.loading[f]) return this.loading[f];
+    if (f.startsWith('hero_')) return this.loading[f] = this.loadHero(f); this.loading[f] = new Promise(res => this.loader.load(`${MODELS_DIR}${f}.glb?v=5`, g => { this.gl[f] = g; res(); }, undefined, () => res()));
     return this.loading[f];
   },
   look() { return ZONES[Sim.s.zoneId].look; },
@@ -157,7 +176,7 @@ const R3 = {
     this.scene.remove(this.world); this.world.traverse(o => { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); });
     this.world = new THREE.Group(); this.scene.add(this.world);
     const ld = document.createElement('div'); ld.className = 'load3d'; ld.innerHTML = `<b>${ZONES[Sim.s.zoneId].name}</b><div class="lbar"><i style="width:30%"></i></div><small>The caravan rolls on…</small>`; this.cv.parentElement.appendChild(ld);
-    await Promise.all(this.filesForZone().map(f => this.loadModel(f)));
+    await Promise.all(this.filesForZone().map(f => this.loadModel(f))); if (this.townHD && Sim.s.zoneId === 'thornvale') await this.natureKit();
     ld.querySelector('i').style.width = '100%'; this.buildWorld(); this.cam.x = Sim.player().x; this.cam.y = Sim.player().y; this.camD = 0;
     ld.classList.add('done'); setTimeout(() => ld.remove(), 700);
   },
@@ -170,7 +189,7 @@ const R3 = {
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
   },
   // Brightwater's look: the detailed village kit, or the original lighter buildings
-  setTownLook(on) { this.townHD = on; store.set('aldenmere-town', on ? '1' : '0'); this.onZone(); },
+  setTownLook(on) { this.townHD = on; store.set('aldenmere-town', on ? '1' : '0'); if (on) this.natureKit().then(() => this.onZone()); else this.onZone(); },
   setQuality(hq) { this.hq = hq; store.set('aldenmere-hq', hq ? '1' : '0'); this.applyQuality(); this.resize(); this.setupPost(); },
   resize() {
     const rc = this.cv.getBoundingClientRect(); this.w = rc.width; this.h = rc.height;
@@ -238,7 +257,7 @@ const R3 = {
     return { oak: oak(), pine: pine(), dead: dead(), tuft: tuft(), rocks: [rock(1), rock(2.3), rock(4.1)] };
   },
   buildScenery() {
-    const z = Sim.s.zone, G = this.treeGeos(), rnd = rngFrom(99), CH = 16;
+    const z = Sim.s.zone, G = this.treeGeos(), rnd = rngFrom(99), CH = 16, hd = this.townHD && Sim.s.zoneId === 'thornvale' && this.nat && this.nat.oak0 && this.nat.pine0 && this.nat.rock0 ? this.nat : null, white = new THREE.Color(1, 1, 1);
     const mat = patchMat(new THREE.MeshLambertMaterial({ vertexColors: true }), { noise: NOISE.scenery });
     const treeMat = patchMat(new THREE.MeshLambertMaterial({ vertexColors: true }), { noise: NOISE.scenery, sway: 0.006 }), tuftMat = patchMat(new THREE.MeshLambertMaterial({ vertexColors: true }), { noise: NOISE.scenery, sway: 0.6 });
     const matOf = k => k === 'tuft' ? tuftMat : k === 'oak' || k === 'pine' || k === 'dead' ? treeMat : mat;
@@ -260,13 +279,16 @@ const R3 = {
         const s = 1.2 + Math.min(d, 7) * 0.75 + rnd() * 0.8; const snow = this.look().snow && y < 12 && rnd() < 0.8 && d > 1;
         put('rock' + (i % 3), x + 0.5 + (rnd() - 0.5) * 0.6, y + 0.5 + (rnd() - 0.5) * 0.6, s, s * (0.9 + rnd() * 0.7), rnd() * 6.28, snow ? snowCol() : stoneCol(), d < 3);
       } else if (o === OB.ROCK) put('rock' + (i % 3), x + 0.5, y + 0.6, 0.45 + rnd() * 0.25, 0.4 + rnd() * 0.2, rnd() * 6.28, stoneCol());
-      else if (!this.look().cave && o === OB.NONE && !z.road[i] && (z.terr[i] === 'grass' || (z.terr[i] === 'dirt' && rnd() < 0.3))) { for (let k = 0; k < 2; k++) if (rnd() < 0.4) put('tuft', x + rnd(), y + rnd(), 0.55 + rnd() * 0.35, 0.5 + rnd() * 0.4, rnd() * 6.28, new THREE.Color(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4), false); }
+      else if (!this.look().cave && o === OB.NONE && !z.road[i] && (z.terr[i] === 'grass' || (z.terr[i] === 'dirt' && rnd() < 0.3))) { for (let k = 0; k < 2; k++) if (rnd() < 0.4) put('tuft', x + rnd(), y + rnd(), 0.55 + rnd() * 0.35, 0.5 + rnd() * 0.4, rnd() * 6.28, new THREE.Color(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4), false);
+        if (hd && rnd() < 0.05 && Math.hypot(x - AREAS.town.x, y - AREAS.town.y) > 15) { const r = rnd(), k = r < 0.3 ? 'fern' : r < 0.5 ? 'bush' : r < 0.7 ? 'fl0' : r < 0.85 ? 'fl1' : 'plant', sc = 0.8 + rnd() * 0.5; put(k, x + rnd(), y + rnd(), sc, sc, rnd() * 6.28, white, false); } }
       else if (o === OB.TREE) {
         const t = z.terr[i], r = rnd(); const kind = t === 'dead' || t === 'ash' || t === 'rift' ? (r < 0.75 ? 'dead' : 'pine') : t === 'dirt' ? (r < 0.55 ? 'pine' : 'oak') : (r < 0.55 ? 'oak' : 'pine');
+        // detailed trees are bigger, so deep forest keeps only some of them (the tiles still block the way)
+        if (hd) { let inner = true; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (z.obs[i + dx + dy * z.W] !== OB.TREE) inner = false; if (rnd() < (inner ? 0.82 : 0.3)) continue; }
         const s = 0.95 + rnd() * 0.45; let col = new THREE.Color(1, 1, 1);
         if (kind === 'oak' && rnd() < this.look().autumn) col = new THREE.Color(1.9, 1.05, 0.45); else if (kind !== 'dead') col.setScalar(0.85 + rnd() * 0.3);
         const tx = x + 0.5 + (rnd() - 0.5) * 0.35, ty = y + 0.6 + (rnd() - 0.5) * 0.3;
-        const c = put(kind, tx, ty, s, s * (0.9 + rnd() * 0.25), rnd() * 6.28, col); const it = c.items[c.items.length - 1]; it.tree = true;
+        const c = put(hd ? kind + (kind === 'dead' ? 0 : kind === 'pine' ? (rnd() < 0.3 ? 0 : 1) : (rnd() < 0.35 ? 0 : 1)) : kind, tx, ty, s, s * (0.9 + rnd() * 0.25), rnd() * 6.28, col); const it = c.items[c.items.length - 1]; it.tree = true;
       }
     }
     // a wall of peaks outside the valley so the edge of the world never shows
@@ -275,16 +297,23 @@ const R3 = {
       if (side === 0) { x = -off; y = t * z.H; } else if (side === 1) { x = z.W + off; y = t * z.H; } else if (side === 2) { x = t * z.W; y = -off; } else { x = t * z.W; y = z.H + off; }
       const s = 6 + rnd() * 6; put('rock' + (k % 3), x, y, s, s * (1 + rnd() * 0.6), rnd() * 6.28, (side === 2 && this.look().snow) ? snowCol() : stoneCol(), false);
     }
-    const geoOf = k => k === 'oak' ? G.oak : k === 'pine' ? G.pine : k === 'dead' ? G.dead : k === 'tuft' ? G.tuft : G.rocks[+k.slice(4)];
+    if (hd) for (const c of chunks.values()) if (c.kind.startsWith('rock')) for (const it of c.items) if (it.color.r < 1.2) it.color.lerp(white, 0.5);
+    const geoOf = k => hd && hd[k] ? hd[k].geo : k === 'oak' ? G.oak : k === 'pine' ? G.pine : k === 'dead' ? G.dead : k === 'tuft' ? G.tuft : G.rocks[+k.slice(4)];
     const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
     this.ghostMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false });
     for (const c of chunks.values()) {
-      const mesh = new THREE.InstancedMesh(geoOf(c.kind), matOf(c.kind), c.items.length); mesh.castShadow = c.shadow; mesh.receiveShadow = true;
+      const mesh = new THREE.InstancedMesh(geoOf(c.kind), hd && hd[c.kind] ? hd[c.kind].mats : matOf(c.kind), c.items.length); mesh.castShadow = c.shadow; mesh.receiveShadow = true;
       c.items.forEach((it, i) => {
         m4.compose(pos.set(it.x, 0, it.y), qt.setFromAxisAngle(up, it.rot), scl.set(it.sx, it.sy, it.sx)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, it.color);
         if (it.tree) { const tr = { mesh, i, m: m4.clone(), x: it.x, y: it.y, geo: geoOf(c.kind), col: it.color, hidden: false }; this.trees.push(tr); const key = Math.floor(it.x) + ',' + Math.floor(it.y); this.treeAt.set(key, [...(this.treeAt.get(key) || []), tr]); }
       });
       mesh.computeBoundingSphere(); this.world.add(mesh);
+      // detailed trees are too many triangles to draw twice; a low-poly stand-in (never seen) casts their shadow instead
+      if (hd && hd[c.kind] && /^(oak|pine|dead)/.test(c.kind) && c.shadow) {
+        mesh.castShadow = false; const old = c.kind.replace(/\d$/, ''), px = new THREE.InstancedMesh(geoOf(old), this.shadowProxyMat || (this.shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })), c.items.length);
+        const sm = new THREE.Matrix4(); for (let i = 0; i < c.items.length; i++) { mesh.getMatrixAt(i, m4); px.setMatrixAt(i, m4.multiply(sm.makeScale(0.95, 1.2, 0.95))); }
+        px.castShadow = true; px.receiveShadow = false; px.computeBoundingSphere(); this.world.add(px);
+      }
     }
     this.ghosts = [];
   },
@@ -402,6 +431,71 @@ const R3 = {
     for (let k = 0; k < 6; k++) { const a = rnd() * 6.28, r = 9 + rnd() * 5, x = T.x + Math.cos(a) * r, y = T.y + Math.sin(a) * r, i = Math.floor(y) * z.W + Math.floor(x); if (!z.obs[i] && !z.road[i]) put('Rock_Medium_1', x, y, { s: S * 0.35, ry: rnd() * 6 }); }
   },
 
+  // ---------- the detailed hero: Quaternius modular body + outfit + hair, Universal Animation Library moves (CC0) ----------
+  heightOf(o) { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, true); return b.max.y - b.min.y; },
+  setHeroLook(on) { this.heroHD = on; store.set('aldenmere-hero', on ? '1' : '0'); const pc = Sim.player(), drop = () => { for (const [id, v] of [...this.views]) if (v.e.kind === 'player') this.dropView(id); }; if (on && pc && HERO[pc.cls]) this.loadModel('hero_' + pc.cls).then(drop); else drop(); },
+  heroGl(n) { this.heroCache = this.heroCache || {}; return this.heroCache[n] || (this.heroCache[n] = new Promise(res => this.loader.load(`${MODELS_DIR}hero/${n}`, g => res(g), undefined, () => res(null)))); },
+  async loadHero(f) {
+    const cls = f.slice(5), spec = HERO[cls]; if (!spec) return;
+    const sex = spec.sex, files = [`Superhero_${sex}_FullBody.gltf`, `${sex}_${spec.outfit}.gltf`, ...spec.hair.map(h => h + '.gltf'), 'hero_anims.glb', ...spec.hold.filter(w => w.file).map(w => w.file + '.gltf')];
+    const got = await Promise.all(files.map(n => this.heroGl(n))); if (got.some(g => !g)) return;
+    const [baseG, outG, ...rest] = got, hairG = rest.slice(0, spec.hair.length), animG = rest[spec.hair.length], holdG = rest.slice(spec.hair.length + 1);
+    const root = new THREE.Group(), base = SkeletonUtils.clone(baseG.scene); root.add(base);
+    const bones = {}; base.traverse(b => { if (b.isBone) bones[b.name] = b; });
+    // keep only the head and neck of the bare body; the outfit covers the rest (no skin poking through)
+    let big = null; base.traverse(m => { if (m.isSkinnedMesh && (!big || m.geometry.attributes.position.count > big.geometry.attributes.position.count)) big = m; });
+    if (big) { const g = big.geometry.clone(), ji = g.attributes.skinIndex, jw = g.attributes.skinWeight, bs = big.skeleton.bones, keep = new Uint8Array(ji.count);
+      for (let i = 0; i < ji.count; i++) { let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = jw.getComponent(i, k); if (w > bw) { bw = w; best = ji.getComponent(i, k); } } keep[i] = /^(head|neck_01|neck_02)$/i.test(bs[best].name) ? 1 : 0; }
+      const idx = g.index.array, out = []; for (let i = 0; i < idx.length; i += 3) if (keep[idx[i]] && keep[idx[i + 1]] && keep[idx[i + 2]]) out.push(idx[i], idx[i + 1], idx[i + 2]); g.setIndex(out); big.geometry = g; }
+    // recolour cloth: the texture's light and dark, in the class colour (a plain multiply would leave the green ranger cloth muddy)
+    const tint = (m, col, keepHue) => { const c = m.clone(); c.color = new THREE.Color(col); if (!keepHue) { c.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nvec4 sdc = texture2D( map, vMapUv ); float lum = dot( sdc.rgb, vec3( 0.299, 0.587, 0.114 ) ); diffuseColor *= vec4( vec3( lum * 1.7 ), sdc.a );\n#endif'); }; c.customProgramCacheKey = () => 'lumtint'; } return c; };
+    // outfit and hair ride the body's own skeleton, so one animation mixer moves everything
+    const attach = (g, fn) => { const s = SkeletonUtils.clone(g.scene); s.traverse(m => { if (m.isSkinnedMesh) { m.bind(new THREE.Skeleton(m.skeleton.bones.map(b => bones[b.name] || b), m.skeleton.boneInverses), m.bindMatrix); if (fn) fn(m); } });
+      const old = []; s.traverse(b => { if (b.isBone && b.parent && !b.parent.isBone) old.push(b); }); old.forEach(b => b.parent.remove(b)); root.add(s); };
+    attach(outG, m => { if (spec.hide && spec.hide.some(h => m.name.includes(h))) m.visible = false; const nm = m.name + '|' + (m.parent ? m.parent.name : ''); if (spec.tint && !/Regular|Superhero/.test(m.material.name)) for (const [k, col] of Object.entries(spec.tint)) if (nm.includes(k)) { m.material = tint(m.material, col); break; } });
+    for (const hg of hairG) attach(hg, m => { m.material = tint(m.material, spec.hairCol, true); });
+    root.updateMatrixWorld(true);
+    // weapons in hand
+    let hi = 0;
+    for (const w of spec.hold) {
+      const bone = bones[w.bone]; if (!bone) continue; let it;
+      if (w.bow) { it = new THREE.Group(); const wood = new THREE.MeshStandardMaterial({ color: 0x6a4424, roughness: 0.8 }); const arc = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 6, 20, Math.PI * 0.9), wood); arc.rotation.z = Math.PI / 2 + Math.PI * 0.05; it.add(arc);
+        const str = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.83, 4), new THREE.MeshBasicMaterial({ color: 0xe8e0d0 })); str.position.x = -0.02; it.add(str); }
+      else if (!w.file) it = new THREE.Group();
+      else { const src = holdG[hi++]; it = SkeletonUtils.clone(src.scene); const b = new THREE.Box3().setFromObject(it, true), v = b.getSize(new THREE.Vector3()); it.scale.multiplyScalar(w.h / Math.max(v.x, v.y, v.z)); }
+      if (w.orb) { const o = new THREE.Mesh(new THREE.SphereGeometry(w.orb, 16, 12), new THREE.MeshStandardMaterial({ color: w.glow, emissive: w.glow, emissiveIntensity: 3 })); o.position.set(...(w.orbAt || [0, 0, 0])); it.add(o); }
+      it.traverse(m => { if (m.isMesh) m.castShadow = true; });
+      const holder = new THREE.Group(); holder.add(it); const ws = new THREE.Vector3(); bone.getWorldScale(ws); holder.scale.setScalar(1 / ws.x); holder.rotation.set(...(w.rot || [0, 0, 0])); bone.add(holder);
+    }
+    root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; const mm = Array.isArray(m.material) ? m.material : [m.material]; mm.forEach(x => { if (x.map) x.map.anisotropy = 4; }); } });
+    // normalise to one unit tall; CHAR.s then sets the in-game size
+    const h = this.heightOf(base) || 1.8, wrap = new THREE.Group(); root.scale.setScalar(1 / h); wrap.add(root);
+    const clips = animG.animations.map(c => { const k = c.clone(); k.tracks = k.tracks.filter(t => t.name !== 'root.position'); return k; });
+    this.gl[f] = { scene: wrap, animations: clips };
+  },
+  // ---------- detailed valley plants and rocks (Quaternius Stylized Nature, CC0): each model merged into one instanced geometry ----------
+  natureKit() {
+    if (this._natP) return this._natP;
+    const SPEC = { oak0: ['CommonTree_3', 4.9], oak1: ['CommonTree_5', 4.6], pine0: ['Pine_4', 5.0], pine1: ['Pine_5', 4.4], dead0: ['DeadTree_4', 4.0],
+      rock0: ['Rock_Medium_1', -2], rock1: ['Rock_Medium_2', -2], rock2: ['Rock_Medium_2', -2.3],
+      fern: ['Fern_1', 0.55], bush: ['Bush_Common_Flowers', 0.8], fl0: ['Flower_3_Group', 0.35], fl1: ['Flower_4_Group', 0.35], plant: ['Plant_1', 0.45] };
+    return this._natP = Promise.all(Object.entries(SPEC).map(([k, [f, size]]) => new Promise(res => this.loader.load(`${MODELS_DIR}nature/${f}.gltf`, g => {
+      g.scene.updateMatrixWorld(true); const parts = [], mats = [];
+      g.scene.traverse(o => { if (!o.isMesh) return; let geo = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const a of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(a)) geo.deleteAttribute(a);
+        if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+        parts.push(geo); mats.push(o.material); });
+      if (parts.some(g => !g.index)) for (let i = 0; i < parts.length; i++) if (parts[i].index) parts[i] = parts[i].toNonIndexed(); // keep shared vertices when every part allows it
+      let geo = mergeGeometries(parts, true); geo.computeBoundingBox(); const b = geo.boundingBox, sz = b.getSize(new THREE.Vector3());
+      // trees: to a set height; rocks (negative size): to the old rock footprint, two units across
+      const k2 = size > 0 ? size / sz.y : -size / Math.max(sz.x, sz.z); geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); geo.scale(k2, k2 * (size > 0 ? 1 : 0.8), k2);
+      if (size < 0) geo.translate(0, -0.12, 0);
+      const n = geo.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = 0.22; col[i * 3 + 1] = 0.36; col[i * 3 + 2] = 0.2; } geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const tree = /^(oak|pine|dead)/.test(k);
+      const ms = mats.map(m => { const c = m.clone(); c.envMapIntensity = 0.5; if (c.map) c.map.anisotropy = 4; if (c.alphaTest || c.transparent) { c.alphaTest = 0.45; c.transparent = false; c.side = THREE.DoubleSide; } return patchMat(c, { sway: tree ? 0.004 : k === 'fern' || k.startsWith('fl') || k === 'plant' ? 0.3 : 0 }); });
+      res([k, { geo, mats: ms }]);
+    }, undefined, () => res([k, null]))))).then(list => { const o = {}; for (const [k, v] of list) if (v) o[k] = v; this.nat = o; return o; });
+  },
+
   // ---------- animated characters ----------
   tintCache: new Map(),
   spawnUnit(modelKey, look) {
@@ -426,7 +520,7 @@ const R3 = {
     if (u.cur && u.cur !== a) a.crossFadeFrom(u.cur, fade, false);
     a.play(); u.cur = a; u.curRole = role; return a.getClip().duration / speed;
   },
-  lookOf(e) { return e.kind === 'player' ? (LOOK['player_' + e.cls] || LOOK.player) : e.kind === 'npc' ? LOOK[e.key] : e.kind === 'mob' ? LOOK[e.type] : e.kind === 'ally' ? LOOK['ally_' + e.kit] : null; },
+  lookOf(e) { return e.kind === 'player' && this.heroHD && HERO[e.cls] && (this.gl['hero_' + e.cls] || (this.loadModel('hero_' + e.cls), false)) ? { m: 'hero_' + e.cls, h: 1.95 } : e.kind === 'player' ? (LOOK['player_' + e.cls] || LOOK.player) : e.kind === 'npc' ? LOOK[e.key] : e.kind === 'mob' ? LOOK[e.type] : e.kind === 'ally' ? LOOK['ally_' + e.kit] : null; },
   viewFor(e) {
     let v = this.views.get(e.id); if (v) return v;
     if (e.kind === 'portal') { const o = this.cloneAsset(e.exit ? 'dungeon_exit' : 'cave_entrance'); o.scale.setScalar(e.exit ? 0.62 : 0.72); this.world.add(o); v = { e, node: o, portal: true, tag: this.makeTag(e) }; }
