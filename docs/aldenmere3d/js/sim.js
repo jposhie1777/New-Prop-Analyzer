@@ -888,9 +888,14 @@ const Sim = {
     if (e.rare) { p.rareT = p.rareT || {}; p.rareT[e.rare] = Date.now() + rnd(15, 25) * 60000; this.msg(`${e.name} has been slain!`, 'quest'); }
     if (e.wb) { p.wbT = p.wbT || {}; p.wbT[zid] = Date.now() + WORLD_BOSS_RESPAWN; this.msg(`${e.name} has fallen! It will return in about 30 minutes.`, 'quest'); }
     if (e.ev && this.s.ev && this.s.ev.id === e.ev) { const v = this.s.ev; v.kills++; if (v.kills >= v.n) this.finishEvent(p, true); } },
-  spotIn(areaKey, frac = 1) { const A = AREAS[areaKey]; for (let i = 0; i < 30; i++) { const [x, y] = Zone.spotIn(this.s.zone, { x: A.x, y: A.y, r: A.r * frac }, Math.random); if (Zone.walk(this.s.zone, x, y)) return [x, y]; } return [A.x, A.y]; },
+  spotIn(areaKey, frac = 1) { const A = AREAS[areaKey]; for (let i = 0; i < 30; i++) { const [x, y] = Zone.spotIn(this.s.zone, { x: A.x, y: A.y, r: A.r * frac }, Math.random); if (Zone.walk(this.s.zone, x, y)) return [x, y]; } return this.dryNear(A.x, A.y); },
+  // the nearest tile a hero can walk to (an area like Sootmere is mostly lake: never leave a monster standing in water)
+  dryNear(x, y) { const z = this.s.zone; if (Zone.walk(z, x, y)) return [x, y];
+    for (let r = 1; r < 30; r++) { let best = null, bd = 1e9; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const tx = Math.floor(x) + dx + 0.5, ty = Math.floor(y) + dy + 0.5; if (!Zone.walk(z, tx, ty)) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = [tx, ty]; } } if (best) return best; }
+    return [x, y]; },
   worldTick(p) { const s = this.s, zid = s.zoneId; if (ZONES[zid].dungeon) return; const now = Date.now(); p.rareT = p.rareT || {}; p.wbT = p.wbT || {};
     const first = !s.worldInit; s.worldInit = true;
+    if (first) for (const e of s.ents) if (e.kind === 'mob' && !Zone.walk(s.zone, e.x, e.y)) { [e.x, e.y] = this.dryNear(e.x, e.y); if (e.home) e.home = { ...e.home, x: e.x, y: e.y }; }
     for (const k in RARES) { const R = RARES[k]; if (R.zone !== zid) continue; const cur = s.ents.find(e => e.rare === k); if (cur && (cur.state !== 'dead' || cur.loot)) continue; if (now < (p.rareT[k] || 0)) continue;
       if (first ? Math.random() < 0.35 : Math.random() < 1 / 120) { if (cur) s.ents = s.ents.filter(e => e !== cur); const [x, y] = this.spotIn(R.area, 0.8); this.spawnMob(R.type, R.level, x, y, { rare: k, name: R.name });
         if (!first) { this.msg(`★ A rare monster has been spotted: ${R.name} in ${AREAS[R.area].name}.`, 'quest'); this.emit({ t: 'sfx', k: 'quest' }); } } }
