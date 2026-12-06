@@ -154,8 +154,8 @@ const Sim = {
   // ---------- talents and the two saved setups (talents, action bar and gear for each)
   ensureSpecs(p) {
     if (!p.specs) { p.specs = [{ name: 'Setup 1', pts: {}, bar: p.bar || ['strike', 'charge', null, null, null, 'potion'], gear: {} }, { name: 'Setup 2', pts: {}, bar: [...(p.bar || ['strike', 'charge', null, null, null, 'potion'])], gear: {} }]; p.spec = 0; }
-    // bars hold 12 slots, 6 per row; older 10-slot bars (5 per row) gain an empty slot at the end of each row, so every skill stays where it was on screen
-    const widen = b => { while (b.length < 10) b.push(null); if (b.length === 10) { b.splice(5, 0, null); b.push(null); } };
+    // bars hold 18 slots, three rows of 6; older 10-slot bars (5 per row) gain an empty slot at the end of each row, so every skill stays where it was on screen
+    const widen = b => { while (b.length < 10) b.push(null); if (b.length === 10) { b.splice(5, 0, null); b.push(null); } while (b.length < 18) b.push(null); };
     for (const sp of p.specs) widen(sp.bar);
     // each setup keeps several named battle bars ("sets"); sp.bar always points at the active one
     for (const sp of p.specs) { if (!sp.sets) { sp.sets = [{ name: 'Main', bar: sp.bar }]; sp.setIdx = 0; } sp.setIdx = Math.min(sp.setIdx || 0, sp.sets.length - 1); for (const st of sp.sets) widen(st.bar); sp.bar = sp.sets[sp.setIdx].bar; }

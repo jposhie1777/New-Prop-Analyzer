@@ -62,12 +62,14 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .sym { flex: none; width: 16px; text-align: center; font-style: normal; font-weight: 900; color: #ffd23a; font-size: 18px; text-shadow: 0 1px 2px #000; }
 .sidebtns { position: absolute; right: calc(var(--safe-r) + 8px); bottom: calc(var(--safe-b) + 140px); display: flex; flex-direction: column; gap: 8px; }
 .sb { width: 44px; height: 44px; border-radius: 12px; background: rgba(24,20,16,.85); border: 1px solid var(--line); font-size: 20px; }
-.abar { --abw: min(50px, calc((100vw - var(--safe-l, 0px) - var(--safe-r, 0px) - 124px) / 6)); position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 16px); display: grid; grid-template-columns: repeat(6, var(--abw)); gap: 4px; }
+body { --abw: min(50px, calc((100vw - var(--safe-l, 0px) - var(--safe-r, 0px) - 124px) / 6)); --abrows: 2; --abtop: calc(var(--safe-b) + 16px + (var(--abw) + 4px) * var(--abrows)); }
+.abar .ab.empty, .ubar .ab.empty { visibility: hidden; } .abar .ab.gone { display: none; }
+.abar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 16px); display: grid; grid-template-columns: repeat(6, var(--abw)); gap: 4px; }
 .abar .ab { width: var(--abw); height: var(--abw); font-size: calc(var(--abw) * .5); border-radius: 11px; } .abar .ab .cd, .abar .ab .ic .aic { border-radius: 9px; }
-.castbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 196px); width: 220px; height: 18px; border-radius: 9px; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.2); overflow: hidden; pointer-events: none !important; }
+.castbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--abtop) + 30px); width: 220px; height: 18px; border-radius: 9px; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.2); overflow: hidden; pointer-events: none !important; }
 .castbar i { display: block; height: 100%; background: linear-gradient(90deg, #e8b65a, #f5d48e); } .castbar span { position: absolute; inset: 0; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; text-shadow: 0 1px 2px #000; }
 .ab.armed { box-shadow: 0 0 0 3px #ffd23a, 0 0 22px rgba(255,210,60,.9); animation: arm 0.8s ease-in-out infinite alternate; } @keyframes arm { from { transform: scale(1); } to { transform: scale(1.08); } }
-.hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 128px); background: rgba(24,20,16,.92); border: 1px solid #ffd23a; color: #ffe9a8; border-radius: 12px; padding: 7px 12px; font-size: 13px; font-weight: 700; pointer-events: none !important; white-space: nowrap; }
+.hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--abtop) + 6px); background: rgba(24,20,16,.92); border: 1px solid #ffd23a; color: #ffe9a8; border-radius: 12px; padding: 7px 12px; font-size: 13px; font-weight: 700; pointer-events: none !important; white-space: nowrap; }
 .ab.lit2 { box-shadow: 0 0 0 2px #ffd76a, 0 0 16px rgba(255,215,106,.6); }
 .sb { position: relative; } .sb .dot { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: #ffd23a; box-shadow: 0 0 8px #ffd23a; }
 .specs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .spec { text-align: left; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; } .spec.on { border-color: var(--gold); background: rgba(232,182,90,.1); } .spec small { color: var(--muted); font-size: 11px; }
@@ -86,7 +88,7 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .ab.off { opacity: .45; } .ab.empty { opacity: .25; } .ab.press { transform: scale(.9); } .ab.lit { box-shadow: 0 0 0 2px #ffd76a, 0 0 18px rgba(255,215,106,.7); }
 .xp { position: absolute; left: 10px; right: 10px; bottom: calc(var(--safe-b) + 4px); height: 8px; border-radius: 5px; background: rgba(255,255,255,.1); overflow: hidden; pointer-events: none !important; } .xp i { display: block; height: 100%; background: linear-gradient(90deg, #8f6cff, #c09cff); }
 .xp span { position: absolute; inset: 0; font-size: 7px; text-align: center; line-height: 8px; font-weight: 700; }
-.log { position: absolute; left: calc(var(--safe-l) + 8px); bottom: calc(var(--safe-b) + 140px); width: min(62vw, 300px); display: flex; flex-direction: column; gap: 2px; pointer-events: none !important; }
+.log { position: absolute; left: calc(var(--safe-l) + 8px); bottom: calc(var(--abtop) + 8px); width: min(62vw, 300px); display: flex; flex-direction: column; gap: 2px; pointer-events: none !important; }
 .ln { font-size: 12px; font-weight: 600; text-shadow: 0 1px 3px #000, 0 0 2px #000; transition: opacity 1.5s; } .ln.fade { opacity: 0; }
 .ln.quest { color: #ffe27a; } .ln.good { color: #8ef58a; } .ln.bad { color: #ff8a7a; } .ln.info { color: #d8e6ff; } .ln.loot2 { color: #1eff00; } .ln.loot3 { color: #4aa3ff; }
 .banner { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -10px); font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 22px; color: #fff3d0; text-shadow: 0 2px 10px #000; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none !important; white-space: nowrap; }
@@ -217,11 +219,11 @@ textarea.code { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.35)
 <body>
 <div id="title"></div>
 <div id="game" hidden><canvas id="world"></canvas><div id="hud"></div><div id="joy" hidden><i></i></div></div>
-<script src="js/data.js?v=1796565198"></script>
-<script src="js/world.js?v=1796565198"></script>
-<script src="js/sim.js?v=1796565198"></script>
-<script src="js/render2d.js?v=1796565198"></script>
-<script src="js/ui.js?v=1796565198"></script>
-<script src="js/main.js?v=1796565198"></script>
+<script src="js/data.js?v=1796565395"></script>
+<script src="js/world.js?v=1796565395"></script>
+<script src="js/sim.js?v=1796565395"></script>
+<script src="js/render2d.js?v=1796565395"></script>
+<script src="js/ui.js?v=1796565395"></script>
+<script src="js/main.js?v=1796565395"></script>
 </body>
 </html>
