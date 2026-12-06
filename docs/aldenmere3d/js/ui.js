@@ -25,7 +25,7 @@ const UI = {
     $('#minibtn').onclick = () => this.worldMap(); $('#zin').onclick = () => R2.setZoom(R2.zoom * 1.15); $('#zout').onclick = () => R2.setZoom(R2.zoom / 1.15); $('#meframe').onclick = () => this.playerMenu();
     $('#release').onclick = () => { Sim.release(); Main.save(); };
     $('#leavebtn').onclick = () => { const e = Sim.s.ents.find(e => e.kind === 'portal' && e.exit); if (e) this.portal(e); };
-    const ab = $('#abar'); ab.innerHTML = [14, 15, 16, 17, 18, 19, 20, 7, 8, 9, 10, 11, 12, 13, 0, 1, 2, 3, 4, 5, 6].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i < 10 ? i + 1 : ''}</small></button>`).join('');
+    const ab = $('#abar'); ab.innerHTML = [16, 17, 18, 19, 20, 21, 22, 23, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i < 10 ? i + 1 : ''}</small></button>`).join('');
     const ub = $('#ubar'); ub.innerHTML = [0, 1, 2, 3, 4].map(i => `<button class="ab" data-u="${i}"><span class="ic"></span><i class="cd"></i></button>`).join('');
     ub.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().util[+b.dataset.u]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } else Main.arrange(); }));
     $('#evbar').onclick = () => { this.worldMap(); };
@@ -89,8 +89,8 @@ const UI = {
     const cb = $('#castbar'); if (p.casting) { cb.hidden = false; cb.querySelector('i').style.width = ((1 - p.casting.left / p.casting.total) * 100) + '%'; cb.querySelector('span').textContent = p.casting.name; } else cb.hidden = true;
     $('#taldot').hidden = !(Sim.talentPoints(p) - Sim.spent(p) > 0);
     // empty slots are hidden but keep their place; rows above the highest used one fold away so the bar is only as tall as needed
-    { const rows = p.bar.slice(14, 21).some(Boolean) ? 3 : p.bar.slice(7, 14).some(Boolean) ? 2 : 1;
-      if (rows !== this._abRows) { this._abRows = rows; document.body.style.setProperty('--abrows', rows); document.querySelectorAll('#abar .ab').forEach(b => b.classList.toggle('gone', +b.dataset.slot >= rows * 7)); } }
+    { const rows = p.bar.slice(16, 24).some(Boolean) ? 3 : p.bar.slice(8, 16).some(Boolean) ? 2 : 1;
+      if (rows !== this._abRows) { this._abRows = rows; document.body.style.setProperty('--abrows', rows); document.querySelectorAll('#abar .ab').forEach(b => b.classList.toggle('gone', +b.dataset.slot >= rows * 8)); } }
     this.drawMini();
     { const v = Sim.s.ev, eb = $('#evbar'); if (v) { const E = ZONE_EVENTS[v.key], left = Math.max(0, Math.ceil(v.endT - Sim.s.t)), txt = `⚔️ <b>${esc(E.name)}</b> ${v.kills}/${v.n} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; if (eb._t !== txt) { eb._t = txt; eb.innerHTML = txt; } eb.style.display = 'block'; } else if (eb.style.display !== 'none') eb.style.display = 'none'; }
     if (this._qtrackKey !== this.questKey(p)) { this._qtrackKey = this.questKey(p); this.renderTracker(p); }
