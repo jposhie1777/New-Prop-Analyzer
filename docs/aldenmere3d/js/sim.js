@@ -174,7 +174,7 @@ const Sim = {
     if (Object.values(st).every(v => v === 'on')) return true; if (p.combatT > 0) { this.msg(`Gear set ${p.armory[i].name} will not swap in combat.`, 'bad'); return true; } this.equipGearSet(p, i); return true; },
   gearSetIdx(p, id) { return id == null || !p.armory ? -1 : p.armory.findIndex(a => a.id === id); },
   nextBarSet() { const p = this.player(), sp = p.specs[p.spec]; this.barSet((sp.setIdx + 1) % sp.sets.length); this.msg(`Action bar: ${sp.sets[sp.setIdx].name}`, 'info'); },
-  addBarSet(name) { const p = this.player(), sp = p.specs[p.spec]; if (sp.sets.length >= 4) return false; sp.sets.push({ name: name || `Set ${sp.sets.length + 1}`, bar: [...sp.bar] }); this.barSet(sp.sets.length - 1, true); return true; },
+  addBarSet(name, empty) { const p = this.player(), sp = p.specs[p.spec]; if (sp.sets.length >= 4) return false; sp.sets.push({ name: name || `Set ${sp.sets.length + 1}`, bar: empty ? new Array(sp.bar.length).fill(null) : [...sp.bar] }); this.barSet(sp.sets.length - 1, true); return true; },
   removeBarSet(i) { const p = this.player(), sp = p.specs[p.spec]; if (sp.sets.length <= 1) return false; sp.sets.splice(i, 1); this.barSet(Math.min(sp.setIdx >= i ? Math.max(0, sp.setIdx - 1) : sp.setIdx, sp.sets.length - 1)); return true;
   },
   tal(p, id) { return p.specs ? p.specs[p.spec].pts[id] || 0 : 0; },

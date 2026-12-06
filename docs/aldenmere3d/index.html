@@ -63,7 +63,9 @@ button { font: inherit; color: inherit; } h1, h2, h3 { margin: 0; }
 .sidebtns { position: absolute; right: calc(var(--safe-r) + 8px); bottom: calc(var(--safe-b) + 140px); display: flex; flex-direction: column; gap: 8px; }
 .sb { width: 44px; height: 44px; border-radius: 12px; background: rgba(24,20,16,.85); border: 1px solid var(--line); font-size: 20px; }
 body { --abw: min(50px, calc((100vw - var(--safe-l, 0px) - var(--safe-r, 0px) - 124px) / 6)); --abrows: 2; --abtop: calc(var(--safe-b) + 16px + (var(--abw) + 4px) * var(--abrows)); }
-.abar .ab.empty, .ubar .ab.empty { visibility: hidden; } .abar .ab.gone { display: none; }
+.abar .ab.empty, .ubar .ab.empty { visibility: hidden; }
+.ab .lbl { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 1px 1px; font-size: 8.5px; font-weight: 800; font-style: normal; line-height: 1; text-align: center; color: #fff; white-space: nowrap; overflow: hidden; letter-spacing: -.2px; text-shadow: 0 0 2px #000, 0 1px 2px #000; background: linear-gradient(transparent, rgba(0,0,0,.7)); pointer-events: none; }
+.abar .ab .ic .cnt { top: 1px; bottom: auto; right: 3px; text-shadow: 0 0 2px #000; } .abar .ab small { top: 1px; left: 4px; right: auto; bottom: auto; text-shadow: 0 0 2px #000; } .abar .ab.gone { display: none; }
 .abar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 16px); display: grid; grid-template-columns: repeat(6, var(--abw)); gap: 4px; }
 .abar .ab { width: var(--abw); height: var(--abw); font-size: calc(var(--abw) * .5); border-radius: 11px; } .abar .ab .cd, .abar .ab .ic .aic { border-radius: 9px; }
 .castbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--abtop) + 30px); width: 220px; height: 18px; border-radius: 9px; background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.2); overflow: hidden; pointer-events: none !important; }
@@ -233,12 +235,12 @@ textarea.code { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.35)
 <body>
 <div id="title"></div>
 <div id="game" hidden><canvas id="world"></canvas><div id="hud"></div><div id="joy" hidden><i></i></div></div>
-<script src="js/data.js?v=1796565395"></script>
-<script src="js/world.js?v=1796565395"></script>
-<script src="js/sim.js?v=1796565395"></script>
+<script src="js/data.js?v=1796565792"></script>
+<script src="js/world.js?v=1796565792"></script>
+<script src="js/sim.js?v=1796565792"></script>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
-<script type="module" src="js/render3d.js?v=1796565395"></script>
-<script src="js/ui.js?v=1796565395"></script>
-<script src="js/main.js?v=1796565395"></script>
+<script type="module" src="js/render3d.js?v=1796565792"></script>
+<script src="js/ui.js?v=1796565792"></script>
+<script src="js/main.js?v=1796565792"></script>
 </body>
 </html>
