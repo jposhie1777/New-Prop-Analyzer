@@ -216,6 +216,11 @@ textarea.code { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.35)
 .qkind { font-size: 13px; padding: 7px 10px; border-radius: 10px; margin: 6px 0; }
 .qkind.dun { background: rgba(90,60,170,.25); border: 1px solid rgba(138,108,255,.5); }
 .qkind.eli { background: rgba(150,50,30,.25); border: 1px solid rgba(255,122,74,.5); }
+.pbar { position: relative; display: block; height: 6px; border-radius: 4px; background: rgba(255,255,255,.1); margin: 4px 0 2px; overflow: hidden; } .pbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg,#c9a040,#ffd76a); border-radius: 4px; } .pbar i.cap { width: 2px; background: #fff; opacity: .5; }
+.frow.prof .btn small { display: block; font-size: 10px; opacity: .85; } .fnm { flex: 1; min-width: 0; } .sock { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; margin-top: 3px; } .sock select { max-width: 100%; font-size: 12px; }
+.keyrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; } .keylv { font-size: 20px; color: #ff8000; min-width: 40px; text-align: center; } .keyrow small { flex-basis: 100%; color: #e8c8a0; }
+.affs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; } .aff { font-size: 12px; padding: 3px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); opacity: .45; } .aff.on { opacity: 1; border-color: #ff8000; background: rgba(255,128,0,.12); } .aff small { margin-left: 4px; opacity: .7; }
+.dg.focus { box-shadow: 0 0 0 2px #ffd23a; }
 .tags3d { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .tg { position: absolute; left: 0; top: 0; text-align: center; font: 700 11px Inter, system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; will-change: transform; display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .tg .mk { font: 900 26px Georgia, serif; color: #ffd23a; line-height: 1; text-shadow: 0 0 6px #000, 0 2px 2px #3a2a00; animation: bob3d 1.6s ease-in-out infinite; }
@@ -235,12 +240,15 @@ textarea.code { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.35)
 <body>
 <div id="title"></div>
 <div id="game" hidden><canvas id="world"></canvas><div id="hud"></div><div id="joy" hidden><i></i></div></div>
-<script src="js/data.js?v=1796565792"></script>
-<script src="js/world.js?v=1796565792"></script>
-<script src="js/sim.js?v=1796565792"></script>
+<script src="js/data.js?v=1796569392"></script>
+<script src="js/data2.js?v=1796569392"></script>
+<script src="js/zones2.js?v=1796569392"></script>
+<script src="js/world.js?v=1796569392"></script>
+<script src="js/sim.js?v=1796569392"></script>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
-<script type="module" src="js/render3d.js?v=1796565792"></script>
-<script src="js/ui.js?v=1796565792"></script>
-<script src="js/main.js?v=1796565792"></script>
+<script type="module" src="js/render3d.js?v=1796569392"></script>
+<script src="js/ui.js?v=1796569392"></script>
+<script src="js/prof.js?v=1796569392"></script>
+<script src="js/main.js?v=1796569392"></script>
 </body>
 </html>

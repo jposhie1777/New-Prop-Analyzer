@@ -75,7 +75,8 @@ const CONSUMABLES = {
 };
 
 const XP_NEXT = [0, 400, 900, 1500, 2200, 3000, 3900, 4900, 6000, 7200, 9000, 9800, 10600, 11400, 12200, 13000, 13800, 14600, 15400, 16200];
-const MAX_LEVEL = 20;
+for (let L = 20; L < 50; L++) XP_NEXT[L] = 16200 + (L - 19) * 600; // levels 20-50: the three high zones
+const MAX_LEVEL = 50;
 
 // ===== The starting zone: Thornvale =====
 const NPCS = {
@@ -626,36 +627,36 @@ const DUNGEON_PLAN = {
   stronghold: { trash: ['raider', 'skullsplitter', 'shaman', 'skarnbrute'], bosses: ['grok', 'bonebreaker', 'firecaller', 'zul'], rooms: ['Back Gate', 'War Yard', 'The Pens', 'Fire Shrine', 'Armoury', 'Mess Hall', 'Bone Pit', 'Drum Hall', 'Training Pit', 'Ember Forge', 'Totem Hall', 'Zul\'s Sanctum'] },
   sanctum: { trash: ['fiend', 'voidling', 'shade', 'wailer'], bosses: ['ashra', 'pyreguard', 'soulreaver', 'warden'], rooms: ['Rift Gate', 'Hall of Embers', 'Void Gallery', 'Burning Cloister', 'Ash Library', 'Chamber of Echoes', 'Molten Stair', 'Reliquary', 'Soul Well', 'Pyre Court', 'Shattered Nave', 'Heart of the Sanctum'] },
 };
-(function genDungeons() {
-  const SZ = 110;
-  for (const id of DUNGEONS) {
-    const D = ZONES[id], P = DUNGEON_PLAN[id]; for (const k of Object.keys(AREAS)) if (AREAS[k].zone === id) delete AREAS[k];
+function genDungeons(ids) {
+  for (const id of ids) {
+    const D = ZONES[id], P = DUNGEON_PLAN[id], SZ = D.sizeHint || 110, NB = P.bosses.length, MAIN = D.mainRooms || 9, SIDE = D.sideRooms || 4; for (const k of Object.keys(AREAS)) if (AREAS[k].zone === id) delete AREAS[k];
     let rooms, links, mainCount, s, rnd; for (let attempt = 0; attempt < 40; attempt++) { // try seeds until the layout is big enough
     s = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) & 0x7fffff, 17 + attempt * 7919); rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-    rooms = [{ x: 14, y: 55, r: 5.5 }]; links = []; const ok = (x, y, r) => x > r + 4 && y > r + 4 && x < SZ - r - 4 && y < SZ - r - 4 && rooms.every(o => Math.hypot(o.x - x, o.y - y) > o.r + r + 3.5);
+    rooms = [{ x: 14, y: SZ / 2, r: 5.5 }]; links = []; const ok = (x, y, r) => x > r + 4 && y > r + 4 && x < SZ - r - 4 && y < SZ - r - 4 && rooms.every(o => Math.hypot(o.x - x, o.y - y) > o.r + r + 3.5);
     let dir = 0; // a winding main route east, with side rooms off it
-    for (let i = 1; i < 9; i++) { const prev = rooms[rooms.length - 1]; let placed = false;
-      for (let tries = 0; tries < 200 && !placed; tries++) { const a = dir + (rnd() - 0.5) * (1.6 + tries * 0.03), d = 14 + rnd() * 5, r = i === 8 ? 8.5 : 5.5 + rnd() * 2, x = prev.x + Math.cos(a) * d, y = prev.y + Math.sin(a) * d;
+    for (let i = 1; i < MAIN; i++) { const prev = rooms[rooms.length - 1]; let placed = false;
+      for (let tries = 0; tries < 200 && !placed; tries++) { const a = dir + (rnd() - 0.5) * (1.6 + tries * 0.03), d = 14 + rnd() * 5, r = i === MAIN - 1 ? 8.5 : 5.5 + rnd() * 2, x = prev.x + Math.cos(a) * d, y = prev.y + Math.sin(a) * d;
         if (ok(x, y, r)) { rooms.push({ x, y, r, main: true }); links.push([rooms.length - 2, rooms.length - 1]); dir = a * 0.5; placed = true; } }
       if (!placed) break; }
     mainCount = rooms.length;
-    for (let k = 0; k < 4; k++) { const from = 1 + Math.floor(rnd() * (mainCount - 2)), o = rooms[from];
+    for (let k = 0; k < SIDE; k++) { const from = 1 + Math.floor(rnd() * (mainCount - 2)), o = rooms[from];
       for (let tries = 0; tries < 120; tries++) { const a = (rnd() < 0.5 ? -1 : 1) * (Math.PI / 2 + (rnd() - 0.5) * 0.8), d = 14 + rnd() * 4, r = 5.5 + rnd() * 1.5, x = o.x + Math.cos(a) * d, y = o.y + Math.sin(a) * d;
         if (ok(x, y, r)) { rooms.push({ x, y, r }); links.push([from, rooms.length - 1]); break; } } }
-    if (mainCount >= 9 && rooms.length >= 12) break; }
-    const bossAt = [Math.max(2, Math.round(mainCount * 0.33)), Math.round(mainCount * 0.55), Math.round(mainCount * 0.78), mainCount - 1];
+    if (mainCount >= MAIN && rooms.length >= MAIN + 3) break; }
+    const bossAt = Array.from({ length: NB }, (_, b) => b === NB - 1 ? mainCount - 1 : Math.max(2, Math.round(mainCount * (0.33 + 0.45 * b / Math.max(1, NB - 2))))); for (let b = 1; b < NB; b++) if (bossAt[b] <= bossAt[b - 1]) bossAt[b] = bossAt[b - 1] + 1;
     const keys = rooms.map((r, i) => `${id}_r${i}`); const [lo, hi] = D.lv;
     rooms.forEach((r, i) => {
       const a = { zone: id, name: P.rooms[i % P.rooms.length], x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, r: Math.round(r.r * 10) / 10, packs: [] };
-      if (i > 0) { const bi = bossAt.indexOf(i), packs = bi >= 0 ? (bi === 3 ? 2 : 1) : 2 + (rnd() < 0.5 ? 1 : 0), depth = i / (rooms.length - 1);
+      if (i > 0) { const bi = bossAt.indexOf(i), packs = bi >= 0 ? (bi === NB - 1 ? 2 : 1) : 2 + (rnd() < 0.5 ? 1 : 0), depth = i / (rooms.length - 1);
         for (let k = 0; k < packs; k++) { const n = 2 + Math.floor(rnd() * 3), lvl = Math.round(lo + (hi - lo) * Math.min(1, depth + rnd() * 0.25)), champ = rnd() < 0.3 + depth * 0.25;
           a.packs.push({ types: Array.from({ length: champ ? Math.max(2, n - 1) : n }, () => P.trash[Math.floor(rnd() * P.trash.length)]), lvl, champ }); }
-        if (bi >= 0) { const b = P.bosses[bi]; a.boss = [b, bi === 3 ? hi : Math.round(lo + (hi - lo) * (0.35 + bi * 0.2)), a.x + 2, a.y - 1]; } }
+        if (bi >= 0) { const b = P.bosses[bi]; a.boss = [b, bi === NB - 1 ? hi : Math.round(lo + (hi - lo) * (0.35 + 0.55 * bi / Math.max(1, NB - 1))), a.x + 2, a.y - 1]; } }
       AREAS[keys[i]] = a;
     });
     D.size = SZ; D.links = links.map(([u, v]) => [keys[u], keys[v]]); D.bosses = P.bosses; D.arrive = [rooms[0].x + 1.5, rooms[0].y + 1]; D.spawn = D.arrive; D.exitAt = [rooms[0].x - 2.5, rooms[0].y - 1.5];
   }
-})();
+}
+genDungeons(DUNGEONS);
 // ===================== Difficulties, legendaries, travel =====================
 const DIFF = [
   { k: 'normal', name: 'Normal', hp: 1, dmg: 1, lv: 0, ilvl: 0, epic: [0.15, 0.33], leg: [0, 0], color: '#e8e8e8' },

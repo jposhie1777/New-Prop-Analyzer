@@ -8,7 +8,7 @@ const SHORT = { strike: 'Heroic', shout: 'Battle', thunder: 'Thunder', intimidat
   arcanemissiles: 'Missiles', frostnova: 'Nova', arcaneintellect: 'Intellect', flamestrike: 'Flame', conecold: 'Cone', iceblock: 'Ice Block', combustion: 'Combust', livingbomb: 'Bomb', icelance: 'Ice Lance', icybarrier: 'Barrier', arcanepower: 'Power', arcanebarrage: 'Barrage', dragonbreath: 'Dragon', frozenorb: 'Orb', deepfreeze: 'Freeze', presence: 'Presence',
   flashheal: 'Flash', shieldp: 'Shield', swpain: 'Pain', fortitude: 'Fortitude', greaterheal: 'Greater', prayer: 'Prayer', holynova: 'Nova', guardian: 'Guardian', divinehymn: 'Hymn', circle: 'Circle', holyword: 'Serenity', painsupp: 'Suppress', mindblast: 'Blast', shadowform: 'Shadow', lightwell: 'Lightwell', smitefury: 'Holy Fire', barrier: 'Barrier', vampiric: 'Vampiric', mindsear: 'Sear', voidform: 'Void',
   potion: 'Potion', bread: 'Bread', hearth: 'Hearth', mount: 'Mount' };
-const shortName = k => SHORT[k] || ((ABILITIES[k] && ABILITIES[k].name) || '').split(/[\s:]+/)[0];
+const shortName = k => SHORT[k] || (typeof SHORT_EXTRA !== 'undefined' && SHORT_EXTRA[k]) || ((ABILITIES[k] && ABILITIES[k].name) || '').split(/[\s:]+/)[0];
 const UI = {
   panelOpen: null,
   build() {
@@ -36,7 +36,7 @@ const UI = {
   // a small painted overview of the zone for the minimap and world map
   renderMiniBase() {
     const z = Sim.s.zone, c = document.createElement('canvas'); c.width = z.W; c.height = z.H; const x = c.getContext('2d'); const img = x.createImageData(z.W, z.H);
-    const col = ZONES[Sim.s.zoneId].dungeon ? { grass: [86, 80, 70], dirt: [100, 88, 72], dead: [80, 74, 66] } : Sim.s.zoneId === 'emberreach' ? { grass: [132, 138, 70], dirt: [146, 112, 74], dead: [92, 86, 74], ash: [92, 88, 82], rift: [86, 58, 112] } : { grass: [86, 128, 58], dirt: [138, 118, 78], dead: [80, 78, 72] };
+    const col = ZONES[Sim.s.zoneId].look && ZONES[Sim.s.zoneId].look.mini ? { ...ZONES[Sim.s.zoneId].look.mini } : ZONES[Sim.s.zoneId].dungeon ? { grass: [86, 80, 70], dirt: [100, 88, 72], dead: [80, 74, 66] } : Sim.s.zoneId === 'emberreach' ? { grass: [132, 138, 70], dirt: [146, 112, 74], dead: [92, 86, 74], ash: [92, 88, 82], rift: [86, 58, 112] } : { grass: [86, 128, 58], dirt: [138, 118, 78], dead: [80, 78, 72] };
     for (let i = 0; i < z.W * z.H; i++) { let c3 = col[z.terr[i]] || col.grass; const o = z.obs[i];
       if (z.road[i]) c3 = [176, 150, 105]; if (o === OB.TREE) c3 = [44, 78, 36]; if (o === OB.MOUNTAIN) c3 = [110, 104, 98]; if (o === OB.WATER) c3 = [52, 104, 150]; if (o === OB.BUILDING) c3 = [220, 200, 160];
       img.data.set([...c3, 255], i * 4); }
@@ -77,8 +77,8 @@ const UI = {
       if (!k) { if (b.dataset.k) { ic.innerHTML = ''; b.dataset.k = ''; } b.classList.add('empty'); cd.style.background = 'none'; return; } b.classList.remove('empty');
       if (b.dataset.k !== k) { b.dataset.k = k; ic.innerHTML = (k === 'bread' || k === 'potion' ? this.ico(k, CONSUMABLES[k].icon) : TRAVEL_KEYS[k] ? this.ico(k, TRAVEL_KEYS[k].icon) : this.ico(k, ABILITIES[k].icon)) + '<b class="cnt"></b>' + (b.parentElement.id === 'abar' && k !== 'bread' && k !== 'potion' ? (n => `<em class="lbl" style="font-size:${n.length <= 6 ? 8.5 : n.length <= 8 ? 7.3 : 6.3}px">${esc(n)}</em>`)(shortName(k)) : ''); }
       if (TRAVEL_KEYS[k]) { const f = k === 'hearth' ? (p.cds.hearth || 0) / HEARTH_CD : 0; cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k)); b.classList.toggle('lit', k === 'mount' && !!Sim.buff(p, 'mounted')); return; }
-      if (k === 'bread') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'bread' ? it.n : 0), 0); ic.querySelector('.cnt').textContent = n; cd.style.background = p.eat > 0 ? `conic-gradient(rgba(0,0,0,.55) 0 ${(1 - p.eat / 12) * 100}%, transparent 0)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k) && p.eat <= 0); return; }
-      if (k === 'potion') { const n = p.bags.reduce((s, it) => s + (it && it.cons === 'potion' ? it.n : 0), 0); ic.querySelector('.cnt').textContent = n; const f = p.potionCd / CONSUMABLES.potion.cd; cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k)); return; }
+      if (k === 'bread') { const n = p.bags.reduce((s, it) => s + (it && (it.cons === 'bread' || (it.cons && CONSUMABLES[it.cons].food)) ? it.n : 0), 0); ic.querySelector('.cnt').textContent = n; cd.style.background = p.eat > 0 ? `conic-gradient(rgba(0,0,0,.55) 0 ${(1 - p.eat / 12) * 100}%, transparent 0)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k) && p.eat <= 0); return; }
+      if (k === 'potion') { const n = p.bags.reduce((s, it) => s + (it && it.cons && CONSUMABLES[it.cons].heal ? it.n : 0), 0); ic.querySelector('.cnt').textContent = n; const f = p.potionCd / CONSUMABLES.potion.cd; cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none'; b.classList.toggle('off', !Sim.canUse(p, k)); return; }
       const A = ABILITIES[k]; const f = Math.max((p.cds[k] || 0) / (A.cd || 1), A.offGcd ? 0 : p.gcd / GCD); b.classList.toggle('armed', Main.armed === k); b.classList.toggle('lit2', (k === 'revenge' && !!Sim.buff(p, 'revengeok')) || (k === 'execute' && Sim.canUse(p, k)));
       cd.style.background = f > 0 ? `conic-gradient(rgba(0,0,0,.65) 0 ${f * 100}%, transparent ${f * 100}%)` : 'none';
       b.classList.toggle('off', !Sim.canUse(p, k) && f <= 0); b.classList.toggle('lit', k === 'victory' && p.victoryT > 0); });
@@ -195,10 +195,10 @@ const UI = {
     const w = this.panel(`<div class="npc-head"><div class="pt big" style="background-image:url(${ART}${N.portrait})"></div><div><h2>${esc(N.name)}</h2><small>${esc(N.title)}</small></div></div>
       <p class="say">“${esc(greet)}”</p>
       <div class="opts">${qs.map(qk => { const st = Sim.questState(p, qk); return `<button class="opt" data-q="${qk}"><span class="mk ${st}">${st === 'ready' ? '?' : st === 'available' ? '!' : '?'}</span>${esc(QUESTS[qk].name)}${this.qTag(qk)}</button>`; }).join('')}
-      ${N.role === 'travel' ? `<button class="opt" data-svc="travel">🐎 Ride to ${ZONES[N.dest].name} <small>levels ${ZONES[N.dest].levels}${p.level < (N.minLvl || 0) ? ` · recommended from level ${N.minLvl}` : ''}</small></button>` : ''}${N.role === 'vendor' ? '<button class="opt" data-svc="vendor">💰 Browse goods</button>' : ''}${N.role === 'trainer' ? '<button class="opt" data-svc="trainer">📖 Train skills</button>' : ''}${N.role === 'inn' ? '<button class="opt" data-svc="inn">🛏️ Rest and save (free)</button><button class="opt" data-svc="food">🍞 Buy Honey Bread (10g)</button><button class="opt" data-svc="stash">🧰 Open your stash</button>' : ''}
+      ${N.role === 'travel' ? (N.dests || [N.dest]).map(d => { const ml = ZONES[d].minLvl || N.minLvl || 0; return `<button class="opt" data-svc="travel" data-dest="${d}">🐎 Travel to ${ZONES[d].name} <small>levels ${ZONES[d].levels}${p.level < ml ? ` · recommended from level ${ml}` : ''}</small></button>`; }).join('') : ''}${N.role === 'vendor' ? '<button class="opt" data-svc="vendor">💰 Browse goods</button>' : ''}${N.role === 'trainer' ? '<button class="opt" data-svc="trainer">📖 Train skills</button><button class="opt" data-svc="prof">⚒️ Learn professions</button>' : ''}${N.role === 'inn' ? '<button class="opt" data-svc="inn">🛏️ Rest and save (free)</button><button class="opt" data-svc="food">🍞 Buy Honey Bread (10g)</button><button class="opt" data-svc="stash">🧰 Open your stash</button>' : ''}
       <button class="opt" data-bye>👋 Goodbye</button></div>`, 'talk');
     w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => this.questDetail(b.dataset.q, k));
-    w.querySelectorAll('[data-svc]').forEach(b => b.onclick = () => { const s = b.dataset.svc; if (s === 'stash') { this.stash(); return; } if (s === 'travel') { if (p.level < (N.minLvl || 0) && !confirm(`${ZONES[N.dest].name} is meant for level ${N.minLvl} and up. Ride anyway?`)) return; this.close(); Sim.travel(N.dest); Main.save(); return; } if (s === 'vendor') this.vendor(); if (s === 'trainer') this.trainer(); if (s === 'inn') { Sim.rest(); Main.save(); this.close(); } if (s === 'food') { if (Sim.buy('bread')) this.log('You buy some Honey Bread.', 'info'); } });
+    w.querySelectorAll('[data-svc]').forEach(b => b.onclick = () => { const s = b.dataset.svc; if (s === 'stash') { this.stash(); return; } if (s === 'travel') { const d = b.dataset.dest || N.dest, ml = ZONES[d].minLvl || N.minLvl || 0; if (p.level < ml && !confirm(`${ZONES[d].name} is meant for level ${ml} and up. Travel anyway?`)) return; this.close(); Sim.travel(d); Main.save(); return; } if (s === 'prof') { this.profs(); return; } if (s === 'vendor') this.vendor(); if (s === 'trainer') this.trainer(); if (s === 'inn') { Sim.rest(); Main.save(); this.close(); } if (s === 'food') { if (Sim.buy('bread')) this.log('You buy some Honey Bread.', 'info'); } });
     w.querySelector('[data-bye]').onclick = () => this.close();
   },
   questDetail(qk, npc) {
@@ -244,7 +244,7 @@ const UI = {
     const sets = p ? Sim.setsOf(p, it) : [], setl = sets.length ? `<span class="setl">🔖 Gear set: ${sets.map(esc).join(', ')}</span>` : '';
     return `<b style="color:${RARITY[it.rarity].color}">${esc(it.name)}</b><br><small>${RARITY[it.rarity].name} · ${SLOT_NAME[it.slot]}${it.twoHand ? ' · Two-handed' : ''} · item level ${it.ilvl}</small>${role}${fromLine}${up}${leg}${setl}
       ${it.dmg ? `<span>${it.dmg[0]}–${it.dmg[1]} damage · speed ${it.speed.toFixed(1)}${cmp && cmp.dmg ? ` <em class="${(it.dmg[0] + it.dmg[1]) / it.speed > (cmp.dmg[0] + cmp.dmg[1]) / cmp.speed ? 'up' : 'dn'}">(${(((it.dmg[0] + it.dmg[1]) / 2 / it.speed) - ((cmp.dmg[0] + cmp.dmg[1]) / 2 / cmp.speed)).toFixed(1)} dps)</em>` : ''}</span>` : ''}
-      ${keys.map(line).join('')}<small class="muted">Sells for ${it.value}g</small>`;
+      ${keys.map(line).join('')}${this.socketLines ? this.socketLines(it) : ''}<small class="muted">Sells for ${it.value}g</small>`;
   },
   character() {
     const p = Sim.player(); this.panelOpen = 'char'; const st = p.stats;
@@ -275,7 +275,7 @@ const UI = {
     w.querySelector('[data-sort]').onclick = () => { Sim.sortBags(p); Snd.play('click'); Main.save(); const y = w.querySelector('.panel').scrollTop; this.character(); this.cur.querySelector('.panel').scrollTop = y; };
     w.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const it = p.gear[b.dataset.g]; pop(it ? this.itemTip(it) + '<div class="vs muted">Equipped</div>' : '<span class="muted">Nothing equipped in this slot.</span>'); });
   },
-  matsLine(p) { const m = p.mats || {}; return Object.entries(MATS).map(([k, M]) => `<span title="${M.name}">${M.icon} <b>${m[k] || 0}</b></span>`).join(''); },
+  matsLine(p) { const m = p.mats || {}; return Object.entries(MATS).filter(([, M]) => !M.prof).map(([k, M]) => `<span title="${M.name}">${M.icon} <b>${m[k] || 0}</b></span>`).join(''); },
   costText(c, p) { const have = k => !p || (k === 'gold' ? p.gold >= c.gold : ((p.mats || {})[k] || 0) >= c[k]); return [...(c.gold ? [`<span class="${have('gold') ? '' : 'short'}">${c.gold} 🪙</span>`] : []), ...Object.keys(MATS).filter(k => c[k]).map(k => `<span class="${have(k) ? '' : 'short'}">${c[k]} ${MATS[k].icon}</span>`)].join(' ').replace(/<[^>]+>/g, p ? '$&' : ''); },
   forge(tab) {
     const p = Sim.player(); this.panelOpen = 'forge'; this.forgeTab = tab || this.forgeTab || 'up';
@@ -381,34 +381,37 @@ const UI = {
     const w = this.panel(`<h2>🏰 Dungeons <small class="muted">you are level ${p.level}</small></h2>
       <p class="muted">Each dungeon is a long crawl: rooms of monster packs (gold-named <b style="color:#ffcf5a">champions</b> hit harder) and four bosses with special attacks. Step out of red circles! Pick a difficulty, then queue from anywhere for a group of five or enter alone. Harder difficulties mean tougher monsters and better loot; legendaries drop only on Mythic.</p>
       <h3>Difficulty</h3>${this.diffPicker(p, null)}${this.diffNote(d)}
-      <div class="dlist">${DUNGEONS.map(k => { const D = ZONES[k], f = this.dungeonFit({ lv: [D.lv[0] + DIFF[d].lv * 2, D.lv[1] + DIFF[d].lv * 2] }, p.level), ok = this.diffOk(p, k, d), cl = (p.clears || {})[k] || 0;
+      <div class="acts"><button class="btn primary" data-end>💀 Mythic+ dungeons and the raid (level 50)</button></div>
+      <div class="dlist">${DUNGEONS.filter(k => !ZONES[k].mythicDg && !ZONES[k].raid).map(k => { const D = ZONES[k], f = this.dungeonFit({ lv: [D.lv[0] + DIFF[d].lv * 2, D.lv[1] + DIFF[d].lv * 2] }, p.level), ok = this.diffOk(p, k, d), cl = (p.clears || {})[k] || 0;
         return `<div class="dg" style="border-color:${f.c}"><div class="dgh"><b>${esc(D.name)}</b><span class="dlv" style="color:${f.c}">Lv ${D.levels}</span></div><small class="fit" style="color:${f.c}">● ${f.t}${d ? ` on ${DIFF[d].name}` : ''}</small>
           <p>${esc(D.blurb)}</p><small class="muted">📍 ${esc(D.where)}<br>👑 Bosses: ${D.bosses.map(b => esc(MOBS[b].name)).join(', ')}<br>🏆 Cleared: ${cl ? DIFF.slice(0, cl).map(x => `<b style="color:${x.color}">${x.name}</b>`).join(', ') : 'not yet'}</small>
           ${!this.diffCleared(p, k, d) ? `<small class="warnd">⚠️ You haven't cleared ${DIFF[d - 1].name} yet. ${DIFF[d].name} will be tough.</small>` : ''}<div class="acts">${inside ? '' : `<button class="btn" data-solo="${k}">🗡️ Enter alone</button>`}${inside ? '' : `${CLASSES[p.cls].roles.includes('tank') ? `<button class="btn primary" data-q="${k}" data-r="tank">🛡️ Queue as tank</button>` : ''}${CLASSES[p.cls].roles.includes('heal') ? `<button class="btn primary" data-q="${k}" data-r="heal">✚ Queue as healer</button>` : ''}<button class="btn primary" data-q="${k}" data-r="dps">⚔️ Queue as damage</button>`}${D.parent === Sim.s.zoneId && !inside ? `<button class="btn" data-show="${k}">🗺️ Show entrance</button>` : ''}</div></div>`; }).join('')}</div>
       ${inside ? '<div class="acts"><button class="btn" data-leave>🚪 Leave this dungeon</button></div>' : ''}`, 'wide');
     w.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { this.diffSel = +b.dataset.df; const y = w.querySelector('.panel').scrollTop; this.dungeonGuide(); this.cur.querySelector('.panel').scrollTop = y; });
     w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => this.queue(b.dataset.q, b.dataset.r, d));
+    w.querySelector('[data-end]').onclick = () => this.endgame();
     w.querySelectorAll('[data-solo]').forEach(b => b.onclick = () => { const D = ZONES[b.dataset.solo]; if (p.dead) return; if (!confirm(`Enter ${D.name} (${DIFF[d].name}) alone? It is built for a group of five.`)) return; this.close(); Sim.travel(b.dataset.solo, { diff: d }); Main.save(); });
     w.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { this.mapFocusPortal = b.dataset.show; this.worldMap(); });
     const lv = w.querySelector('[data-leave]'); if (lv) lv.onclick = () => { this.close(); Sim.leaveDungeon(); Main.save(); };
   },
-  queue(k, role, diff = 0) {
-    const p = Sim.player(), D = ZONES[k], DN = DIFF[diff]; if (p.dead) return;
+  queue(k, role, diff = 0, key) {
+    const p = Sim.player(), D = ZONES[k], DN = key !== undefined ? { name: `Mythic +${key}`, color: '#ff8000' } : DIFF[diff]; if (p.dead) return;
     if (p.level < D.lv[0] - 2 && !confirm(`${D.name} is for levels ${D.levels}. You are level ${p.level}. Queue anyway?`)) return;
-    const w = this.panel(`<h2>🔎 Looking for group</h2><p>${esc(D.name)} <b style="color:${DN.color}">${DN.name}</b> · ${ROLE_ICON[role]} ${ROLE_LABEL(role)}</p><div class="lbar q"><i></i></div><p class="muted">Finding a tank, a healer and damage dealers…</p>`, 'talk');
+    const w = this.panel(`<h2>🔎 Looking for group</h2><p>${esc(D.name)} <b style="color:${DN.color}">${DN.name}</b> · ${ROLE_ICON[role]} ${ROLE_LABEL(role)}</p><div class="lbar q"><i></i></div><p class="muted">${D.raid ? 'Gathering a raid of ten: two tanks, three healers and damage dealers…' : 'Finding a tank, a healer and damage dealers…'}</p>`, 'talk');
     setTimeout(() => { if (!this.cur || this.cur !== w) return;
-      const party = Sim.makeParty(role); this._pendingParty = party;
+      const party = Sim.makeParty(role, !!D.raid); this._pendingParty = party;
       const w2 = this.panel(`<h2>✅ Group found!</h2><p><b>${esc(D.name)}</b> <b style="color:${DN.color}">${DN.name}</b> <span class="muted">levels ${D.levels}</span></p>
         <div class="grp"><div class="pm you"><i class="ri">${ROLE_ICON[role]}</i><span class="pn">You<small>${ROLE_LABEL(role)}</small></span></div>${party.map(m => `<div class="pm"><i class="ri">${ROLE_ICON[ALLY_KIT[m.kit].role]}</i><span class="pn">${esc(m.name)}<small>${ALLY_KIT[m.kit].title}</small></span></div>`).join('')}</div>
         <p class="muted">${role === 'tank' ? 'You are the tank: pull one pack at a time, use Taunt, and keep enemies off your healer. Stun bosses when they cast a heal.' : 'Let your tank engage first, and watch your threat in the enemy list.'} Red circles on the ground explode: step out!</p>
         <div class="acts"><button class="btn primary" data-go>Enter dungeon</button><button class="btn" data-no>Leave queue</button></div>`, 'talk');
-      w2.querySelector('[data-go]').onclick = () => { this.close(); Sim.travel(k, { party: true, role, members: party, diff }); Main.save(); };
+      w2.querySelector('[data-go]').onclick = () => { this.close(); Sim.travel(k, { party: true, role, members: party, diff, key }); Main.save(); };
       w2.querySelector('[data-no]').onclick = () => this.close(); }, 2200);
   },
   portal(e) {
     const p = Sim.player();
     if (e.exit) { const w = this.panel(`<h2>🚪 Leave ${esc(ZONES[Sim.s.zoneId].name)}?</h2><p class="muted">${p.returnTo ? 'You will return to where you were.' : 'You will step out of the cave.'}${p.party ? ' Your group will disband.' : ''} Monsters you killed stay dead only for this visit.</p><div class="acts"><button class="btn primary" data-go>Leave now</button><button class="btn" data-no>Stay</button></div>`, 'talk');
       w.querySelector('[data-go]').onclick = () => { this.close(); Sim.leaveDungeon(); Main.save(); }; w.querySelector('[data-no]').onclick = () => this.close(); return; }
+    if (ZONES[e.dest].mythicDg || ZONES[e.dest].raid) { this.endgame(e.dest); return; }
     const D = ZONES[e.dest], f = this.dungeonFit(D, p.level), d = this.diffOk(p, e.dest, this.diffSel || 0) ? this.diffSel || 0 : 0;
     const w = this.panel(`<h2>🏰 ${esc(D.name)}</h2><p><b style="color:${f.c}">Levels ${D.levels} · ${f.t}</b></p><p>${esc(D.blurb)}</p><small class="muted">👑 Bosses: ${D.bosses.map(b => esc(MOBS[b].name)).join(', ')}</small>
       <h3>Difficulty</h3>${this.diffPicker(p, e.dest)}${this.diffNote(d)}
@@ -419,7 +422,7 @@ const UI = {
     w.querySelector('[data-grp]').onclick = () => { this.diffSel = d; this.dungeonGuide(); };
   },
   cleared(ev) {
-    if (Sim.s.zoneId !== ev.zone) return; const p = Sim.player(), D = ZONES[ev.zone], next = ev.diff < 2 ? DIFF[ev.diff + 1] : null;
+    if (Sim.s.zoneId !== ev.zone) return; if (ev.key !== undefined || ZONES[ev.zone].raid) return this.endCleared(ev); const p = Sim.player(), D = ZONES[ev.zone], next = ev.diff < 2 ? DIFF[ev.diff + 1] : null;
     const w = this.panel(`<h2>🏆 ${esc(D.name)} cleared!</h2><p><b style="color:${DIFF[ev.diff].color}">${DIFF[ev.diff].name}</b> difficulty complete.${next ? ` <b style="color:${next.color}">${next.name}</b> is now open, with tougher monsters and better loot.` : ' You have conquered its hardest form.'}</p>
       <p class="muted">Loot the final boss, then head out.</p><div class="acts"><button class="btn primary" data-go>🚪 Leave dungeon</button><button class="btn" data-no>Stay a while</button></div>`, 'talk');
     w.querySelector('[data-go]').onclick = () => { this.close(); Sim.lootNearby(p, 6); Sim.leaveDungeon(); Main.save(); }; w.querySelector('[data-no]').onclick = () => this.close();
@@ -441,9 +444,10 @@ const UI = {
         <button data-pm="quests"><span>📜</span><b>Quest Log</b><small>${act} active</small></button>
         <button data-pm="map"><span>🗺️</span><b>World Map</b><small>Regions and quest areas</small></button>
         <button data-pm="dng"><span>🏰</span><b>Dungeons</b><small>${ZONES[Sim.s.zoneId].dungeon ? 'Leave · guide' : 'Guide · queue for a group'}</small></button>
+        <button data-pm="prof"><span>⚒️</span><b>Professions</b><small>Gather, craft, enchant, brew</small></button>
         <button data-pm="menu"><span>⚙️</span><b>Settings</b><small>Sound, saving, help</small></button>
       </div>`, 'pm');
-    const go = { dng: () => this.dungeonGuide(), tal: () => this.talents(), char: () => this.character(), quests: () => this.questLog(), map: () => this.worldMap(), menu: () => Main.menu() };
+    const go = { prof: () => this.profs(), dng: () => this.dungeonGuide(), tal: () => this.talents(), char: () => this.character(), quests: () => this.questLog(), map: () => this.worldMap(), menu: () => Main.menu() };
     w.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => go[b.dataset.pm]());
   },
   talents(tab) {
@@ -457,7 +461,7 @@ const UI = {
       <p class="tdesc">${esc(T.desc)}</p>
       <p class="pts">${p.level < TALENT_START ? `Talents unlock at level ${TALENT_START}.` : `<b>${left}</b> point${left === 1 ? '' : 's'} to spend · you earn one per level`}</p>
       <div class="tskills"><b>Signature skills</b>${(TS[this.talTab] || []).map(([a, n]) => { const has = inTree >= n; return `<button class="tsk${has ? ' has' : ''}" data-ts="${a}"><span class="ti">${this.ico(a, ABILITIES[a].icon)}</span><b>${esc(ABILITIES[a].name)}</b><small>${has ? '✓ unlocked' : `🔒 ${n} pts`}</small></button>`; }).join('')}</div>
-      <div class="tree">${[1, 2, 3, 4, 5, 6].filter(n => T.talents.some(t => t.tier === n)).map(tier => { const need = (tier - 1) * 2, open = inTree >= need;
+      <div class="tree">${Array.from({ length: TALENT_TIERS }, (_, i) => i + 1).filter(n => T.talents.some(t => t.tier === n)).map(tier => { const need = (tier - 1) * 2, open = inTree >= need;
         return `<div class="tier${open ? '' : ' locked'}"><span class="tl">${open ? `Tier ${tier}` : `🔒 ${need} pts`}</span>${T.talents.filter(t => t.tier === tier).map(t => { const r = Sim.tal(p, t.id), can = Sim.canLearnTalent(p, this.talTab, t);
           return `<button class="tal${r ? ' has' : ''}${can ? ' can' : ''}${r === t.max ? ' max' : ''}" data-t="${t.id}"><span class="ti">${this.talIco(t)}</span><b>${esc(t.name)}</b><small>${r}/${t.max}</small></button>`; }).join('')}</div>`; }).join('')}</div>
       `, 'wide');

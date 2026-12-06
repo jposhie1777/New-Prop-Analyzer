@@ -13,7 +13,7 @@ function valueNoise(rng, w, h, cell) {
 
 const Zone = {
   build(id = 'thornvale') {
-    const z = ZONES[id] && ZONES[id].dungeon ? this.buildDungeon(id) : id === 'emberreach' ? this.buildEmberreach() : this.buildThornvale();
+    const z = ZONES[id] && ZONES[id].dungeon ? this.buildDungeon(id) : ZONES[id] && ZONES[id].gen ? this.buildWild(id) : id === 'emberreach' ? this.buildEmberreach() : this.buildThornvale();
     // clear trees and rocks around any dungeon entrance in this zone
     for (const d of DUNGEONS) { const D = ZONES[d]; if (D.parent !== id) continue; const [ex, ey] = D.entrance;
       for (let y = Math.floor(ey - 3); y <= ey + 3; y++) for (let x = Math.floor(ex - 3); x <= ex + 3; x++) { const i = y * z.W + x; if (x >= 0 && y >= 0 && x < z.W && y < z.H && (z.obs[i] === OB.TREE || z.obs[i] === OB.ROCK || z.obs[i] === OB.BUILDING) && Math.hypot(x + 0.5 - ex, y + 0.5 - ey) < 3) z.obs[i] = 0; } }
@@ -32,7 +32,7 @@ const Zone = {
     for (let i = 0; i < N; i++) if (!obs[i] && nz(i % W, (i / W) | 0) > 0.66) terr[i] = 'dirt';
     const deco = (m3, x, y, s = 1, rot = 0) => decos.push({ m3, x, y, s, rot });
     // torches around every room, themed clutter inside
-    const theme = { hideout: ['props', 'crate', 'campfire', 'tent'], silkweb: ['web', 'cocoon', 'web', 'cocoon'], stronghold: ['tent_red', 'campfire', 'crate', 'palisade'], sanctum: ['crystal_cluster', 'ruin_pillar', 'crystal_cluster', 'ruin_pillar'] }[id];
+    const theme = { hideout: ['props', 'crate', 'campfire', 'tent'], silkweb: ['web', 'cocoon', 'web', 'cocoon'], stronghold: ['tent_red', 'campfire', 'crate', 'palisade'], sanctum: ['crystal_cluster', 'ruin_pillar', 'crystal_cluster', 'ruin_pillar'] }[id] || D.theme || ['crate', 'ruin_pillar', 'crate', 'ruin_pillar'];
     for (const r of rooms) {
       for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6 + rng() * 0.5; let x = r.x + Math.cos(a) * (r.r - 1.2), y = r.y + Math.sin(a) * (r.r - 1.2); if (!obs[at(Math.floor(x), Math.floor(y))]) deco('torch', x, y, 0.6, rng() * 6); }
       for (let k = 0; k < 3; k++) { const a = rng() * 6.28, d = r.r * (0.45 + rng() * 0.35), x = r.x + Math.cos(a) * d, y = r.y + Math.sin(a) * d; const m = theme[k + (r.boss ? 1 : 0)];
@@ -188,6 +188,62 @@ const Zone = {
     const Pk = A('peak'); [[-4, 2], [4, 3], [-2, -3], [5, -2]].forEach(([dx, dy], i) => deco('rock_big', Pk.x + dx, Pk.y + dy, 1.4 + i * 0.2, i));
     deco('cart', 58, 74, 0.6, 2.2); deco('rock_big', 52, 84, 1.2, 1); deco('rock_big', 71, 86, 1, 2); deco('fence', 46, 88, 0.75, 0.3);
     return { id: 'emberreach', W, H, terr, obs, road, props, decos, rng };
+  },
+  // ===== the high zones (Frostspire, Mirewood, the Dreadlands): generated from the zone's `gen` description =====
+  buildWild(id) {
+    const G = ZONES[id].gen, W = 130, H = 110, N = W * H, rng = rngSeed(G.seed);
+    const terr = new Array(N).fill('grass'), obs = new Uint8Array(N), road = new Uint8Array(N), props = [], decos = [];
+    const at = (x, y) => y * W + x, inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+    const nzM = valueNoise(rng, W, H, 7), nzF = valueNoise(rng, W, H, 6), nzF2 = valueNoise(rng, W, H, 3), nzT = valueNoise(rng, W, H, 9);
+    const A = k => AREAS[k], inArea = (a, x, y, pad = 0) => Math.hypot(x - a.x, y - a.y) < a.r + pad, T = A(ZONES[id].town);
+    const mine = Object.values(AREAS).filter(a => a.zone === id);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = at(x, y), n = nzT(x, y); let set = false;
+      for (const [k, pad, hi, lo] of G.ground) if (inArea(A(k), x, y, pad)) { terr[i] = n > 0.45 ? hi : lo; set = true; break; }
+      if (!set) { if (n > 0.68) terr[i] = 'dirt'; else if (n < 0.16) terr[i] = 'dead'; } }
+    for (const L of G.lakes || []) { const a = Array.isArray(L) ? A(L[0]) : L, sx = Array.isArray(L) ? L[1] : 1;
+      for (let y = Math.max(0, Math.floor(a.y - a.r - 4)); y < Math.min(H, a.y + a.r + 4); y++) for (let x = Math.max(0, Math.floor(a.x - a.r * sx - 4)); x < Math.min(W, a.x + a.r * sx + 4); x++)
+        if (Math.hypot((x - a.x) / sx, y - a.y) + (nzF2(x, y) - 0.5) * 3 < a.r) obs[at(x, y)] = OB.WATER; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const e = Math.min(x, y, W - 1 - x, H - 1 - y) - nzM(x, y) * 5; if (e < 3) obs[at(x, y)] = OB.MOUNTAIN; }
+    const lay = pts => { for (let k = 0; k < pts.length - 1; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1]; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
+      for (let s = 0; s <= n; s++) { const x = x0 + (x1 - x0) * s / n, y = y0 + (y1 - y0) * s / n; for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const xx = Math.round(x) + dx - 1, yy = Math.round(y) + dy - 1; if (inb(xx, yy)) { road[at(xx, yy)] = 1; if (obs[at(xx, yy)] !== OB.MOUNTAIN) obs[at(xx, yy)] = 0; } } } } };
+    for (const r of G.roads) lay(r);
+    // woods: thick in the deep areas, scattered elsewhere; none in towns, clearings, bare ground or at dungeon doors
+    const doors = DUNGEONS.filter(d => ZONES[d].parent === id).map(d => ZONES[d].entrance);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = at(x, y); if (obs[i] || road[i]) continue;
+      if (inArea(T, x, y, 2) || (G.bare || []).some(k => inArea(A(k), x, y, -1)) || doors.some(([ex, ey]) => Math.hypot(x - ex, y - ey) < 5)) { if (rng() < 0.012) obs[i] = OB.ROCK; continue; }
+      const clearing = mine.some(a => a.spawns && inArea(a, x, y, -a.r * 0.45));
+      const deep = (G.deep || []).some(([k, pad]) => inArea(A(k), x, y, pad));
+      const f = nzF(x, y) * 0.7 + nzF2(x, y) * 0.3;
+      if (!clearing && f > (deep ? G.dense : G.open)) obs[i] = OB.TREE; else if (rng() < 0.014) obs[i] = OB.ROCK;
+    }
+    const block = (x0, y0, x1, y1) => { for (let ty = Math.floor(y0); ty <= Math.ceil(y1); ty++) for (let tx = Math.floor(x0); tx <= Math.ceil(x1); tx++) { if (!inb(tx, ty)) continue; const cx = tx + 0.5, cy = ty + 0.5; if (cx > x0 && cx < x1 && cy > y0 && cy < y1) { obs[at(tx, ty)] = OB.BUILDING; road[at(tx, ty)] = 0; } } };
+    const prop = (k, x, y, h, m3, s, fw, fd, rot = 0) => { props.push({ k, x, y, h, m3, s, fw, fd, rot }); block(x - fw / 2, y - fd, x + fw / 2, y); };
+    const deco = (m3, x, y, s = 1, rot = 0) => decos.push({ m3, x, y, s, rot });
+    const wall = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(L / 3.6)), a = Math.atan2(y1 - y0, x1 - x0);
+      for (let k = 0; k < n; k++) { const cx = x0 + (x1 - x0) * (k + 0.5) / n, cy = y0 + (y1 - y0) * (k + 0.5) / n; deco('palisade', cx, cy, 0.6 * (L / n) / 3.6, -a); }
+      const m = Math.ceil(L * 2); for (let s = 0; s <= m; s++) { const x = x0 + (x1 - x0) * s / m, y = y0 + (y1 - y0) * s / m, xi = Math.floor(x), yi = Math.floor(y); if (inb(xi, yi)) { obs[at(xi, yi)] = OB.BUILDING; road[at(xi, yi)] = 0; } } };
+    // ---- the town: a palisade ring with gates, houses, an inn, a tower and a stable (mirrored when the town sits on the east side)
+    const R = 11.5, ring = [], mx = T.x > W / 2 ? -1 : 1, st = G.style || 'iron';
+    for (let k = 0; k <= 16; k++) ring.push([T.x + Math.cos(k / 16 * Math.PI * 2) * R, T.y + Math.sin(k / 16 * Math.PI * 2) * R * 0.85]);
+    const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    for (let k = 0; k < 16; k++) { const mid = (k + 0.5) / 16 * Math.PI * 2; if (G.gates.some(g => angDiff(mid, g) < 0.3)) continue; wall(ring[k][0], ring[k][1], ring[k + 1][0], ring[k + 1][1]); }
+    const B = (dx, dy) => [T.x + dx * mx, T.y + dy], bld = n => `decals/bld_${st}${n}.webp`;
+    prop(bld(2), ...B(-5.5, -5), 4.2, 'house_inn', 0.62, 4.4, 3.2, mx < 0 ? Math.PI : 0);
+    prop(bld(1), ...B(-3, 6), 3.6, 'house_green', 0.55, 3.2, 2.5); prop(bld(3), ...B(5, 6.4), 3.6, 'house_blue', 0.5, 3.2, 2.4);
+    prop('decals/tower.webp', ...B(7, -10), 6, 'mage_tower', 0.6, 2.5, 2.5); prop('decals/stable.webp', ...B(-9, -2), 3, 'stable', 0.6, 3.1, 2.0);
+    prop('decals/refugees.webp', ...B(10.5, 3.5), 3, 'tent', 0.6, 2.2, 2.2, 0.3); prop('decals/refugees.webp', ...B(-7.5, -8.5), 3, 'tent', 0.6, 2.2, 2.2, -0.2);
+    deco('campfire', ...B(0.5, -1), 0.7); deco('props', ...B(-2.6, 2.6), 0.6, 0.4); deco('lamp', ...B(3.2, -2.8), 0.62, 2.4); deco('lamp', ...B(-2.5, -6.4), 0.62, 0.8); deco('cart', ...B(-11.4, 1.6), 0.6, 1.1); deco('horse', ...B(-7.6, -0.4), 1, 0.5); deco('well', ...B(1.8, 3.2), 0.5);
+    // ---- scenery in the wild areas
+    const ring2 = (a, n, f, rmin = 0.35, rmax = 0.8) => { for (let k = 0; k < n; k++) { const ang = k / n * Math.PI * 2 + rng() * 0.6, d = a.r * (rmin + rng() * (rmax - rmin)), x = a.x + Math.cos(ang) * d, y = a.y + Math.sin(ang) * d; const xi = Math.floor(x), yi = Math.floor(y); if (!inb(xi, yi) || obs[at(xi, yi)] === OB.WATER || obs[at(xi, yi)] === OB.MOUNTAIN || road[at(xi, yi)]) continue; if (doors.some(([ex, ey]) => Math.hypot(x - ex, y - ey) < 4)) continue; f(x, y, k); } };
+    for (const [kind, ak] of G.decor || []) { const a = A(ak); if (!a) continue;
+      if (kind === 'camp') { ring2(a, 6, (x, y, k) => prop('decals/refugees.webp', x, y, 3, k % 2 ? 'tent_red' : 'tent', 0.62, 2.4, 2.4, rng() * 6)); deco('campfire', a.x, a.y, 0.9); deco('crate', a.x - 2.5, a.y + 1.5, 0.6, 0.5); }
+      if (kind === 'ruins') { ring2(a, 6, (x, y) => prop('decals/rock2.webp', x, y, 2.4, 'ruin_wall', 0.6, 3.0, 1.0, rng() * 3)); ring2(a, 7, (x, y, k) => prop('decals/rock1.webp', x, y, 2.2, 'ruin_pillar', 0.6, 0.9, 0.9, k), 0.15, 0.6); }
+      if (kind === 'graves') ring2(a, 12, (x, y, k) => deco(k % 3 ? 'ruin_pillar' : 'rock_big', x, y, k % 3 ? 0.28 : 0.5, rng() * 6), 0.2, 0.85);
+      if (kind === 'crystals') ring2(a, 9, (x, y, k) => prop('decals/mine_crystal.webp', x, y, 2.4, 'crystal_cluster', 0.55 + (k % 3) * 0.15, 1.2, 1.0, k), 0.2, 0.85);
+      if (kind === 'mushrooms') ring2(a, 8, (x, y, k) => prop('decals/tree_waste1.webp', x, y, 3, 'giant_mushroom', 0.55 + (k % 3) * 0.12, 1.6, 1.4, k * 0.8), 0.3, 0.9);
+      if (kind === 'rocks') ring2(a, 5, (x, y, k) => deco('rock_big', x, y, 1.1 + (k % 3) * 0.25, k), 0.1, 0.8); }
+    return { id, W, H, terr, obs, road, props, decos, rng };
   },
   walk(z, x, y) { const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= z.W || yi >= z.H) return false; return !z.obs[yi * z.W + xi]; },
   areaAt(x, y, zid = (typeof Sim !== 'undefined' && Sim.s && Sim.s.zoneId) || 'thornvale') { for (const k in AREAS) { const a = AREAS[k]; if (zoneOf(a) === zid && Math.hypot(x - a.x, y - a.y) < a.r) return k; } return null; },

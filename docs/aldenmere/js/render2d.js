@@ -6,7 +6,7 @@ const R2 = {
   async init(cv) {
     this.cv = cv; this.ctx = cv.getContext('2d'); this.resize(); addEventListener('resize', () => this.resize());
     const files = new Set(['ground/grass.jpg', 'ground/dirt.jpg', 'ground/dead.jpg', 'ground/road.jpg', 'ground/water.jpg', 'decals/chest.webp', 'decals/rock1.webp', 'decals/rock2.webp', 'decals/rock3.webp',
-      ...['grass1', 'grass2', 'grass3', 'grass4', 'dead1', 'dead2', 'dead3', 'dirt1', 'dirt2', 'dirt3'].map(k => `decals/tree_${k}.webp`), ...['grass1', 'grass2', 'grass3', 'snow1', 'snow2'].map(k => `decals/mtn_${k}.webp`),
+      ...['grass1', 'grass2', 'grass3', 'grass4', 'dead1', 'dead2', 'dead3', 'dirt1', 'dirt2', 'dirt3', 'snow1', 'snow2', 'snow3', 'waste1', 'waste2', 'waste3'].map(k => `decals/tree_${k}.webp`), ...['grass1', 'grass2', 'grass3', 'snow1', 'snow2'].map(k => `decals/mtn_${k}.webp`),
       CLASSES.warrior.sprite, ...Object.values(MOBS).map(m => m.art), ...Object.values(NPCS).map(n => n.art), ...Object.values(ALLY_KIT).map(k => k.art), 'decals/mine_ore.webp', 'decals/shrine.webp', ...Sim.s.zone.props.map(p => p.k)]);
     await Promise.all([...files].map(f => new Promise(res => { const i = new Image(); i.onload = () => { this.img[f] = i; res(); }; i.onerror = res; i.src = ART + f; })));
   },
@@ -25,6 +25,7 @@ const R2 = {
     const blobs = (test, fill, r) => { x.fillStyle = fill; x.beginPath(); for (let ty = -1; ty <= N; ty++) for (let tx = -1; tx <= N; tx++) { const gx = cx * N + tx, gy = cy * N + ty; if (gx < 0 || gy < 0 || gx >= z.W || gy >= z.H) continue; if (test(gy * z.W + gx)) { x.moveTo((tx + 0.5) * T + r * T, (ty + 0.5) * T); x.arc((tx + 0.5) * T, (ty + 0.5) * T, r * T, 0, 7); } } x.fill(); };
     blobs(i => z.terr[i] === 'dirt', pat('dirt'), 0.85); blobs(i => z.terr[i] === 'dead', pat('dead'), 0.85);
     blobs(i => z.terr[i] === 'ash', 'rgba(80,76,70,.55)', 0.85); blobs(i => z.terr[i] === 'rift', 'rgba(80,50,120,.55)', 0.85);
+    const L2 = ZONES[Sim.s.zoneId].look || {}; if (L2.tint2d) { x.fillStyle = L2.tint2d; x.fillRect(0, 0, N * T, N * T); }
     blobs(i => z.road[i], pat('road', 0.32), 0.78);
     blobs(i => z.obs[i] === OB.WATER, 'rgba(20,40,60,0.5)', 0.95); blobs(i => z.obs[i] === OB.WATER, pat('water', 0.6), 0.8);
     this.chunks.set(key, c); if (this.chunks.size > 40) this.chunks.delete(this.chunks.keys().next().value); return c;
@@ -67,7 +68,7 @@ const R2 = {
   },
   drawScenery(it) {
     const z = Sim.s.zone, t = z.terr[it.ty * z.W + it.tx], h = (it.tx * 7 + it.ty * 13) % 4;
-    if (it.scen === OB.TREE) { const set = t === 'dead' ? ['dead1', 'dead2', 'dead3'] : t === 'dirt' ? ['dirt1', 'dirt2', 'dirt3', 'grass2'] : ['grass1', 'grass2', 'grass3', 'grass4'];
+    if (it.scen === OB.TREE) { const L2 = ZONES[Sim.s.zoneId].look || {}; const set = L2.trees2d && !(t === 'dead' && L2.trees2dDead === false) ? L2.trees2d : t === 'dead' ? ['dead1', 'dead2', 'dead3'] : t === 'dirt' ? ['dirt1', 'dirt2', 'dirt3', 'grass2'] : ['grass1', 'grass2', 'grass3', 'grass4'];
       const p = Sim.s.player, front = p && it.ty + 1 > p.y && it.ty + 1 - p.y < 3.2 && Math.abs(it.tx + 0.5 - p.x) < 1.6; // a tree standing in front of the hero fades
       if (front) this.ctx.globalAlpha = 0.38; this.drawSprite(this.img[`decals/tree_${set[h % set.length]}.webp`], it.tx + 0.5 + ((h - 1.5) * 0.08), it.ty + 1, 2.6 + h * 0.15, 1, true); this.ctx.globalAlpha = 1; }
     else if (it.scen === OB.ROCK) this.drawSprite(this.img[`decals/rock${1 + h % 3}.webp`], it.tx + 0.5, it.ty + 0.95, 0.9, 1, true);
@@ -82,6 +83,7 @@ const R2 = {
     const x = this.ctx, px = this.px, p = Sim.s.player;
     let art, h; if (e.kind === 'player') { art = CLASSES[e.cls].sprite; h = 2.3; } else if (e.kind === 'npc') { art = NPCS[e.key].art; h = 2.3; } else if (e.kind === 'node') { art = e.art; h = 0.9; } else if (e.kind === 'ally') { art = ALLY_KIT[e.kit].art; h = 2.2; } else if (e.kind === 'portal') { art = e.exit ? 'decals/shrine.webp' : 'decals/mine_ore.webp'; h = 2.8; } else if (e.kind === 'waystone') { art = 'decals/shrine.webp'; h = 2.4; } else { art = MOBS[e.type].art; h = MOBS[e.type].h * (e.wb ? 1.7 : e.boss ? 1.3 : e.champ || e.rare ? 1.12 : 1); }
     if (e.kind === 'node' && e.ready > Sim.s.t) return;
+    if (e.kind === 'node' && e.gather && !e.art) { const [gx, gy] = this.toScreen(e.x, e.y); x.font = `${Math.round(px * 0.8)}px system-ui, sans-serif`; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(gx, gy, px * 0.35, px * 0.12, 0, 0, 7); x.fill(); x.fillText(e.icon, gx, gy - px * 0.05); const t = now / 300; x.fillStyle = `rgba(255,236,150,${0.5 + 0.4 * Math.sin(t)})`; x.beginPath(); x.arc(gx, gy - px * 0.9, 3, 0, 7); x.fill(); return; }
     const im = this.img[art]; let [sx, sy] = this.toScreen(e.x, e.y);
     // ring under the target and the player
     if (targeted || e === p) { x.strokeStyle = e === p ? 'rgba(255,215,106,0.9)' : e.kind === 'mob' ? 'rgba(255,90,74,0.95)' : 'rgba(120,220,120,0.9)'; x.lineWidth = 2.5; x.beginPath(); x.ellipse(sx, sy, px * 0.55, px * 0.18, 0, 0, 7); x.stroke(); }

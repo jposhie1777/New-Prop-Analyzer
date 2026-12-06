@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../lib/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from '../lib/utils/BufferGeometryUtils.js';
-import { installAtmos, patchMat } from './atmos.js?v=1796565792';
+import { installAtmos, patchMat } from './atmos.js?v=1796569392';
 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
 const MODELS_DIR = 'models/';
@@ -81,6 +81,8 @@ Object.assign(LOOK, {
 });
 const CS = 0.58; // characters relative to the map, so houses and trees tower over them like in the demo
 for (const k in LOOK) LOOK[k].h *= CS;
+// newer creatures and villagers carry their 3D look in the data (look3)
+for (const T of [MOBS, NPCS]) for (const k in T) if (!LOOK[k] && T[k].look3 && CHAR[T[k].look3.m]) LOOK[k] = { ...T[k].look3, h: T[k].look3.h * CS };
 // painterly noise on flat-coloured surfaces (scale, strength)
 const NOISE = { plaster: [1.2, 0.1], plaster2: [1.2, 0.1], timber: [3, 0.18], wood: [3, 0.16], door: [3, 0.15], stone: [2, 0.18], stone2: [2, 0.18], cobble: [3, 0.2], cobble2: [3, 0.2],
   slate: [2, 0.14], slate2: [2, 0.14], tile: [2, 0.14], tile2: [2, 0.14], leaf: [0.9, 0.28], leaf2: [0.9, 0.28], pine: [1.1, 0.24], autumn: [0.9, 0.22], bark: [3, 0.22], burlap: [5, 0.15],
@@ -161,6 +163,18 @@ const R3 = {
     return this.loading[f];
   },
   look() { return ZONES[Sim.s.zoneId].look; },
+  pickTree(W, r) { let t = 0; for (const k in W) t += W[k]; let a = r * t; for (const k in W) { a -= W[k]; if (a <= 0) return k; } return 'pine'; },
+  // a gathering node: ore is a rock with a glinting crystal, herbs a small glowing plant, fish a ring of bubbles
+  gatherNode(e) {
+    const o = new THREE.Group(), g = e.gather, col = g === 'herbalism' ? 0x7dff8a : g === 'fishing' ? 0x8fd8ff : 0xffd36a;
+    if (g === 'mining') { const r = this.cloneAsset('rock_big'); if (r) { r.scale.setScalar(0.16); o.add(r); } const c = this.cloneAsset('crystal_cluster'); if (c) { c.scale.setScalar(0.2); c.position.set(0.15, 0.25, 0.1); o.add(c); } }
+    else if (g === 'herbalism') { const st = new THREE.MeshLambertMaterial({ color: 0x3f8a3a }), fl = new THREE.MeshLambertMaterial({ color: 0xd88cff, emissive: 0x5a2a6a });
+      for (let k = 0; k < 5; k++) { const a = k * 1.26, l = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.55, 5), st); l.position.set(Math.cos(a) * 0.12, 0.27, Math.sin(a) * 0.12); l.rotation.set(Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4); o.add(l); }
+      for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), fl); b.position.set(Math.cos(k * 2.1) * 0.15, 0.55, Math.sin(k * 2.1) * 0.15); o.add(b); } }
+    else { for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.RingGeometry(0.25 + k * 0.25, 0.3 + k * 0.25, 28), new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.5 - k * 0.13, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.y = 0.05; o.add(r); } }
+    const glow = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.04; o.add(glow);
+    return o;
+  },
   buildWorld() {
     const L = this.look(); this.scene.fog.color.set(L.fog); this.sky.material.uniforms.top.value.set(L.skyTop); this.sky.material.uniforms.bot.value.set(L.skyBot);
     this.clearGhosts(); this.spin = []; this.fires = []; this.decoUnits = []; this.trees = []; this.treeAt = new Map(); this.lightSpots = [];
@@ -208,7 +222,7 @@ const R3 = {
     const z = Sim.s.zone, T = 8, cv = document.createElement('canvas'); cv.width = z.W * T; cv.height = z.H * T; const x = cv.getContext('2d');
     const L = this.look(); x.fillStyle = L.grass; x.fillRect(0, 0, cv.width, cv.height);
     const blobs = (test, col, r, a = 1) => { x.fillStyle = col; x.globalAlpha = a; x.beginPath(); for (let ty = 0; ty < z.H; ty++) for (let tx = 0; tx < z.W; tx++) if (test(ty * z.W + tx)) { x.moveTo((tx + 0.5 + r) * T, (ty + 0.5) * T); x.arc((tx + 0.5) * T, (ty + 0.5) * T, r * T, 0, 7); } x.fill(); x.globalAlpha = 1; };
-    const rnd = rngFrom(7); for (let k = 0; k < 900; k++) { x.fillStyle = rnd() < 0.5 ? 'rgba(120,160,70,.25)' : 'rgba(60,100,40,.25)'; x.beginPath(); x.arc(rnd() * cv.width, rnd() * cv.height, 6 + rnd() * 26, 0, 7); x.fill(); }
+    const rnd = rngFrom(7); for (let k = 0; k < 900; k++) { x.fillStyle = L.snowAll ? (rnd() < 0.5 ? 'rgba(255,255,255,.3)' : 'rgba(150,170,195,.18)') : rnd() < 0.5 ? 'rgba(120,160,70,.25)' : 'rgba(60,100,40,.25)'; x.beginPath(); x.arc(rnd() * cv.width, rnd() * cv.height, 6 + rnd() * 26, 0, 7); x.fill(); }
     x.filter = 'blur(3px)';
     for (const k of ['dirt', 'dead', 'ash', 'rift']) if (L[k]) { blobs(i => z.terr[i] === k, L[k], 1.1, 0.45); blobs(i => z.terr[i] === k, L[k], 0.8); }
     blobs(i => z.obs[i] === OB.MOUNTAIN, L.mountain, 1.0);
@@ -276,17 +290,18 @@ const R3 = {
       if (o === OB.MOUNTAIN) {
         const d = Math.max(1, depth[i]); if (this.look().cave) { if (d > 2) continue; const s = 0.75 + rnd() * 0.3 + (d - 1) * 0.25; put('rock' + (i % 3), x + 0.5 + (rnd() - 0.5) * 0.3, y + 0.5 + (rnd() - 0.5) * 0.3, s, 2.4 + rnd() * 1.6 + (d - 1) * 0.8, rnd() * 6.28, new THREE.Color().setHSL(0.07, 0.1, 0.26 + rnd() * 0.1), d < 2); continue; }
         if (d > 3 && rnd() < 0.45) continue;
-        const s = 1.2 + Math.min(d, 7) * 0.75 + rnd() * 0.8; const snow = this.look().snow && y < 12 && rnd() < 0.8 && d > 1;
+        const s = 1.2 + Math.min(d, 7) * 0.75 + rnd() * 0.8; const snow = this.look().snow && (this.look().snowAll ? rnd() < 0.85 : y < 12 && rnd() < 0.8 && d > 1);
         put('rock' + (i % 3), x + 0.5 + (rnd() - 0.5) * 0.6, y + 0.5 + (rnd() - 0.5) * 0.6, s, s * (0.9 + rnd() * 0.7), rnd() * 6.28, snow ? snowCol() : stoneCol(), d < 3);
-      } else if (o === OB.ROCK) put('rock' + (i % 3), x + 0.5, y + 0.6, 0.45 + rnd() * 0.25, 0.4 + rnd() * 0.2, rnd() * 6.28, stoneCol());
-      else if (!this.look().cave && o === OB.NONE && !z.road[i] && (z.terr[i] === 'grass' || (z.terr[i] === 'dirt' && rnd() < 0.3))) { for (let k = 0; k < 2; k++) if (rnd() < 0.4) put('tuft', x + rnd(), y + rnd(), 0.55 + rnd() * 0.35, 0.5 + rnd() * 0.4, rnd() * 6.28, new THREE.Color(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4), false);
+      } else if (o === OB.ROCK) put('rock' + (i % 3), x + 0.5, y + 0.6, 0.45 + rnd() * 0.25, 0.4 + rnd() * 0.2, rnd() * 6.28, this.look().snowAll && rnd() < 0.6 ? snowCol() : stoneCol());
+      else if (!this.look().cave && !this.look().noTufts && o === OB.NONE && !z.road[i] && (z.terr[i] === 'grass' || (z.terr[i] === 'dirt' && rnd() < 0.3))) { for (let k = 0; k < 2; k++) if (rnd() < 0.4) put('tuft', x + rnd(), y + rnd(), 0.55 + rnd() * 0.35, 0.5 + rnd() * 0.4, rnd() * 6.28, new THREE.Color(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.4), false);
         if (hd && rnd() < 0.05 && Math.hypot(x - AREAS.town.x, y - AREAS.town.y) > 15) { const r = rnd(), k = r < 0.3 ? 'fern' : r < 0.5 ? 'bush' : r < 0.7 ? 'fl0' : r < 0.85 ? 'fl1' : 'plant', sc = 0.8 + rnd() * 0.5; put(k, x + rnd(), y + rnd(), sc, sc, rnd() * 6.28, white, false); } }
       else if (o === OB.TREE) {
-        const t = z.terr[i], r = rnd(); const kind = t === 'dead' || t === 'ash' || t === 'rift' ? (r < 0.75 ? 'dead' : 'pine') : t === 'dirt' ? (r < 0.55 ? 'pine' : 'oak') : (r < 0.55 ? 'oak' : 'pine');
+        const t = z.terr[i], r = rnd(), TW = this.look().trees; const kind = TW && t !== 'dead' && t !== 'ash' && t !== 'rift' ? this.pickTree(TW, r) : t === 'dead' || t === 'ash' || t === 'rift' ? (r < 0.75 ? 'dead' : 'pine') : t === 'dirt' ? (r < 0.55 ? 'pine' : 'oak') : (r < 0.55 ? 'oak' : 'pine');
         // detailed trees are bigger, so deep forest keeps only some of them (the tiles still block the way)
         if (hd) { let inner = true; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (z.obs[i + dx + dy * z.W] !== OB.TREE) inner = false; if (rnd() < (inner ? 0.82 : 0.3)) continue; }
         const s = 0.95 + rnd() * 0.45; let col = new THREE.Color(1, 1, 1);
         if (kind === 'oak' && rnd() < this.look().autumn) col = new THREE.Color(1.9, 1.05, 0.45); else if (kind !== 'dead') col.setScalar(0.85 + rnd() * 0.3);
+        if (this.look().snowAll && kind !== 'dead' && rnd() < 0.7) col = new THREE.Color(1.25, 1.35, 1.45);
         const tx = x + 0.5 + (rnd() - 0.5) * 0.35, ty = y + 0.6 + (rnd() - 0.5) * 0.3;
         const c = put(hd ? kind + (kind === 'dead' ? 0 : kind === 'pine' ? (rnd() < 0.3 ? 0 : 1) : (rnd() < 0.35 ? 0 : 1)) : kind, tx, ty, s, s * (0.9 + rnd() * 0.25), rnd() * 6.28, col); const it = c.items[c.items.length - 1]; it.tree = true;
       }
@@ -295,7 +310,7 @@ const R3 = {
     for (let k = 0; k < (this.look().cave ? 0 : 420); k++) {
       const side = k % 4, t = rnd(); let x, y; const off = 3 + rnd() * 10;
       if (side === 0) { x = -off; y = t * z.H; } else if (side === 1) { x = z.W + off; y = t * z.H; } else if (side === 2) { x = t * z.W; y = -off; } else { x = t * z.W; y = z.H + off; }
-      const s = 6 + rnd() * 6; put('rock' + (k % 3), x, y, s, s * (1 + rnd() * 0.6), rnd() * 6.28, (side === 2 && this.look().snow) ? snowCol() : stoneCol(), false);
+      const s = 6 + rnd() * 6; put('rock' + (k % 3), x, y, s, s * (1 + rnd() * 0.6), rnd() * 6.28, ((side === 2 || this.look().snowAll) && this.look().snow) ? snowCol() : stoneCol(), false);
     }
     if (hd) for (const c of chunks.values()) if (c.kind.startsWith('rock')) for (const it of c.items) if (it.color.r < 1.2) it.color.lerp(white, 0.5);
     const geoOf = k => hd && hd[k] ? hd[k].geo : k === 'oak' ? G.oak : k === 'pine' ? G.pine : k === 'dead' ? G.dead : k === 'tuft' ? G.tuft : G.rocks[+k.slice(4)];
@@ -530,7 +545,7 @@ const R3 = {
     else if (e.kind === 'waystone') { const o = new THREE.Group(), pil = this.cloneAsset('ruin_pillar'), cr = this.cloneAsset('crystal_cluster'); if (pil) { pil.scale.setScalar(0.42); o.add(pil); } if (cr) { cr.scale.setScalar(0.32); cr.position.y = 0.05; cr.position.x = 0.7; o.add(cr); }
       const glow = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 40), new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.55, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.06; o.add(glow); o.userData.glow = glow;
       this.world.add(o); v = { e, node: o, portal: true, way: true, tag: this.makeTag(e) }; }
-    else if (e.kind === 'node') { const o = this.cloneAsset(e.m3 || 'crate'); o.scale.setScalar(e.m3 ? 0.3 : 0.55); this.scene.add(o); v = { e, node: o, tag: this.makeTag(e) }; }
+    else if (e.kind === 'node') { const o = e.gather ? this.gatherNode(e) : this.cloneAsset(e.m3 || 'crate'); if (!e.gather) o.scale.setScalar(e.m3 ? 0.3 : 0.55); this.scene.add(o); v = { e, node: o, tag: this.makeTag(e) }; }
     else { const L = this.lookOf(e); if (!L) return null; if (!this.gl[CHAR[L.m].file]) { this.loadModel(CHAR[L.m].file); return null; } const u = this.spawnUnit(L.m, L); v = { e, u, L, tag: this.makeTag(e), px: e.x, py: e.y, spd: 0, hp: e.hp, deadShown: false, hitT: 0 };
       if (e.wb) u.g.scale.multiplyScalar(1.7); else if (e.champ || e.rare || (e.boss && !L.size)) u.g.scale.multiplyScalar(e.boss ? 1.3 : 1.15);
       u.heading = e.kind === 'npc' ? 0 : (e.facing < 0 ? -Math.PI / 2 : Math.PI / 2); this.playAnim(u, 'idle'); if (u.cur) u.cur.time = Math.random() * 2; }
@@ -670,7 +685,7 @@ const R3 = {
       if (e.kind === 'portal') { const D = ZONES[e.exit ? Sim.s.zoneId : e.dest], f = UI.dungeonFit(D, p.level); name = e.exit ? '🚪 Exit' : `🏰 ${D.name} · Lv ${D.levels}`; color = e.exit ? '#cfe6ff' : f.c; }
       else if (e.kind === 'ally') { name = e.name; color = '#9fd0ff'; bar = e.dead ? null : e.hp / e.hpMax; }
       else if (e.kind === 'npc') { name = NPCS[e.key].name; color = '#9cff9c'; mark = UI.npcMark(e.key) || ''; if (mark === '…') { mark = '?'; el.classList.add('wait'); } else el.classList.remove('wait'); el.classList.toggle('train', mark === '📖'); }
-      else if (e.kind === 'node') { show = !(e.ready > Sim.s.t); mark = '✦'; }
+      else if (e.kind === 'node') { show = !(e.ready > Sim.s.t); mark = e.gather ? (e.icon || '✦') : '✦'; if (e.gather && show && Math.hypot(e.x - p.x, e.y - p.y) < 9) { name = e.name || ''; color = '#e8e0c0'; } }
       else if (e.kind === 'waystone') { const ok = (p.waystones || {})[e.key]; name = ok ? `🗿 ${WAYSTONES[e.key].name}` : '🗿 Waystone'; color = ok ? '#bfefff' : '#aab4bc'; }
       else if (e.kind === 'mob') {
         if (e.state === 'dead') { show = !!e.loot; mark = e.loot ? '✨' : ''; }

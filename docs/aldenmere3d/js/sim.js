@@ -15,7 +15,7 @@ const Sim = {
   // ---------- setup
   newWorld(zid = 'thornvale', opts = {}) {
     const zone = Zone.build(zid);
-    this.s = { zone, zoneId: zid, player: null, ents: [], t: 0, events: [], partyRun: !!opts.party, diff: ZONES[zid].dungeon ? (opts.diff || 0) : 0, teles: [] };
+    this.s = { zone, zoneId: zid, player: null, ents: [], t: 0, events: [], partyRun: !!opts.party, diff: ZONES[zid].dungeon ? (opts.diff || 0) : 0, key: ZONES[zid].mythicDg ? (opts.key || 0) : 0, teles: [] };
     for (const d of DUNGEONS) if (ZONES[d].parent === zid) this.s.ents.push({ id: NEXT_ID++, kind: 'portal', dest: d, x: ZONES[d].entrance[0], y: ZONES[d].entrance[1] });
     if (ZONES[zid].dungeon) this.s.ents.push({ id: NEXT_ID++, kind: 'portal', dest: ZONES[zid].parent, exit: true, x: ZONES[zid].exitAt[0], y: ZONES[zid].exitAt[1] });
     for (const k in NPCS) if (zoneOf(NPCS[k]) === zid) this.s.ents.push({ id: NEXT_ID++, kind: 'npc', key: k, x: NPCS[k].x, y: NPCS[k].y, facing: 1 });
@@ -38,13 +38,19 @@ const Sim = {
     const M = MOBS[type], dz = ZONES[this.s.zoneId].dungeon, party = this.s.partyRun, D = DIFF[this.s.diff || 0];
     if (dz) level += D.lv;
     let hk = 1, dk = 1;
-    if (dz) { if (o.boss) { hk = party ? 15 : 7; dk = party ? 1.9 : 1.45; } else if (o.temp) { hk = party ? 2 : 1.4; dk = party ? 1.3 : 1.1; } else { hk = party ? 4.4 : 2.6; dk = party ? 1.5 : 1.25; if (o.champ) { hk *= 1.9; dk *= 1.3; } } hk *= D.hp; dk *= D.dmg; }
+    const Z = ZONES[this.s.zoneId], raid = !!Z.raid, key = this.s.key || 0, aff = this.affixes();
+    if (dz && raid) { if (o.boss) { hk = party ? 26 : 12; dk = party ? 2.4 : 1.7; } else if (o.temp) { hk = party ? 4 : 2; dk = party ? 1.6 : 1.2; } else { hk = party ? 8 : 3.5; dk = party ? 1.9 : 1.4; if (o.champ) { hk *= 1.8; dk *= 1.25; } } hk *= D.hp; dk *= D.dmg; }
+    else if (dz) { if (o.boss) { hk = party ? 15 : 7; dk = party ? 1.9 : 1.45; } else if (o.temp) { hk = party ? 2 : 1.4; dk = party ? 1.3 : 1.1; } else { hk = party ? 4.4 : 2.6; dk = party ? 1.5 : 1.25; if (o.champ) { hk *= 1.9; dk *= 1.3; } } hk *= D.hp; dk *= D.dmg; }
+    if (dz && Z.mythicDg) { const mm = mythicMult(key); hk *= mm.hp * MYTHIC_BASE.hp / D.hp * (o.boss ? 1 : 0.7); dk *= mm.dmg * MYTHIC_BASE.dmg / D.dmg;
+      if (!o.boss && aff.includes('fortified')) { hk *= 1.25; dk *= 1.15; } if (o.boss && aff.includes('tyrannical')) { hk *= 1.3; dk *= 1.15; } }
     if (o.rare) { hk = 3.5; dk = 1.35; } if (o.world) { hk = 12; dk = 1.5; }
     const hpMax = Math.round((M.hp + M.hpL * (level - 1)) * hk);
     const m = { id: NEXT_ID++, kind: 'mob', type, level, x, y, home: { x, y }, hp: hpMax, hpMax, state: 'idle', target: null, swingT: 0, buffs: [], facing: Math.random() < 0.5 ? -1 : 1, wanderT: rnd(1, 6), elite: !!M.elite || !!o.champ || !!o.boss || !!o.rare || !!o.world, dungeon: !!dz, dmgMult: dk, threat: {},
-      pack: o.pack || null, champ: !!o.champ, boss: !!o.boss || !!o.world, temp: !!o.temp, rare: o.rare || null, wb: !!o.world, ev: o.ev || null, name: o.name || null, mech: o.mech || null, adds: o.adds || null };
+      pack: o.pack || null, champ: !!o.champ, boss: !!o.boss || !!o.world, temp: !!o.temp, rare: o.rare || null, wb: !!o.world, ev: o.ev || null, name: o.name || null, mech: o.mech || null, adds: o.adds || null, raging: dz && !o.boss && aff.includes('raging') };
     this.s.ents.push(m); return m;
   },
+  // the keystone affixes active in this Mythic dungeon run
+  affixes() { const s = this.s; if (!s || !ZONES[s.zoneId].mythicDg) return []; return AFFIXES.filter(a => (s.key || 0) >= a.at).map(a => a.k); },
   waystonePos(k) { const W = WAYSTONES[k], z = this.s.zone, A = W.area ? AREAS[W.area] : AREAS[ZONES[W.zone].town]; const cx = A.x + (W.area === ZONES[W.zone].town || !W.area ? 4 : 0), cy = A.y + (W.area === ZONES[W.zone].town || !W.area ? 3 : 0);
     for (let r = 0; r < 12; r += 0.5) for (let a = 0; a < 6.28; a += 0.4) { const x = Math.floor(cx + Math.cos(a) * r) + 0.5, y = Math.floor(cy + Math.sin(a) * r) + 0.5; if (Zone.walk(z, x, y) && Zone.walk(z, x + 1, y) && Zone.walk(z, x, y + 1) && Zone.walk(z, x - 1, y) && Zone.walk(z, x, y - 1)) return [x, y]; }
     return null; },
@@ -67,15 +73,17 @@ const Sim = {
   },
   leaveDungeon() { const p = this.player(), Z = ZONES[this.s.zoneId]; if (!Z.dungeon) return; const r = p.returnTo || { zone: Z.parent, x: Z.entrance[0], y: Z.entrance[1] + 2.2 }; p.returnTo = null; p.dead = false; this.travel(r.zone, { at: [r.x, r.y] }); },
   // the Dungeon Finder: you take one role, four companions take the rest (1 tank, 1 healer, 3 damage)
-  makeParty(role) {
+  makeParty(role, raid) {
     const pick = a => a[Math.floor(Math.random() * a.length)], dps = ['ranger', 'rogue', 'mage'].sort(() => Math.random() - 0.5);
+    if (raid) { const kits = ['guardian', 'guardian', 'cleric', 'cleric', 'cleric', 'ranger', 'rogue', 'mage', 'ranger', 'mage']; kits.splice(kits.indexOf(role === 'tank' ? 'guardian' : role === 'heal' ? 'cleric' : dps[0]), 1);
+      const used = {}; return kits.map(k => { const names = ALLY_NAMES[k].filter(n => !(used[k] || []).includes(n)); const name = pick(names.length ? names : ALLY_NAMES[k]); (used[k] = used[k] || []).push(name); return { kit: k, name }; }); }
     const kits = role === 'tank' ? ['cleric', ...dps] : role === 'heal' ? ['guardian', ...dps] : ['guardian', 'cleric', dps[0], dps[1]];
     return kits.map(k => ({ kit: k, name: pick(ALLY_NAMES[k]) }));
   },
   spawnParty(p) {
     if (!p.party || !ZONES[this.s.zoneId].dungeon) return;
-    const offs = [[-1.4, 1.2], [1.4, 1.2], [-2.2, 2.4], [2.2, 2.4]];
-    const dk = 1 + 0.25 * (this.s.diff || 0);
+    const offs = [[-1.4, 1.2], [1.4, 1.2], [-2.2, 2.4], [2.2, 2.4], [0, 2.6], [-3, 1], [3, 1], [-1.2, 3.6], [1.2, 3.6]];
+    const Zp = ZONES[this.s.zoneId], dk = (1 + 0.25 * (this.s.diff || 0)) * (Zp.mythicDg ? 1.4 * Math.pow(1.06, this.s.key || 0) : 1) * (Zp.raid ? 1.6 : 1);
     p.party.forEach((m, i) => { const K = ALLY_KIT[m.kit], lv = p.level, hpMax = Math.round((K.hp0 + K.hpL * lv) * dk);
       this.s.ents.push({ id: NEXT_ID++, kind: 'ally', kit: m.kit, role: K.role, name: m.name, level: lv, x: p.x + offs[i][0], y: p.y + offs[i][1], slot: offs[i], hp: hpMax, hpMax, buffs: [], facing: 1,
         dmg: K.dmg0 ? (K.dmg0 + K.dmgL * lv) * dk : 0, heal: K.heal0 ? (K.heal0 + K.healL * lv) * dk : 0, swing: K.swing || 2, swingT: 0, castT: 0, tauntCd: 0, ranged: !!K.ranged, target: null, dead: false }); });
@@ -115,11 +123,11 @@ const Sim = {
   // ride the caravan to another zone: a fresh world, the same hero
   travel(dest, opts = {}) {
     const p = this.player(); if (!p || p.dead || !ZONES[dest]) return; const D = ZONES[dest], from = this.s.zoneId;
-    if (D.dungeon && opts.party) { p.returnTo = { zone: from, x: p.x, y: p.y }; p.partyRole = opts.role || 'dps'; p.party = opts.members || this.makeParty(p.partyRole); }
+    if (D.dungeon && opts.party) { p.returnTo = { zone: from, x: p.x, y: p.y }; p.partyRole = opts.role || 'dps'; p.party = opts.members || this.makeParty(p.partyRole, !!D.raid); }
     else if (D.dungeon) { p.party = null; p.partyRole = null; p.returnTo = { zone: D.parent, x: D.entrance[0], y: D.entrance[1] + 2.2 }; }
     else { p.party = null; p.partyRole = null; }
     const wasMounted = p.buffs && !!p.buffs.find(b => b.k === 'mounted');
-    this.newWorld(dest, { party: !!(D.dungeon && p.party), diff: D.dungeon ? (opts.diff || 0) : 0 }); this.s.player = p; p.diff = this.s.diff; if (p.buffs && D.dungeon) p.buffs = p.buffs.filter(b => b.k !== 'mounted'); p.zone = dest; [p.x, p.y] = opts.at || D.arrive; if (opts.way) { const w = this.s.ents.find(e => e.kind === 'waystone' && e.key === opts.way); if (w) [p.x, p.y] = [w.x + 1, w.y]; } this.spawnParty(p);
+    this.newWorld(dest, { party: !!(D.dungeon && p.party), diff: D.dungeon ? (opts.diff || 0) : 0, key: opts.key || 0 }); this.s.player = p; p.diff = this.s.diff; p.key = this.s.key; if (p.buffs && D.dungeon) p.buffs = p.buffs.filter(b => b.k !== 'mounted'); p.zone = dest; [p.x, p.y] = opts.at || D.arrive; if (opts.way) { const w = this.s.ents.find(e => e.kind === 'waystone' && e.key === opts.way); if (w) [p.x, p.y] = [w.x + 1, w.y]; } this.spawnParty(p);
     Object.assign(p, { target: null, goto: null, chase: null, pending: null, charging: null, auto: false, area: null, path: null, combatT: 0 });
     this.recalc(p); this.msg(`You arrive in ${ZONES[dest].name}.`, 'quest'); this.emit({ t: 'zone', id: dest }); this.emit({ t: 'area', name: ZONES[dest].name, first: true });
   },
@@ -135,19 +143,20 @@ const Sim = {
       for (const [k, v] of Object.entries(t.fx)) { if (typeof v === 'object') for (const [a, n] of Object.entries(v)) fx[k][a] = (fx[k][a] || 0) + n * r; else fx[k] = (fx[k] || 0) + v * r; } }
     p.fx = fx; const bsum = k => p.buffs.reduce((n, b) => n + (BUFFS[b.k] && BUFFS[b.k][k] || 0), 0);
     for (const k in C.base) st[k] = C.base[k] + C.perLevel[k] * (p.level - 1);
-    for (const s of SLOTS) { const it = p.gear[s]; if (it) for (const k in it.stats) st[k] = (st[k] || 0) + it.stats[k]; }
+    for (const s of SLOTS) { const it = p.gear[s]; if (it) { const is = this.itemStats(it); for (const k in is) st[k] = (st[k] || 0) + is[k]; } }
+    for (const b of p.buffs) { const ad = BUFFS[b.k] && BUFFS[b.k].add; if (ad) for (const k in ad) { const kk = k === 'main' ? C.main : k; st[kk] = (st[kk] || 0) + ad[k]; } }
     if (this.buff(p, 'wellfed')) st.sta += BUFFS.wellfed.sta;
-    st.armor = Math.round(st.armor * (1 + 0.06 * this.tal(p, 'toughness')) * (this.buff(p, 'bashed') ? 1.3 : 1)); st.sta = Math.round(st.sta * (1 + 0.05 * this.tal(p, 'vitality'))); st.str = Math.round(st.str * (1 + 0.03 * this.tal(p, 'rampage'))); st.sta = Math.round(st.sta * (1 + (fx.sta || 0) / 100 + bsum('staMult'))); st.int = Math.round(st.int * (1 + (fx.int || 0) / 100 + bsum('intMult'))); st.agi = Math.round(st.agi * (1 + (fx.agi || 0) / 100));
+    st.armor = Math.round(st.armor * (1 + 0.06 * this.tal(p, 'toughness')) * (this.buff(p, 'bashed') ? 1.3 : 1)); st.sta = Math.round(st.sta * (1 + 0.05 * this.tal(p, 'vitality'))); st.str = Math.round(st.str * (1 + 0.03 * this.tal(p, 'rampage'))); st.sta = Math.round(st.sta * (1 + (fx.sta || 0) / 100 + bsum('staMult'))); st.int = Math.round(st.int * (1 + (fx.int || 0) / 100 + bsum('intMult'))); st.agi = Math.round(st.agi * (1 + (fx.agi || 0) / 100)); st.str = Math.round(st.str * (1 + (fx.str || 0) / 100)); st.armor = Math.round(st.armor * (1 + (fx.armor || 0) / 100)); p.dr = Math.min(40, fx.dr || 0);
     const frac = p.hpMax ? p.hp / p.hpMax : 1, shield = p.gear.shield, weapon = p.gear.weapon;
     p.stats = st; p.hpMax = Math.round((30 + st.sta * 10) * (this.buff(p, 'laststand') ? BUFFS.laststand.hpMult : 1)); p.hp = Math.min(p.hpMax, Math.max(1, Math.round(p.hpMax * frac)));
     p.ap = (p.cls === 'ranger' ? st.agi * 2 + st.str : st.str * 2) * (1 + (this.buff(p, 'shout') ? BUFFS.shout.ap + 0.05 * this.tal(p, 'boomingvoice') : 0) + bsum('apMult') + (fx.ap || 0) / 100);
-    p.sp = C.main === 'int' ? (st.int * 1.6 + p.level * 2) * (1 + (fx.sp || 0) / 100) : 0;
+    p.sp = C.main === 'int' ? (st.int * 1.6 + p.level * 2) * (1 + (fx.sp || 0) / 100 + bsum('spMult')) : 0;
     p.crit = 0.05 + (C.main === 'int' ? st.int * 0.0012 : st.agi * 0.002) + st.crit / 100 + this.tal(p, 'cruelty') / 100 + (this.buff(p, 'reckless') ? BUFFS.reckless.crit : 0) + (fx.crit || 0) / 100 + bsum('critAdd'); p.hit = st.hit / 100 + 0.02 * this.tal(p, 'weaponmastery') + (fx.hit || 0) / 100;
     p.haste = st.haste / 100 + (this.buff(p, 'flurry') ? 0.08 * this.tal(p, 'flurry') : 0) + (this.buff(p, 'enrage') && this.tal(p, 'frenzy') ? 0.1 : 0) + (fx.haste || 0) / 100 + bsum('hasteAdd');
     p.leg = {}; for (const sl of SLOTS) { const it = p.gear[sl]; if (it && it.leg) p.leg[it.leg] = true; } if (p.leg.swift) p.haste += 0.1;
-    p.dodge = 0.03 + st.agi * 0.0006 + st.dodge / 100 + this.tal(p, 'anticipation') / 100;
-    p.parry = weapon && p.cls === 'warrior' ? 0.03 + st.parry / 100 : 0;
-    p.block = shield && p.cls === 'warrior' ? 0.05 + st.block / 100 + this.tal(p, 'shieldspec') * 0.02 : 0; p.blockv = shield && p.cls === 'warrior' ? Math.round((st.blockv + st.str / 2) * (1 + 0.15 * this.tal(p, 'shieldmastery'))) : 0;
+    p.dodge = 0.03 + st.agi * 0.0006 + st.dodge / 100 + this.tal(p, 'anticipation') / 100 + (fx.dodge || 0) / 100;
+    p.parry = weapon && p.cls === 'warrior' ? 0.03 + st.parry / 100 + (fx.parry || 0) / 100 : 0;
+    p.block = shield && p.cls === 'warrior' ? 0.05 + st.block / 100 + this.tal(p, 'shieldspec') * 0.02 + (fx.block || 0) / 100 : 0; p.blockv = shield && p.cls === 'warrior' ? Math.round((st.blockv + st.str / 2) * (1 + 0.15 * this.tal(p, 'shieldmastery'))) : 0;
   },
   atkRange(p) { return p.cls === 'warrior' ? MELEE : CLASSES[p.cls].range; },
   weaponHit(p) { const w = p.gear.weapon || { dmg: [1, 2], speed: 2 }; return (rnd(w.dmg[0], w.dmg[1]) + p.ap / 14 * w.speed) * (w.twoHand ? 1 + 0.04 * this.tal(p, 'twohand') : 1) * (1 + 0.05 * this.tal(p, 'weaponmastery')); },
@@ -182,7 +191,7 @@ const Sim = {
   spentIn(p, tree, spec = p.spec) { const T = treesOf(p)[tree]; if (!T) return 0; return T.talents.reduce((n, t) => n + (p.specs[spec].pts[t.id] || 0), 0); },
   spent(p, spec = p.spec) { return Object.keys(treesOf(p)).reduce((n, k) => n + this.spentIn(p, k, spec), 0); },
   mainTree(p, spec = p.spec) { let best = null, bn = 0; for (const k in treesOf(p)) { const n = this.spentIn(p, k, spec); if (n > bn) { bn = n; best = k; } } return best; },
-  knows(p, k) { if (p.known.includes(k)) return true; const TS = treeSkillsOf(p); for (const tk in TS) for (const [a, n] of TS[tk]) if (a === k && this.spentIn(p, tk) >= n) return true; for (const tk in TREES) for (const t of TREES[tk].talents) if (t.ability === k && this.tal(p, t.id)) return true; return false; },
+  knows(p, k) { if (p.known.includes(k)) return true; const TS = treeSkillsOf(p); for (const tk in TS) for (const [a, n] of TS[tk]) if (a === k && this.spentIn(p, tk) >= n) return true; const TT = treesOf(p); for (const tk in TT) for (const t of TT[tk].talents) if (t.ability === k && this.tal(p, t.id)) return true; return false; },
   canLearnTalent(p, tree, t) { const r = this.tal(p, t.id); return r < t.max && this.spent(p) < this.talentPoints(p) && this.spentIn(p, tree) >= (t.tier - 1) * 2; },
   treeSkillsUnlocked(p, tree) { return (treeSkillsOf(p)[tree] || []).filter(([a, n]) => this.spentIn(p, tree) >= n).map(([a]) => a); },
   learnTalent(tree, id) {
@@ -271,13 +280,13 @@ const Sim = {
     if (dst.hp <= 0) return 0;
     let dmg = amount;
     if (dst.kind === 'ally') dmg *= dst.role === 'tank' ? 0.55 : 0.85;
-    if (dst.kind === 'player') { dmg *= (1 - this.armorCut(dst.stats.armor, src ? src.level : 1)) * (dst.leg && dst.leg.bulwark ? 0.9 : 1); if (this.buff(dst, 'mounted')) this.dismount(dst); }
+    if (dst.kind === 'player') { dmg *= (1 - this.armorCut(dst.stats.armor, src ? src.level : 1)) * (dst.leg && dst.leg.bulwark ? 0.9 : 1) * (1 - (dst.dr || 0) / 100); if (this.buff(dst, 'mounted')) this.dismount(dst); }
     if (dst.kind !== 'mob') for (const b of dst.buffs) { const t = BUFFS[b.k] && BUFFS[b.k].dmgTaken; if (t !== undefined) dmg *= t; }
     if (dmg <= 0.01) { this.float(dst.x, dst.y, 'Immune', '#cfe6ff'); return 0; }
     for (const b of dst.buffs) { const tk = BUFFS[b.k] && BUFFS[b.k].taken; if (tk) dmg *= tk; }
     if (opts.spell && src && src.buffs) for (const b of src.buffs) { const sd = BUFFS[b.k] && BUFFS[b.k].spellDmg; if (sd) dmg *= sd; }
     if (dst.kind === 'mob') { const sd = this.buff(dst, 'sunder'); if (sd) dmg *= 1 + 0.04 * (sd.n || 1); if (src && src.kind === 'player' && this.buff(dst, 'smash')) dmg *= 1.15; }
-    if (src && src.buffs) { for (const k of ['deathwish', 'demo']) if (this.buff(src, k)) dmg *= BUFFS[k].dmgDealt; if (src.kind === 'player' && this.buff(src, 'enrage')) dmg *= 1 + 0.04 * this.tal(src, 'enrage'); }
+    if (src && src.buffs) { for (const b of src.buffs) { const dd = BUFFS[b.k] && BUFFS[b.k].dmgDealt; if (dd) dmg *= dd; } if (src.kind === 'mob' && src.raging && src.hp < src.hpMax * 0.3) dmg *= 1.5; if (src.kind === 'player' && this.buff(src, 'enrage')) dmg *= 1 + 0.04 * this.tal(src, 'enrage'); }
     const raw = dmg;
     const crit = !opts.noCrit && Math.random() < (src && src.kind === 'player' ? src.crit + (opts.critBonus || 0) : 0.05);
     if (crit) dmg *= src && src.kind === 'player' ? 2 + 0.15 * this.tal(src, 'impale') + ((src.fx && src.fx.critDmg) || 0) / 100 : 2; dmg = Math.max(1, Math.round(dmg));
@@ -329,6 +338,9 @@ const Sim = {
         this.msg(`${nm} calls for help!`, 'bad'); break; }
       case 'heal': if (hpf > 0.9) break; m.casting = { k: 'heal', left: 2.6, dur: 2.6 }; this.msg(`${nm} begins to heal. Stun or interrupt it!`, 'bad'); this.float(m.x, m.y - 1, 'Casting heal…', '#9cff9c'); return true;
       case 'burn': { const amt = Math.max(1, Math.round(hit * 0.3)); for (const e of party) if (dist(e, m) < 14) this.addBuff(e, 'bossburn', { src: m.id, amt }); this.msg(`${nm} sets everyone ablaze!`, 'bad'); this.emit({ t: 'aoe', x: m.x, y: m.y, r: 6 }); break; }
+      case 'nova': this.tele(m, m.x, m.y, 6.5, 2.6, hit * 2.2, `${nm} gathers power for a nova. Run away from it!`); break;
+      case 'meteor': { const vs = [...party].sort(() => Math.random() - 0.5).slice(0, 3); for (const v of vs) this.tele(m, v.x, v.y, 2.4, 2.2, hit * 1.9); this.msg(`${nm} calls down meteors!`, 'bad'); break; }
+      case 'void': { const a0 = Math.random() * 6.28; for (let k = 0; k < 4; k++) { const a = a0 + k * Math.PI / 2; this.tele(m, m.x + Math.cos(a) * 4, m.y + Math.sin(a) * 4, 2.6, 2.4, hit * 1.7); } this.tele(m, m.x, m.y, 1.8, 2.4, hit * 1.7); this.msg(`${nm} tears open the void. Find a gap!`, 'bad'); break; }
       case 'frenzy': this.addBuff(m, 'bossfrenzy'); this.msg(`${nm} goes into a frenzy!`, 'bad'); this.float(m.x, m.y - 1, 'Frenzy!', '#ff9a3a', true); break;
     }
     return false;
@@ -352,6 +364,7 @@ const Sim = {
       for (const m of this.s.ents) if (m.kind === 'mob' && m.target === e.id) this.evade(m); return; }
     e.state = 'dead'; e.deadAt = this.s.t; e.buffs = [];
     if (e.casting) e.casting = null; if (e.boss) this.s.teles = this.s.teles.filter(T => T.src !== e.id);
+    if (e.dungeon && !e.boss && !e.temp && this.affixes().includes('bolstering')) for (const o of this.s.ents) if (o.kind === 'mob' && o !== e && !o.boss && o.hp > 0 && o.state !== 'dead' && dist(o, e) < 8) { o.dmgMult *= 1.15; o.hpMax = Math.round(o.hpMax * 1.15); o.hp = Math.round(o.hp * 1.15); this.float(o.x, o.y - 1, 'Bolstered', '#ff9a3a'); }
     const p = this.player(); if (e.rare || e.wb || e.ev) this.specialDeath(e, killer); if (e.temp) { e.respawn = Infinity; e.loot = null; if (p) { const xp = Math.round(this.mobXp(e, p) * 0.3); if (xp) this.gainXp(p, xp); } return; }
     if (!p || (killer !== p && !(killer && killer.kind === 'ally'))) { e.respawn = this.s.t + (e.dungeon ? 3600 : 120); return; }
     p.kills++; p.victoryT = BUFFS.victory.dur;
@@ -361,7 +374,9 @@ const Sim = {
     this.questEvent('kill', e.type, e);
     if (p.target === e.id) { p.auto = false; }
     if (e.boss && ZONES[this.s.zoneId].dungeon) { const Z = ZONES[this.s.zoneId], zid = this.s.zoneId, d = this.s.diff || 0; for (const o of this.s.ents) if (o.kind === 'mob' && o.temp && o.hp > 0) { o.hp = 0; o.state = 'dead'; o.deadAt = this.s.t; o.respawn = Infinity; }
-      if (Z.bosses[Z.bosses.length - 1] === e.type) { p.clears = p.clears || {}; p.clears[zid] = Math.max(p.clears[zid] || 0, d + 1); this.msg(`${Z.name} (${DIFF[d].name}) cleared!${d < 2 && p.clears[zid] === d + 1 ? ` ${DIFF[d + 1].name} difficulty unlocked.` : ''}`, 'quest'); this.emit({ t: 'cleared', zone: zid, diff: d }); } }
+      if (Z.bosses[Z.bosses.length - 1] === e.type && Z.mythicDg) { p.mythic = p.mythic || {}; const k = this.s.key || 0, best = p.mythic[zid] || 0; if (k + 1 > best) p.mythic[zid] = Math.min(MYTHIC_MAX, k + 1);
+        this.msg(`${Z.name} +${k} cleared!${k + 1 > best && k < MYTHIC_MAX ? ` Keystone +${k + 1} unlocked.` : ''}`, 'quest'); this.emit({ t: 'cleared', zone: zid, diff: 2, key: k }); }
+      else if (Z.bosses[Z.bosses.length - 1] === e.type) { p.clears = p.clears || {}; p.clears[zid] = Math.max(p.clears[zid] || 0, d + 1); this.msg(`${Z.name} (${DIFF[d].name}) cleared!${d < 2 && p.clears[zid] === d + 1 ? ` ${DIFF[d + 1].name} difficulty unlocked.` : ''}`, 'quest'); this.emit({ t: 'cleared', zone: zid, diff: d }); } }
   },
   // the living party member with the most threat on this monster (switching needs 10% more, like the real thing)
   topThreat(m, cur) {
@@ -401,12 +416,15 @@ const Sim = {
   rollDungeonLoot(m, p) {
     const M = MOBS[m.type], Z = ZONES[this.s.zoneId], L = { gold: Math.round(rnd(2, 5) * m.level * (m.elite ? 8 : 1)), items: [] }, tag = it => { it.from = Z.name; return it; };
     if (Math.random() < 0.45) { const j = JUNK[M.loot][Math.floor(Math.random() * JUNK[M.loot].length)]; L.items.push({ name: j.n, junk: true, value: j.v + m.level * 2, n: 1 }); }
-    const DF = DIFF[this.s.diff || 0], il = m.level + 1 + DF.ilvl, SL = CLASS_SLOTS[p.cls], anySlot = () => SL[Math.floor(Math.random() * SL.length)];
+    const DF = DIFF[this.s.diff || 0], key = this.s.key || 0, il = m.level + 1 + DF.ilvl + (Z.mythicDg ? 6 + Math.min(20, key) * 2 : 0) + (Z.raid ? 14 : 0), SL = CLASS_SLOTS[p.cls], anySlot = () => SL[Math.floor(Math.random() * SL.length)];
     if (m.boss) { // every boss: two rare pieces, one for each role; a chance of epic, and on Mythic a rare chance of a legendary
-      const final = Z.bosses[Z.bosses.length - 1] === m.type, epic = Math.random() < DF.epic[final ? 1 : 0], slots = [...SL].sort(() => Math.random() - 0.5), rl = CLASSES[p.cls].roles;
+      const final = Z.bosses[Z.bosses.length - 1] === m.type, epic = Z.raid || Math.random() < (Z.mythicDg ? Math.min(1, 0.6 + key * 0.04 + (final ? 0.3 : 0)) : DF.epic[final ? 1 : 0]), slots = [...SL].sort(() => Math.random() - 0.5), rl = CLASSES[p.cls].roles;
       L.items.push(tag(this.makeItem(slots[0], il, epic ? 4 : 3, rl[rl.length - 1])), tag(this.makeItem(slots[1], il, 3, rl[0])));
       if (epic) this.msg(`${M.name} dropped something epic!`, 'good');
-      if (Math.random() < DF.leg[final ? 1 : 0]) { L.items.push(tag(this.makeLegendary(slots[2] || slots[0], il + 2, p))); this.msg(`${M.name} dropped a LEGENDARY item!`, 'good'); }
+      if (Z.raid || Z.mythicDg) { const extra = Z.raid ? (final ? 2 : 1) : key >= 10 ? 1 : 0; for (let k = 0; k < extra; k++) L.items.push(tag(this.makeItem(slots[2 + k] || anySlot(), il, Math.random() < 0.5 ? 4 : 3, rl[k % rl.length])));
+        for (const it of L.items) if (it.slot && it.slot !== 'shield' && Math.random() < 0.6) it.sockets = (it.sockets || 0) + 1; }
+      const legC = Z.raid ? (final ? 0.25 : 0.08) : Z.mythicDg ? Math.min(0.3, 0.02 + key * 0.012 + (final ? 0.05 : 0)) : DF.leg[final ? 1 : 0];
+      if (Math.random() < legC) { L.items.push(tag(this.makeLegendary(slots[2] || slots[0], il + 2, p))); this.msg(`${M.name} dropped a LEGENDARY item!`, 'good'); }
       L.gold = Math.round(L.gold * (1 + DF.ilvl / 3));
     } else if (m.champ) { if (Math.random() < 0.45) L.items.push(tag(this.makeItem(anySlot(), il - 1, Math.random() < 0.25 + 0.1 * (this.s.diff || 0) ? 3 : 2))); }
     else if (Math.random() < 0.25) L.items.push(tag(this.makeItem(anySlot(), il - 1, Math.max(2, this.rollRarity()))));
@@ -414,9 +432,12 @@ const Sim = {
     for (const qk in p.quests) { const q = QUESTS[qk], st = p.quests[qk]; if (st.state === 'active' && q.kind === 'collect' && q.mob === m.type && st.count < q.n && Math.random() < q.chance) L.items.push({ quest: qk, name: q.item, n: 1 }); }
     return L;
   },
+  // an item's stats with its gems and enchant added
+  itemStats(it) { if (!it.gems && !it.ench) return it.stats || {}; const o = { ...(it.stats || {}) }, main = CLASSES[(this.s && this.s.player && this.s.player.cls) || it.cls || 'warrior'].main, add = (k, v) => { k = k === 'main' ? main : k; o[k] = (o[k] || 0) + v; };
+    for (const g of it.gems || []) if (g && GEM_CUTS[g.cut]) add(GEM_CUTS[g.cut].stat, GEM_CUTS[g.cut].vals[g.t - 1]); if (it.ench && ENCHANTS[it.ench.k]) add(ENCHANTS[it.ench.k].stat, ENCHANTS[it.ench.k].vals[it.ench.t - 1]); return o; },
   // how good an item is for you right now: your class, and the role of the setup you are in
   itemScore(p, it) {
-    if (!it || !it.slot) return 0; const role = this.specRole(p), main = CLASSES[p.cls].main, st = it.stats || {};
+    if (!it || !it.slot) return 0; const role = this.specRole(p), main = CLASSES[p.cls].main, st = this.itemStats(it);
     const W = role === 'tank' ? { sta: 1.6, armor: 0.06, dodge: 1.4, parry: 1.4, block: 1.2, blockv: 0.25, str: 0.6, agi: 0.5, hit: 0.5, crit: 0.4, haste: 0.4, int: 0.1, spirit: 0.1 }
       : role === 'heal' ? { int: 1.5, spirit: 1.1, sta: 0.6, crit: 1, haste: 1.1, armor: 0.01, hit: 0.2, str: 0, agi: 0 }
       : { [main]: 1.5, sta: 0.55, crit: 1.2, hit: 1.1, haste: 1.1, armor: 0.01, dodge: 0.2, parry: 0.2, block: 0, blockv: 0 };
@@ -460,7 +481,8 @@ const Sim = {
     if (rarity >= 2) { it.stats[O.main] = Math.max(1, Math.round(budget * 0.35)); const sec = pick(O.secondary.filter(k => k !== 'block' || slot === 'shield' || Math.random() < 0.3)); it.stats[sec] = (it.stats[sec] || 0) + pct(); suffixStat = sec;
       if (rarity >= 3) { it.stats.sta = (it.stats.sta || 0) + Math.max(1, Math.round(budget * 0.2)); const s2 = pick(O.secondary); it.stats[s2] = (it.stats[s2] || 0) + pct(); } }
     else if (rarity === 1 && Math.random() < 0.45) it.stats[O.main] = Math.max(1, Math.round(budget * 0.15));
-    it.cls = cls; it.name = `${pick(ilvl >= 11 && ITEM_ADJ_HI[rarity] ? ITEM_ADJ_HI[rarity] : ITEM_ADJ[rarity])} ${pick(base)}${rarity >= 2 ? ' ' + (ROLE_SUFFIX[role][suffixStat] || CLASS_MAIN_SUFFIX[suffixStat] || 'of Power') : ''}`;
+    if (ilvl >= 15 && rarity >= 2 && slot !== 'shield' && Math.random() < [0, 0, 0.12, 0.3, 0.5, 0.6][rarity]) it.sockets = 1;
+    it.cls = cls; it.name = `${pick(adjFor(ilvl, rarity))} ${pick(base)}${rarity >= 2 ? ' ' + (ROLE_SUFFIX[role][suffixStat] || CLASS_MAIN_SUFFIX[suffixStat] || 'of Power') : ''}`;
     return it;
   },
   addItem(p, it) {
@@ -488,21 +510,31 @@ const Sim = {
   useItem(p, bagIdx) {
     const it = p.bags[bagIdx]; if (!it) return;
     if (it.slot) return this.equip(p, bagIdx);
-    if (it.cons === 'potion') return this.usePotion(p);
-    if (it.cons === 'bread') { if (p.combatT > 0) { this.msg('You cannot eat in combat.', 'bad'); return; } p.eat = 12; p.auto = false; it.n--; if (it.n <= 0) p.bags[bagIdx] = null; this.addBuff(p, 'wellfed'); this.msg('You sit down to eat.', 'info'); }
+    const C = it.cons && CONSUMABLES[it.cons]; if (!C) return;
+    if (C.heal) return this.usePotion(p, bagIdx);
+    if (C.mana) { if (p.potionCd > 0) { this.msg('The potion is not ready yet.', 'bad'); return; } if (CLASSES[p.cls].resource === 'rage') { this.msg('You have no mana to restore.', 'bad'); return; }
+      p.res = Math.min(100, p.res + 100 * C.mana); p.potionCd = C.cd; this.float(p.x, p.y, `+${Math.round(100 * C.mana)}%`, '#7fb8ff', true); it.n--; if (it.n <= 0) p.bags[bagIdx] = null; this.emit({ t: 'sfx', k: 'heal' }); return; }
+    if (C.buff && !C.food) return this.useBuffItem(p, bagIdx);
+    if (it.cons === 'bread' || C.food) { if (p.combatT > 0) { this.msg('You cannot eat in combat.', 'bad'); return; } p.eat = 12; p.auto = false; it.n--; if (it.n <= 0) p.bags[bagIdx] = null; this.dropCat(p, 'food'); this.addBuff(p, C.buff || 'wellfed'); this.recalc(p); this.msg('You sit down to eat.', 'info'); }
   },
-  usePotion(p) {
+  // the best consumable of a kind in your bags: 'heal' (healing potions) or 'food' (bread and cooked food)
+  bestCons(p, kind) { let best = null, bv = -1; for (const b of p.bags) { const C = b && b.cons && CONSUMABLES[b.cons]; if (!C) continue; const v = kind === 'heal' ? C.heal || 0 : b.cons === 'bread' ? 0.5 : C.food ? 1 + parseInt(b.cons.slice(4)) : 0; if (v > 0 && v > bv) { bv = v; best = b; } } return best; },
+  // elixirs, flasks and whetstones: one of each kind at a time (a flask counts as both elixirs)
+  dropCat(p, cat) { const cats = cat === 'flask' ? ['flask', 'battle', 'guard'] : cat === 'battle' || cat === 'guard' ? [cat, 'flask'] : [cat]; p.buffs = p.buffs.filter(b => !cats.includes((BUFFS[b.k] || {}).cat)); },
+  useBuffItem(p, bagIdx) { const it = p.bags[bagIdx], C = CONSUMABLES[it.cons], B = BUFFS[C.buff]; this.dropCat(p, B.cat); this.addBuff(p, C.buff); this.recalc(p); it.n--; if (it.n <= 0) p.bags[bagIdx] = null;
+    this.float(p.x, p.y - 1.2, B.name, '#ffe9a8'); this.msg(`${B.name}: active for ${Math.round(B.dur / 60)} minutes.`, 'good'); this.emit({ t: 'sfx', k: 'buff' }); },
+  usePotion(p, bagIdx) {
     if (p.potionCd > 0) { this.msg('The draught is not ready yet.', 'bad'); return; }
-    const i = p.bags.findIndex(b => b && b.cons === 'potion'); if (i < 0) { this.msg('You have no Healing Draughts.', 'bad'); return; }
-    const h = Math.round(p.hpMax * CONSUMABLES.potion.heal); p.hp = Math.min(p.hpMax, p.hp + h); p.potionCd = CONSUMABLES.potion.cd; this.float(p.x, p.y, `+${h}`, '#6fdc6a', true);
+    const pot = bagIdx !== undefined ? p.bags[bagIdx] : this.bestCons(p, 'heal'), i = p.bags.indexOf(pot); if (i < 0) { this.msg('You have no healing potions.', 'bad'); return; }
+    const C = CONSUMABLES[pot.cons], h = Math.round(p.hpMax * C.heal); p.hp = Math.min(p.hpMax, p.hp + h); p.potionCd = C.cd; this.float(p.x, p.y, `+${h}`, '#6fdc6a', true);
     p.bags[i].n--; if (p.bags[i].n <= 0) p.bags[i] = null; this.emit({ t: 'sfx', k: 'heal' });
   },
   // ---------- abilities
   canUse(p, key) {
     if (key === 'hearth') return !p.dead && !p.casting && !(p.cds.hearth > 0) && p.combatT <= 0;
     if (key === 'mount') return !p.dead && !p.casting && p.level >= MOUNT_LEVEL && (p.combatT <= 0 || !!this.buff(p, 'mounted')) && !ZONES[this.s.zoneId].dungeon;
-    if (key === 'potion') return p.potionCd <= 0 && p.bags.some(b => b && b.cons === 'potion');
-    if (key === 'bread') return p.combatT <= 0 && p.eat <= 0 && !p.dead && p.bags.some(b => b && b.cons === 'bread');
+    if (key === 'potion') return p.potionCd <= 0 && !!this.bestCons(p, 'heal');
+    if (key === 'bread') return p.combatT <= 0 && p.eat <= 0 && !p.dead && !!this.bestCons(p, 'food');
     const A = ABILITIES[key]; if (!A || !this.knows(p, key) || p.dead || p.casting) return false;
     if ((p.cds[key] || 0) > 0 || (!A.offGcd && p.gcd > 0) || this.stunned(p)) return false;
     if (A.kind === 'victory' && p.victoryT <= 0) return false;
@@ -517,7 +549,7 @@ const Sim = {
     if (key === 'hearth' || key === 'mount') return this.useTravel(p, key);
     if (this.buff(p, 'mounted')) this.dismount(p);
     if (key === 'potion') return this.usePotion(p);
-    if (key === 'bread') { const i = p.bags.findIndex(b => b && b.cons === 'bread'); if (i < 0) { this.msg('You have no Honey Bread. Buy some from Gamlin at the inn.', 'bad'); return; } return this.useItem(p, i); }
+    if (key === 'bread') { const i = p.bags.indexOf(this.bestCons(p, 'food')); if (i < 0) { this.msg('You have no Honey Bread. Buy some from Gamlin at the inn.', 'bad'); return; } return this.useItem(p, i); }
     const A = ABILITIES[key]; if (!A || !this.knows(p, key) || p.casting) return;
     if ((p.cds[key] || 0) > 0 || (!A.offGcd && p.gcd > 0)) return;
     const cost = this.cost(p, key); if (p.res < cost) { this.msg(`Not enough ${CLASSES[p.cls].resource}.`, 'bad'); return; }
@@ -647,7 +679,7 @@ const Sim = {
     }
     if (A.kind === 'heal') {
       const targets = A.group ? this.partyAlive().filter(f => dist(f, p) < A.group) : A.self ? [p] : [t || p];
-      const hm = (1 + (fx.heal || 0) / 100) * (this.buff(p, 'apotheosis') ? BUFFS.apotheosis.healMult : 1);
+      const hm = (1 + (fx.heal || 0) / 100) * p.buffs.reduce((n, b) => n * ((BUFFS[b.k] && BUFFS[b.k].healMult) || 1), 1);
       for (const f of targets) {
         if (A.cleanse) { const n = f.buffs.length; f.buffs = f.buffs.filter(b => !this.isHarmful(b.k)); if (f.buffs.length !== n) { this.float(f.x, f.y - 1, 'Cleansed', '#9fe8ff'); if (f.kind === 'player') this.recalc(f); } }
         if (A.buffOn) { this.addBuff(f, A.buffOn); this.float(f.x, f.y - 1, BUFFS[A.buffOn].name, '#ffe9a8'); }
@@ -757,7 +789,7 @@ const Sim = {
   sellJunk() { const p = this.player(); let v = 0; p.bags.forEach((it, i) => { if (it && (it.junk || it.rarity === 0) && !this.setsOf(p, it).length) v += this.sell(i); }); return v; },
   learn(k) { const p = this.player(), A = ABILITIES[k]; if (p.level < A.lvl || p.gold < A.train || p.known.includes(k)) return false; p.gold -= A.train; p.known.push(k); for (const sp of p.specs) { const e = sp.bar.indexOf(null); if (e >= 0 && e < 6) sp.bar[e] = k; } this.msg(`You have learned ${A.name}.`, 'good'); return true; },
   rest() { const p = this.player(); p.hp = p.hpMax; p.res = 0; p.bind = { zone: this.s.zoneId, x: p.x, y: p.y }; this.msg(`You rest at the inn. Health restored, progress saved, and your Hearthstone is set to ${AREAS[ZONES[this.s.zoneId].town].name}.`, 'good'); },
-  release() { const p = this.player(); const [x, y] = this.townSpawn(); Object.assign(p, { dead: false, x, y, hp: Math.round(p.hpMax * 0.5), res: 0, target: null, auto: false, buffs: [] }); this.recalc(p); const Z = ZONES[this.s.zoneId]; this.msg(Z.dungeon ? 'You wake at the dungeon entrance, weakened but alive.' : `You return to ${AREAS[Z.town].name}, weakened but alive.`, 'info');
+  release() { const p = this.player(); const [x, y] = this.townSpawn(); Object.assign(p, { dead: false, x, y, hp: Math.round(p.hpMax * 0.5), res: 0, target: null, auto: false, buffs: p.buffs.filter(b => BUFFS[b.k] && BUFFS[b.k].keep) }); this.recalc(p); const Z = ZONES[this.s.zoneId]; this.msg(Z.dungeon ? 'You wake at the dungeon entrance, weakened but alive.' : `You return to ${AREAS[Z.town].name}, weakened but alive.`, 'info');
     for (const e of this.s.ents) if (e.kind === 'ally') { e.dead = false; e.hp = Math.round(e.hpMax * 0.6); e.x = x + e.slot[0]; e.y = y + e.slot[1]; } for (const m of this.s.ents) if (m.kind === 'mob' && m.state === 'chase') this.evade(m); },
 
   // ---------- the tick
@@ -766,6 +798,7 @@ const Sim = {
     if (p && !p.dead) this.updatePlayer(p, dt);
     for (const e of s.ents) if (e.kind === 'mob') this.updateMob(e, dt); else if (e.kind === 'ally') this.updateAlly(e, dt);
     if (p && (s.wt = (s.wt || 0) - dt) <= 0) { s.wt = 2; this.worldTick(p); }
+    if (p && !p.dead && p.combatT > 0 && s.key >= 8 && ZONES[s.zoneId].mythicDg) { s.volT = (s.volT ?? 6) - dt; if (s.volT <= 0) { s.volT = rnd(7, 11); const foe = this.attackers(p)[0]; if (foe) this.tele(foe, p.x + rnd(-0.6, 0.6), p.y + rnd(-0.6, 0.6), 1.8, 1.6, (MOBS[foe.type].dmg + MOBS[foe.type].dmgL * foe.level) * 1.2, 'Volcanic: the ground erupts under you!'); } }
     this.updateTeles(dt); if (s.ents.some(e => e.temp && e.state === 'dead' && s.t - e.deadAt > 8)) s.ents = s.ents.filter(e => !(e.temp && e.state === 'dead' && s.t - e.deadAt > 8));
     for (const e of [...s.ents, p]) if (e && e.buffs && e.buffs.length) this.tickBuffs(e, dt);
   },
@@ -789,7 +822,7 @@ const Sim = {
     if (!this.s.wayT || this.s.t > this.s.wayT) { this.s.wayT = this.s.t + 0.5; for (const e of this.s.ents) if (e.kind === 'waystone' && dist(p, e) < 3 && !(p.waystones || {})[e.key]) { p.waystones = p.waystones || {}; p.waystones[e.key] = true; this.msg(`Waystone discovered: ${WAYSTONES[e.key].name}.`, 'quest'); this.emit({ t: 'sfx', k: 'quest' }); } }
     const ak = Zone.areaAt(p.x, p.y); if (ak && !p.explored[ak]) { p.explored[ak] = true; this.emit({ t: 'area', name: AREAS[ak].name, first: true }); this.questEvent('explore', ak); }
     if (ak !== p.area) { p.area = ak; if (ak) this.emit({ t: 'area', name: AREAS[ak].name }); }
-    if (p.casting) { if ((p.input && (p.input.x || p.input.y)) || (p.combatT > 0 && ['spec', 'hearth', 'mount', 'way'].includes(p.casting.k)) || this.stunned(p)) { p.casting = null; this.msg('Interrupted.', 'bad'); } else { p.casting.left -= dt; if (p.casting.left <= 0) { const c = p.casting; p.casting = null; if (c.k === 'spec') this.finishSwitch(c.i); if (c.k === 'spell') this.finishCast(p, c); if (c.k === 'hearth' || c.k === 'mount' || c.k === 'way') this.finishTravelCast(p, c); } return; } }
+    if (p.casting) { if ((p.input && (p.input.x || p.input.y)) || (p.combatT > 0 && ['spec', 'hearth', 'mount', 'way', 'gather'].includes(p.casting.k)) || this.stunned(p)) { p.casting = null; this.msg('Interrupted.', 'bad'); } else { p.casting.left -= dt; if (p.casting.left <= 0) { const c = p.casting; p.casting = null; if (c.k === 'spec') this.finishSwitch(c.i); if (c.k === 'spell') this.finishCast(p, c); if (c.k === 'hearth' || c.k === 'mount' || c.k === 'way') this.finishTravelCast(p, c); if (c.k === 'gather') this.finishGather(p, c); } return; } }
     const bs = this.buff(p, 'bladestorm'); if (bs) { bs.tickT = (bs.tickT || 0) - dt; if (bs.tickT <= 0) { bs.tickT = 0.6; let n = 0; for (const m of this.s.ents) if (m.kind === 'mob' && m.state !== 'dead' && m.hp > 0 && dist(m, p) < 2.7) { this.hurt(p, m, this.weaponHit(p) * 0.75, { melee: true, sweep: true }); n++; } this.emit({ t: 'aoe', x: p.x, y: p.y, r: 2.7 }); if (n) p.combatT = 6; } }
     if (this.stunned(p)) return;
     // charge: a fast dash to the target
@@ -860,7 +893,7 @@ const Sim = {
   salvageYield(it) { if (!it || !it.slot) return null; const y = { ...SALVAGE[Math.min(5, it.rarity || 0)] }, k = Object.keys(y)[0]; y[k] += Math.floor((it.ilvl || 1) / 8); if (it.up) { y.scrap = (y.scrap || 0) + it.up * 2; if (it.rarity >= 2) y.dust = (y.dust || 0) + it.up; } return y; },
   salvage(p, bi) { const it = p.bags[bi]; if (!it || !it.slot) return null; if (p.combatT > 0) { this.msg('You cannot salvage in combat.', 'bad'); return null; } const y = this.salvageYield(it); p.bags[bi] = null; const txt = this.giveMats(p, y); this.msg(`Salvaged ${it.name}: ${txt}`, 'info'); this.emit({ t: 'sfx', k: 'equip' }); return y; },
   afford(p, c) { p.mats = p.mats || {}; return p.gold >= (c.gold || 0) && Object.keys(MATS).every(k => (p.mats[k] || 0) >= (c[k] || 0)); },
-  pay(p, c) { if (!this.afford(p, c)) { this.msg('You do not have enough materials or gold.', 'bad'); return false; } p.gold -= c.gold || 0; for (const k in MATS) p.mats[k] -= c[k] || 0; return true; },
+  pay(p, c) { if (!this.afford(p, c)) { this.msg('You do not have enough materials or gold.', 'bad'); return false; } p.gold -= c.gold || 0; for (const k in MATS) if (c[k]) p.mats[k] = (p.mats[k] || 0) - c[k]; return true; },
   upgradeCost(it) { const n = it.up || 0, r = it.rarity || 0, i0 = it.base ? it.base.ilvl : it.ilvl; return { gold: Math.round((8 + i0 * 3) * (n + 1)), scrap: 3 + 2 * n, dust: r >= 2 ? 1 + n : 0, shard: r >= 3 ? Math.ceil((n + 1) / 2) : 0, ember: r >= 4 && n >= 3 ? 1 : 0 }; },
   applyUp(it) { if (!it.base) it.base = { stats: { ...it.stats }, dmg: it.dmg ? [...it.dmg] : null, ilvl: it.ilvl, name: it.name, value: it.value };
     const B = it.base, u = it.up || 0, f = 1 + 0.08 * u; it.stats = {}; for (const k in B.stats) { const v = B.stats[k]; it.stats[k] = v > 0 ? Math.max(Math.round(v * f), v + Math.ceil(u / 2)) : v; }
@@ -878,6 +911,7 @@ const Sim = {
   // ---------- the living world: rare monsters, world bosses and timed zone events
   killMats(e, p) { let m = null; const d = this.s.diff || 0, Z = ZONES[this.s.zoneId];
     if (e.wb) m = { shard: 3, ember: 1 }; else if (e.rare) m = { dust: 2, shard: 1 };
+    else if (e.boss && (Z.raid || Z.mythicDg)) m = { dust: 4 + Math.floor((this.s.key || 0) / 3), shard: 2 + Math.floor((this.s.key || 0) / 4), ember: Z.bosses[Z.bosses.length - 1] === e.type ? 1 + (Z.raid ? 1 : 0) : 0 };
     else if (e.boss && Z.dungeon) m = { dust: 2 + d, shard: d, ember: d >= 2 && Z.bosses[Z.bosses.length - 1] === e.type ? 1 : 0 };
     else if (e.champ && Math.random() < 0.3) m = { dust: 1 }; else if (e.elite && Math.random() < 0.5) m = { scrap: 2, dust: 1 };
     if (m) this.giveMats(p, m, e.x, e.y); },
@@ -926,7 +960,8 @@ const Sim = {
     const p = this.player(); return JSON.stringify({ v: 1, p: { ...p, input: null, goto: null, chase: null, pending: null, charging: null, casting: null, target: null, auto: false, moving: false, path: null }, nextItem: NEXT_ITEM, savedAt: Date.now() });
   },
   load(json) {
-    const d = JSON.parse(json), zl = ZONES[d.p.zone] ? d.p.zone : 'thornvale'; this.newWorld(zl, { party: !!(ZONES[zl].dungeon && d.p.party), diff: d.p.diff || 0 }); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.autoRetaliate === undefined) p.autoRetaliate = true; if (p.autoLoot === undefined) p.autoLoot = true; p.waystones = p.waystones || { brightwater: true }; p.buffs = p.buffs.filter(b => b.k !== 'mounted'); if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
+    const d = JSON.parse(json), zl = ZONES[d.p.zone] ? d.p.zone : 'thornvale'; this.newWorld(zl, { party: !!(ZONES[zl].dungeon && d.p.party), diff: d.p.diff || 0, key: d.p.key || 0 }); NEXT_ITEM = d.nextItem || 1000; const p = d.p; p.id = NEXT_ID++; p.buffs = (p.buffs || []).filter(b => BUFFS[b.k]); p.casting = null; if (p.autoRetaliate === undefined) p.autoRetaliate = true; if (p.autoLoot === undefined) p.autoLoot = true; p.waystones = p.waystones || { brightwater: true }; p.buffs = p.buffs.filter(b => b.k !== 'mounted'); if (p.gear.shield && !p.gear.shield.stats.blockv) p.gear.shield.stats.blockv = 4;
+    if (p.mats) for (const k in p.mats) if (typeof p.mats[k] !== 'number' || !(p.mats[k] >= 0)) delete p.mats[k];
     p.zone = this.s.zoneId; this.s.player = p; this.recalc(p); if (!Zone.walk(this.s.zone, p.x, p.y)) [p.x, p.y] = this.townSpawn(); this.spawnParty(p); return p;
   },
 };

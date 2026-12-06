@@ -191,6 +191,7 @@ export function installAtmos(R) {
         flies: makeField({ n: lo ? 40 : 90, box: [36, 3.2, 36], color: 0xd8ff7a, size: 1.8, vel: [0, 0, 0], swirl: 1.1, blink: 1, y0: 0.25, tex: this.dotTex }),
         ash: makeField({ n: lo ? 90 : 220, box: [44, 12, 44], color: 0x9a948c, size: 1.0, vel: [0.3, -0.45, 0.15], swirl: 0.5, additive: false, y0: 0, tex: this.dotTex }),
         embers: makeField({ n: lo ? 30 : 70, box: [40, 8, 40], color: 0xff8a3a, size: 1.1, vel: [0.1, 0.5, 0.05], swirl: 0.7, blink: 0.4, y0: 0.1, tex: this.dotTex }),
+        snow: makeField({ n: lo ? 160 : 380, box: [44, 14, 44], color: 0xffffff, size: 1.3, vel: [0.35, -1.1, 0.2], swirl: 0.8, additive: false, y0: 0, tex: this.dotTex }),
         motes: makeField({ n: lo ? 40 : 90, box: [30, 5, 30], color: 0xffd9a0, size: 0.8, vel: [0.04, 0.06, 0.02], swirl: 0.5, y0: 0.2, tex: this.dotTex }),
       };
       for (const f of Object.values(this.fields)) sc.add(f);
@@ -231,14 +232,14 @@ export function installAtmos(R) {
       this.sunDir.lerp(sd, Math.min(1, dt * 2)).normalize();
       const skyTop = C(L.skyTop), skyBot = C(L.skyBot);
       if (!cave) {
-        const nTop = C(0x0d1733), nBot = C(0x26324f), dTop = C(0x4d6aa6), dBot = C(zid === 'emberreach' ? 0xff9a5a : 0xffa66e);
+        const nTop = C(0x0d1733), nBot = C(0x26324f), dTop = C(0x4d6aa6), dBot = C(zid === 'emberreach' || zid === 'dreadlands' ? 0xff9a5a : 0xffa66e);
         const top = skyTop.clone().lerp(dTop, dusk * 0.6).lerp(nTop, night), bot = skyBot.clone().lerp(dBot, dusk * 0.85).lerp(nBot, night);
         top.lerp(C(0x6b7684), wet * 0.6); bot.lerp(C(0x9aa3ab), wet * 0.6);
         const su = this.sky.material.uniforms; su.top.value.copy(top); su.bot.value.copy(bot); su.sunDir.value.copy(this.sunDir); su.moon.value = el < 0 ? 1 : 0; su.night.value = night;
         su.sunCol.value.set(el < 0 ? 0xcfd8ff : 0xffe2b8).lerp(C(0xff8a4a), dusk * 0.7); su.cover.value = 0.35 + wet * 0.65; su.cloudCol.value.set(0xffffff).lerp(C(0xffb08a), dusk * 0.7).lerp(C(0x3a4258), night).lerp(C(0x8a9098), wet * 0.7);
         this.scene.fog.color.copy(bot).lerp(C(L.fog), 0.35 * (1 - night)); this.scene.fog.near = mix(L.fogNear || 30, 14, wet * 0.7 + night * 0.25); this.scene.fog.far = mix(L.fogFar || 95, 60, wet * 0.6 + night * 0.3);
         this.sun.color.set(el < 0 ? 0x9fb2ff : 0xfff1dc).lerp(C(0xffa060), dusk * 0.75); this.sun.intensity = (el < 0 ? 0.75 * night : 3.1 * (0.35 + 0.65 * day)) * (1 - wet * 0.5);
-        this.hemi.color.set(0xd8e6ff).lerp(C(0xffc6a0), dusk * 0.4).lerp(C(0x5a6fa8), night); this.hemi.groundColor.set(0x55663a).lerp(C(0x1c2230), night); this.hemi.intensity = mix(0.85, 0.62, night) + wet * 0.15;
+        this.hemi.color.set(0xd8e6ff).lerp(C(0xffc6a0), dusk * 0.4).lerp(C(0x5a6fa8), night); this.hemi.groundColor.set(L.snowAll ? 0xb8c4d2 : 0x55663a).lerp(C(0x1c2230), night); this.hemi.intensity = mix(0.85, 0.62, night) + wet * 0.15;
         this.renderer.toneMappingExposure = mix(1.15, 1.45, night) - wet * 0.05;
       }
       U.uCloud.value = cave ? 0 : (0.55 + wet * 0.3) * day; U.uSway.value = 1 + wet * 1.2 + (zid === 'emberreach' ? 0.4 : 0); U.uWet.value = wet * 0.8;
@@ -248,13 +249,14 @@ export function installAtmos(R) {
       this.lampK = cave ? 1 : mix(0.0, 1.4, Math.max(night, dusk * 0.5)); this.fireK = cave ? 1 : mix(0.8, 1.5, night);
       // ambient particles
       const c = this.camera.position, ctr = new THREE.Vector3(p.x, 0, p.y), F = this.fields, set = (f, op) => { f.visible = op > 0.01; f.material.uniforms.op.value = op; f.material.uniforms.center.value.copy(ctr); };
-      set(F.pollen, cave || zid !== 'thornvale' ? 0 : 0.55 * day * (1 - wet));
-      set(F.flies, cave || zid !== 'thornvale' ? 0 : 1.2 * Math.max(night, dusk * 0.7) * (1 - wet));
-      set(F.ash, zid === 'emberreach' ? 0.55 : 0); set(F.embers, zid === 'emberreach' ? 0.9 : 0);
+      const FX = cave ? {} : L.fx || (zid === 'thornvale' ? { pollen: 1, flies: 1 } : zid === 'emberreach' ? { ash: 1, embers: 1 } : {});
+      set(F.pollen, (FX.pollen || 0) * 0.55 * day * (1 - wet));
+      set(F.flies, (FX.flies || 0) * 1.2 * Math.max(night, dusk * 0.7) * (1 - wet));
+      set(F.ash, (FX.ash || 0) * 0.55); set(F.embers, (FX.embers || 0) * 0.9); set(F.snow, (FX.snow || 0));
       set(F.motes, cave ? 0.5 : 0);
       this.rain.visible = wet > 0.02; this.rain.material.uniforms.op.value = wet; this.rain.material.uniforms.center.value.set(c.x, 0, c.z);
       // grade
-      if (this.grade) { const G = GRADE[cave ? 'cave' : zid] || GRADE.thornvale, u = this.grade.uniforms;
+      if (this.grade) { const G = cave ? GRADE.cave : L.grade || GRADE[zid] || GRADE.thornvale, u = this.grade.uniforms;
         u.tint.value.set(...G.tint).lerp(new THREE.Vector3(0.9, 0.95, 1.08), night * 0.8).lerp(new THREE.Vector3(1.06, 0.97, 0.9), dusk * 0.6); u.sat.value = G.sat * (1 - wet * 0.18) * (1 - night * 0.18); u.con.value = G.con;
         u.vig.value = cave ? 0.5 : 0.3 + night * 0.15; u.tilt.value = cave ? 0.3 : clamp(1.2 - this.zoom * 0.6, 0.35, 1);
         this.bloom.strength = cave ? 0.7 : mix(0.5, 0.85, night); }
