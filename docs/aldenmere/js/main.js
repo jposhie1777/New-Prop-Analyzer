@@ -90,13 +90,14 @@ const Main = {
   save() { try { if (Sim.s && Sim.player()) localStorage.setItem(SAVE_KEY, Sim.save()); } catch (e) { /* storage full or blocked */ } },
   menu() {
     const w = UI.panel(`<h2>☰ Menu</h2><div class="opts"><button class="opt" data-m="save">💾 Save now</button><button class="opt" data-m="snd">🔊 Sound: ${Snd.on ? 'On' : 'Off'}</button><button class="opt" data-m="ret">⚔️ Fight back automatically: ${Sim.player().autoRetaliate ? 'On' : 'Off'}</button><button class="opt" data-m="loot">💰 Auto-loot: ${Sim.player().autoLoot !== false ? 'On' : 'Off'}</button>
-      ${R2.setQuality ? `<button class="opt" data-m="gfx">🖥️ Graphics: ${R2.hq ? 'High' : 'Battery saver'}</button>` : ''}<button class="opt" data-m="bar">⌨️ Arrange action bar</button><button class="opt" data-m="backup">📦 Back up or restore your save</button><button class="opt" data-m="help">❔ How to play</button><button class="opt" data-m="home">🏠 Back to the game list</button></div>`);
+      ${R2.setQuality ? `<button class="opt" data-m="gfx">🖥️ Graphics: ${R2.hq ? 'High' : 'Battery saver'}</button>` : ''}${R2.setDayNight ? `<button class="opt" data-m="dn">🌗 Day, night and weather: ${R2.dayNight ? 'On' : 'Off (always day)'}</button>` : ''}<button class="opt" data-m="bar">⌨️ Arrange action bar</button><button class="opt" data-m="backup">📦 Back up or restore your save</button><button class="opt" data-m="help">❔ How to play</button><button class="opt" data-m="home">🏠 Back to the game list</button></div>`);
     w.querySelector('[data-m=save]').onclick = () => { this.save(); UI.log('Game saved.', 'good'); UI.close(); };
     w.querySelector('[data-m=snd]').onclick = () => { Snd.on = !Snd.on; this.menu(); };
     w.querySelector('[data-m=loot]').onclick = () => { const p = Sim.player(); p.autoLoot = p.autoLoot === false; this.save(); this.menu(); };
     w.querySelector('[data-m=ret]').onclick = () => { const p = Sim.player(); p.autoRetaliate = !p.autoRetaliate; this.save(); this.menu(); };
     w.querySelector('[data-m=help]').onclick = () => this.help();
     w.querySelector('[data-m=backup]').onclick = () => { this.save(); this.backup(); };
+    const dn = w.querySelector('[data-m=dn]'); if (dn) dn.onclick = () => { R2.setDayNight(!R2.dayNight); this.menu(); };
     const gfx = w.querySelector('[data-m=gfx]'); if (gfx) gfx.onclick = () => { R2.setQuality(!R2.hq); this.menu(); };
     w.querySelector('[data-m=bar]').onclick = () => this.arrange();
     w.querySelector('[data-m=home]').onclick = () => { this.save(); location.href = '../'; };
