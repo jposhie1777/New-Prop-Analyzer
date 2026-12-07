@@ -1,0 +1,12 @@
+const { chromium } = require('playwright');
+const url = process.argv[2] || 'http://localhost:8766/aldenmere/', tag = url.includes('3d') ? '3d' : '2d';
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
+  const pg = await b.newPage({ viewport: { width: 390, height: 760 } }); pg.on('pageerror', e => errs.push(e.message)); pg.on('dialog', d => d.accept());
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.click('#t-new'); await pg.waitForTimeout(2500);
+  console.log(await pg.evaluate(() => { const p = Sim.player(); p.level = 14; Sim.travel('emberreach'); Sim.load(Sim.save()); const q = Sim.player(); return 'stones ' + Object.keys(q.waystones); }));
+  await pg.evaluate(() => UI.playerMenu ? 0 : 0); await pg.evaluate(() => UI.realm()); await pg.waitForTimeout(500); await pg.screenshot({ path: `realm-${tag}.png` });
+  await pg.click('[data-rz="thornvale"]'); await pg.waitForTimeout(300); await pg.screenshot({ path: `realm2-${tag}.png` });
+  await pg.click('[data-rw="brightwater"]'); for (let i = 0; i < 50; i++) await pg.evaluate(() => Sim.update(0.1));
+  console.log(await pg.evaluate(() => `now in ${Sim.s.zoneId} at ${Sim.player().x.toFixed(1)},${Sim.player().y.toFixed(1)}`));
+  await pg.evaluate(() => UI.realm('frostspire')); await pg.waitForTimeout(300); console.log('frostspire disabled buttons', await pg.evaluate(() => document.querySelectorAll('[data-rw][disabled]').length));
+  console.log('errors', errs); await b.close(); })();

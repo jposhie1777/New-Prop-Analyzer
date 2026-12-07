@@ -1,0 +1,14 @@
+.tags3d { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.tg { position: absolute; left: 0; top: 0; text-align: center; font: 700 11px Inter, system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; will-change: transform; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.tg .mk { font: 900 26px Georgia, serif; color: #ffd23a; line-height: 1; text-shadow: 0 0 6px #000, 0 2px 2px #3a2a00; animation: bob3d 1.6s ease-in-out infinite; }
+.tg.node .mk, .tg.mob .mk { font-size: 18px; color: #ffe27a; }
+.tg .hb { display: block; width: 52px; height: 6px; background: rgba(0, 0, 0, .65); border-radius: 3px; overflow: hidden; border: 1px solid rgba(0, 0, 0, .5); } .tg .hb i { display: block; height: 100%; background: #e0453a; } .tg .hb.elite i { background: #ff9a3a; }
+@keyframes bob3d { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.fl3d { position: absolute; left: 0; top: 0; font: 800 16px Inter, system-ui, sans-serif; text-shadow: 0 2px 3px rgba(15, 10, 5, .9), 0 0 3px #000; will-change: transform; }
+.fl3d.big { font-size: 22px; }
+.load3d { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; text-align: center; background: radial-gradient(#2a241c, #0f0d0b); color: #f3ead6; transition: opacity .6s; }
+.load3d.done { opacity: 0; pointer-events: none; } .load3d b { font: 30px Cinzel, Georgia, serif; color: #e8c46a; display: block; margin-bottom: 14px; }
+.load3d .lbar { width: 240px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; margin: 0 auto 8px; } .load3d .lbar i { display: block; height: 100%; width: 0; background: #e8c46a; }
+.tg.wait .mk { color: #b9b9b9; text-shadow: 0 0 6px #000, 0 2px 2px #222; }
+.tg.train .mk { font-size: 24px; filter: drop-shadow(0 0 6px rgba(120, 200, 255, .95)); }
+.tg .hb.ally i { background: #5fd35a; }
