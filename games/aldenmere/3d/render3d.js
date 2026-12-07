@@ -26,11 +26,11 @@ const HERO = {
   cleric_old: { sex: 'Male', outfit: 'Peasant', hair: ['Hair_SimpleParted', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0xd0c8b8, tint: { Body: 0xf4ecd8, Legs: 0xd8ccb0, Arms: 0xf4ecd8, Feet: 0x6a5038 },
     hold: [{ bone: 'hand_l', file: 'Book_5', h: 0.3 }, { bone: 'hand_r', orb: 0.08, glow: 0xffcc55, file: null }] },
 };
-const HERO_A = { idle: 'Mx_Idle', walk: 'Mx_Walk', run: 'Jog_Fwd_Loop', crun: 'Sprint_Loop', hit: 'Hit_Chest', death: 'Death01', loot: 'PickUp_Table' };
+const HERO_A = { idle: 'Mx_Idle', walk: 'Mx_Walk', run: 'Mx_Run', crun: 'Mx_Run2', hit: 'Hit_Chest', death: 'Death01', loot: 'PickUp_Table' };
 // ---------- which model plays which character ----------
 const CHAR = {
   hero_warrior: { file: 'hero_warrior', hero: 1, s: HERO_S, a: { ...HERO_A, cidle: 'Sword_Idle', atk: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] } },
-  hero_ranger: { file: 'hero_ranger', hero: 1, s: HERO_S, a: { ...HERO_A, atk: ['Spell_Simple_Shoot'] } },
+  hero_ranger: { file: 'hero_ranger', hero: 1, s: HERO_S, a: { ...HERO_A, atk: ['Mx_Draw'] } },
   hero_mage: { file: 'hero_mage', hero: 1, s: HERO_S, a: { ...HERO_A, atk: ['Spell_Simple_Shoot'] } },
   hero_cleric: { file: 'hero_cleric', hero: 1, s: HERO_S, a: { ...HERO_A, atk: ['Spell_Simple_Shoot'] } },
   warrior: { file: 'warrior', s: 0.6, a: { idle: 'Idle', cidle: 'Idle_Weapon', walk: 'Walk', run: 'Run', crun: 'Run_Weapon', atk: ['Sword_Attack', 'Sword_Attack2'], hit: 'RecieveHit', death: 'Death', loot: 'PickUp' } },
@@ -530,7 +530,7 @@ const R3 = {
     // idle and walk recorded on Mixamo, retargeted to this skeleton (hero_mx.glb); the library's own moves stand in if it is missing
     const mxG = await this.heroGl('hero_mx.glb'), mx = mxG ? mxG.animations : [];
     const stand = (n, alt) => mx.some(c => c.name === n) ? [] : animG.animations.filter(c => c.name === alt).map(c => { const k = c.clone(); k.name = n; return k; });
-    const clips = [...animG.animations, ...mx, ...stand('Mx_Idle', 'Idle_Loop'), ...stand('Mx_Walk', 'Walk_Loop')].map(c => { const k = c.clone(); k.name = c.name; k.tracks = k.tracks.filter(t => t.name !== 'root.position'); return k; });
+    const clips = [...animG.animations, ...mx, ...stand('Mx_Idle', 'Idle_Loop'), ...stand('Mx_Walk', 'Walk_Loop'), ...stand('Mx_Run', 'Jog_Fwd_Loop'), ...stand('Mx_Run2', 'Sprint_Loop'), ...stand('Mx_Draw', 'Spell_Simple_Shoot')].map(c => { const k = c.clone(); k.name = c.name; k.tracks = k.tracks.filter(t => t.name !== 'root.position'); return k; });
     this.gl[f] = { scene: wrap, animations: clips };
   },
   // a whole Mixamo character in one file, its moves already on its own skeleton (tools/blender/mixamo-char.py)

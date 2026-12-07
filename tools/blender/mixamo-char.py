@@ -63,16 +63,18 @@ def bake(name, src_rest, src_cur, frames, inplace, keep_root=False):
     tgt.animation_data.action = None
     print('baked', name, len(frames))
 
-# 1) Mixamo walk (another Mixamo rig)
-before = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=WALK); new = [o for o in bpy.data.objects if o not in before]
-src = [o for o in new if o.type == 'ARMATURE'][0]; sa = src.animation_data.action; f0, f1 = map(int, sa.frame_range)
-srest = {short(b.name): src.matrix_world @ b.matrix_local for b in src.data.bones}
-def cur_mx(f):
-    scene.frame_set(f); return {short(pb.name): src.matrix_world @ pb.matrix for pb in src.pose.bones}
-bake('Mx_Walk', srest, cur_mx, range(f0, f1 + 1), True)
-for o in new: bpy.data.objects.remove(o)
-for a in list(bpy.data.actions):
-    if a.name not in ('Mx_Idle', 'Mx_Walk'): bpy.data.actions.remove(a)
+# 1) moves recorded on Mixamo (other Mixamo rigs), kept in place
+MXCLIPS = [(WALK, 'Mx_Walk'), ('/root/.claude/uploads/e7f45070-3673-5695-abe5-635ababa68f1/903a998b-Running.fbx', 'Mx_Run'), ('/root/.claude/uploads/e7f45070-3673-5695-abe5-635ababa68f1/203a6a49-Standard_Run.fbx', 'Mx_Run2'), ('/root/.claude/uploads/e7f45070-3673-5695-abe5-635ababa68f1/4505decb-Standing_Draw_Arrow.fbx', 'Mx_Draw')]
+for path, cname in MXCLIPS:
+    before = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=path); new = [o for o in bpy.data.objects if o not in before]
+    src = [o for o in new if o.type == 'ARMATURE'][0]; sa = src.animation_data.action; f0, f1 = map(int, sa.frame_range)
+    srest = {short(b.name): src.matrix_world @ b.matrix_local for b in src.data.bones}
+    def cur_mx(f, src=src):
+        scene.frame_set(f); return {short(pb.name): src.matrix_world @ pb.matrix for pb in src.pose.bones}
+    bake(cname, srest, cur_mx, range(f0, f1 + 1), True)
+    for o in new: bpy.data.objects.remove(o)
+    for a in list(bpy.data.actions):
+        if not a.use_fake_user: bpy.data.actions.remove(a)
 
 # 2) the hero library (UE-style skeleton as empties): rest straight from the file's nodes
 # rest pose straight from the file's nodes (the importer turns each node from Y-up to Z-up: conv @ M @ conv^-1)
@@ -110,6 +112,8 @@ for clip, inplace in LIBCLIPS.items():
 for o in new: bpy.data.objects.remove(o)
 for a in list(bpy.data.actions):
     if not a.use_fake_user: bpy.data.actions.remove(a)
+for a in list(bpy.data.actions):
+    if '|' in a.name: bpy.data.actions.remove(a)
 for a in bpy.data.actions:
     if a.name.endswith('.001'): a.name = a.name[:-4]
 # lighter texture for phones

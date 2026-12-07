@@ -8,7 +8,7 @@ const cls = process.argv[2] || 'warrior', url = process.argv[3] || 'http://local
   const clip = () => pg.evaluate(() => { for (const [, v] of R2.views) if (v.e.kind === 'player') return v.u.cur && v.u.cur.getClip().name; });
   for (let i = 0; i < 3; i++) { await pg.screenshot({ path: `anim-${cls}-idle${i}.png` }); console.log('idle clip', await clip()); await pg.waitForTimeout(1300); }
   // each move in place, two moments apiece
-  for (const [role, t] of [['walk', 0.3], ['run', 0.25], ['atk', 0.35], ['hit', 0.15], ['death', 1.8]]) {
+  for (const [role, t] of [['run', 0.25], ['crun', 0.6], ['atk', 0.35], ['hit', 0.15], ['death', 1.8]]) {
     await pg.evaluate(r => { for (const [, v] of R2.views) if (v.e.kind === 'player') { v.u.lock = 999; R2.playAnim(v.u, r, { once: r !== 'walk' && r !== 'run', speed: 0.0001 }); if (v.u.cur) v.u.cur.time = 0; } }, role);
     for (const k of [0, 1]) { await pg.evaluate(([tt, k]) => { for (const [, v] of R2.views) if (v.e.kind === 'player' && v.u.cur) { v.u.cur.time = tt * (1 + k * 1.5) * v.u.cur.getClip().duration / (role => 1)(); } }, [t, k]); await pg.waitForTimeout(400); await pg.screenshot({ path: `anim-${cls}-${role}${k}.png`, clip: { x: 85, y: 220, width: 220, height: 300 } }); }
     console.log(role, await clip());
