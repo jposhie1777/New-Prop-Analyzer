@@ -13,7 +13,8 @@ const rngFrom = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s
 
 // ---------- the detailed hero's look per class (free outfits: ranger and peasant, told apart by colour and what they hold) ----------
 const HERO = {
-  warrior: { sex: 'Male', outfit: 'Ranger', hide: ['Head_Hood'], hair: ['Hair_Buzzed', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0x6a4a30,
+  warrior: { mx: 'warrior_mx.glb', hold: [{ bone: 'RightHand', file: 'Sword_Bronze', h: 1.0, rot: [-Math.PI / 2, 0, 0] }, { bone: 'LeftHand', file: 'Shield_Wooden', h: 0.72, rot: [Math.PI / 2, 0, 0] }] },
+  warrior_old: { sex: 'Male', outfit: 'Ranger', hide: ['Head_Hood'], hair: ['Hair_Buzzed', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0x6a4a30,
     tint: { Body: 0x9aa6b8, Legs: 0x7a6a5a, Arms: 0xa8b0bc, Pauldron: 0xd8dee6, Feet: 0x6a5444 },
     hold: [{ bone: 'hand_r', file: 'Sword_Bronze', h: 1.0, rot: [0, 0, -Math.PI / 2] }, { bone: 'hand_l', file: 'Shield_Wooden', h: 0.72, rot: [Math.PI / 2, 0, 0] }] },
   ranger: { sex: 'Female', outfit: 'Ranger', hair: ['Hair_Long', 'Eyebrows_Female'], hairCol: 0x7a4422, hold: [{ bone: 'hand_l', bow: true, rot: [0, 0, 0] }] },
@@ -536,9 +537,10 @@ const R3 = {
     const root = new THREE.Group(), body = SkeletonUtils.clone(g.scene); root.add(body);
     const bones = {}; body.traverse(b => { if (b.isBone) bones[b.name.replace(/^mixamorig:?/, '')] = b; });
     for (const w of spec.hold) {
-      const bone = bones[w.bone]; if (!bone) continue; const it = new THREE.Group();
+      const bone = bones[w.bone]; if (!bone) continue; let it = new THREE.Group();
+      if (w.file) { const src = await this.heroGl(w.file + '.gltf'); if (src) { it = SkeletonUtils.clone(src.scene); const b = new THREE.Box3().setFromObject(it, true), v = b.getSize(new THREE.Vector3()); it.scale.multiplyScalar(w.h / Math.max(v.x, v.y, v.z)); it.traverse(m => { if (m.isMesh) m.castShadow = true; }); } }
       if (w.orb) { const o = new THREE.Mesh(new THREE.SphereGeometry(w.orb, 16, 12), new THREE.MeshStandardMaterial({ color: w.glow, emissive: w.glow, emissiveIntensity: 3 })); o.position.set(...(w.orbAt || [0, 0, 0])); it.add(o); }
-      const holder = new THREE.Group(); holder.add(it); const ws = new THREE.Vector3(); bone.getWorldScale(ws); holder.scale.setScalar(1 / ws.x); bone.add(holder);
+      const holder = new THREE.Group(); holder.add(it); const ws = new THREE.Vector3(); bone.getWorldScale(ws); holder.scale.setScalar(1 / ws.x); holder.rotation.set(...(w.rot || [0, 0, 0])); if (w.at) holder.position.set(...w.at); bone.add(holder);
     }
     root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.material.map) m.material.map.anisotropy = 4; } });
     const h = this.heightOf(body) || 1.8, wrap = new THREE.Group(); root.scale.setScalar(1 / h); wrap.add(root);
