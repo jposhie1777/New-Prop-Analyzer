@@ -17,7 +17,8 @@ const HERO = {
     tint: { Body: 0x9aa6b8, Legs: 0x7a6a5a, Arms: 0xa8b0bc, Pauldron: 0xd8dee6, Feet: 0x6a5444 },
     hold: [{ bone: 'hand_r', file: 'Sword_Bronze', h: 1.0, rot: [0, 0, -Math.PI / 2] }, { bone: 'hand_l', file: 'Shield_Wooden', h: 0.72, rot: [Math.PI / 2, 0, 0] }] },
   ranger: { sex: 'Female', outfit: 'Ranger', hair: ['Hair_Long', 'Eyebrows_Female'], hairCol: 0x7a4422, hold: [{ bone: 'hand_l', bow: true, rot: [0, 0, 0] }] },
-  mage: { sex: 'Female', outfit: 'Peasant', hair: ['Hair_Buns', 'Eyebrows_Female'], hairCol: 0xe8dcc0, tint: { Body: 0x6a5fd0, Legs: 0x4a4098, Arms: 0x7a70e0, Feet: 0x3a2e28 },
+  mage: { mx: 'mage_mx.glb', hold: [{ bone: 'RightHand', orb: 0.09, glow: 0x66aaff, file: null, orbAt: [0, 0.1, 0.03] }] },
+  mage_old: { sex: 'Female', outfit: 'Peasant', hair: ['Hair_Buns', 'Eyebrows_Female'], hairCol: 0xe8dcc0, tint: { Body: 0x6a5fd0, Legs: 0x4a4098, Arms: 0x7a70e0, Feet: 0x3a2e28 },
     hold: [{ bone: 'hand_l', file: 'Book_7', h: 0.32 }, { bone: 'hand_r', bow: false, orb: 0.09, glow: 0x66aaff, file: null }] },
   cleric: { sex: 'Male', outfit: 'Peasant', hair: ['Hair_SimpleParted', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0xd0c8b8, tint: { Body: 0xf4ecd8, Legs: 0xd8ccb0, Arms: 0xf4ecd8, Feet: 0x6a5038 },
     hold: [{ bone: 'hand_l', file: 'Book_5', h: 0.3 }, { bone: 'hand_r', orb: 0.08, glow: 0xffcc55, file: null }] },
@@ -489,6 +490,7 @@ const R3 = {
   heroGl(n) { this.heroCache = this.heroCache || {}; return this.heroCache[n] || (this.heroCache[n] = new Promise(res => this.loader.load(`${MODELS_DIR}hero/${n}`, g => res(g), undefined, () => res(null)))); },
   async loadHero(f) {
     const cls = f.slice(5), spec = HERO[cls]; if (!spec) return;
+    if (spec.mx) return this.loadHeroMx(f, spec);
     const sex = spec.sex, files = [`Superhero_${sex}_FullBody.gltf`, `${sex}_${spec.outfit}.gltf`, ...spec.hair.map(h => h + '.gltf'), 'hero_anims.glb', ...spec.hold.filter(w => w.file).map(w => w.file + '.gltf')];
     const got = await Promise.all(files.map(n => this.heroGl(n))); if (got.some(g => !g)) return;
     const [baseG, outG, ...rest] = got, hairG = rest.slice(0, spec.hair.length), animG = rest[spec.hair.length], holdG = rest.slice(spec.hair.length + 1);
@@ -527,6 +529,20 @@ const R3 = {
     const stand = (n, alt) => mx.some(c => c.name === n) ? [] : animG.animations.filter(c => c.name === alt).map(c => { const k = c.clone(); k.name = n; return k; });
     const clips = [...animG.animations, ...mx, ...stand('Mx_Idle', 'Idle_Loop'), ...stand('Mx_Walk', 'Walk_Loop')].map(c => { const k = c.clone(); k.name = c.name; k.tracks = k.tracks.filter(t => t.name !== 'root.position'); return k; });
     this.gl[f] = { scene: wrap, animations: clips };
+  },
+  // a whole Mixamo character in one file, its moves already on its own skeleton (tools/blender/mixamo-char.py)
+  async loadHeroMx(f, spec) {
+    const g = await this.heroGl(spec.mx); if (!g) return;
+    const root = new THREE.Group(), body = SkeletonUtils.clone(g.scene); root.add(body);
+    const bones = {}; body.traverse(b => { if (b.isBone) bones[b.name.replace(/^mixamorig:?/, '')] = b; });
+    for (const w of spec.hold) {
+      const bone = bones[w.bone]; if (!bone) continue; const it = new THREE.Group();
+      if (w.orb) { const o = new THREE.Mesh(new THREE.SphereGeometry(w.orb, 16, 12), new THREE.MeshStandardMaterial({ color: w.glow, emissive: w.glow, emissiveIntensity: 3 })); o.position.set(...(w.orbAt || [0, 0, 0])); it.add(o); }
+      const holder = new THREE.Group(); holder.add(it); const ws = new THREE.Vector3(); bone.getWorldScale(ws); holder.scale.setScalar(1 / ws.x); bone.add(holder);
+    }
+    root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.material.map) m.material.map.anisotropy = 4; } });
+    const h = this.heightOf(body) || 1.8, wrap = new THREE.Group(); root.scale.setScalar(1 / h); wrap.add(root);
+    this.gl[f] = { scene: wrap, animations: g.animations.map(c => { const k = c.clone(); k.name = c.name; return k; }) };
   },
   // ---------- detailed valley plants and rocks (Quaternius Stylized Nature, CC0): each model merged into one instanced geometry ----------
   natureKit() {
