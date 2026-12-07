@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../lib/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from '../lib/utils/BufferGeometryUtils.js';
-import { installAtmos, patchMat } from './atmos.js?v=1796582308';
+import { installAtmos, patchMat } from './atmos.js?v=1796661492';
 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
 const MODELS_DIR = 'models/';
@@ -22,7 +22,7 @@ const HERO = {
   cleric: { sex: 'Male', outfit: 'Peasant', hair: ['Hair_SimpleParted', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0xd0c8b8, tint: { Body: 0xf4ecd8, Legs: 0xd8ccb0, Arms: 0xf4ecd8, Feet: 0x6a5038 },
     hold: [{ bone: 'hand_l', file: 'Book_5', h: 0.3 }, { bone: 'hand_r', orb: 0.08, glow: 0xffcc55, file: null }] },
 };
-const HERO_A = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', crun: 'Sprint_Loop', hit: 'Hit_Chest', death: 'Death01', loot: 'PickUp_Table' };
+const HERO_A = { idle: 'Mx_Idle', walk: 'Mx_Walk', run: 'Jog_Fwd_Loop', crun: 'Sprint_Loop', hit: 'Hit_Chest', death: 'Death01', loot: 'PickUp_Table' };
 // ---------- which model plays which character ----------
 const CHAR = {
   hero_warrior: { file: 'hero_warrior', hero: 1, s: HERO_S, a: { ...HERO_A, cidle: 'Sword_Idle', atk: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'] } },
@@ -522,7 +522,10 @@ const R3 = {
     root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; const mm = Array.isArray(m.material) ? m.material : [m.material]; mm.forEach(x => { if (x.map) x.map.anisotropy = 4; }); } });
     // normalise to one unit tall; CHAR.s then sets the in-game size
     const h = this.heightOf(base) || 1.8, wrap = new THREE.Group(); root.scale.setScalar(1 / h); wrap.add(root);
-    const clips = animG.animations.map(c => { const k = c.clone(); k.tracks = k.tracks.filter(t => t.name !== 'root.position'); return k; });
+    // idle and walk recorded on Mixamo, retargeted to this skeleton (hero_mx.glb); the library's own moves stand in if it is missing
+    const mxG = await this.heroGl('hero_mx.glb'), mx = mxG ? mxG.animations : [];
+    const stand = (n, alt) => mx.some(c => c.name === n) ? [] : animG.animations.filter(c => c.name === alt).map(c => { const k = c.clone(); k.name = n; return k; });
+    const clips = [...animG.animations, ...mx, ...stand('Mx_Idle', 'Idle_Loop'), ...stand('Mx_Walk', 'Walk_Loop')].map(c => { const k = c.clone(); k.name = c.name; k.tracks = k.tracks.filter(t => t.name !== 'root.position'); return k; });
     this.gl[f] = { scene: wrap, animations: clips };
   },
   // ---------- detailed valley plants and rocks (Quaternius Stylized Nature, CC0): each model merged into one instanced geometry ----------
