@@ -17,11 +17,13 @@ const HERO = {
   warrior_old: { sex: 'Male', outfit: 'Ranger', hide: ['Head_Hood'], hair: ['Hair_Buzzed', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0x6a4a30,
     tint: { Body: 0x9aa6b8, Legs: 0x7a6a5a, Arms: 0xa8b0bc, Pauldron: 0xd8dee6, Feet: 0x6a5444 },
     hold: [{ bone: 'hand_r', file: 'Sword_Bronze', h: 1.0, rot: [0, 0, -Math.PI / 2] }, { bone: 'hand_l', file: 'Shield_Wooden', h: 0.72, rot: [Math.PI / 2, 0, 0] }] },
-  ranger: { sex: 'Female', outfit: 'Ranger', hair: ['Hair_Long', 'Eyebrows_Female'], hairCol: 0x7a4422, hold: [{ bone: 'hand_l', bow: true, rot: [0, 0, 0] }] },
+  ranger: { mx: 'ranger_mx.glb', matte: true, hold: [] },
+  ranger_old: { sex: 'Female', outfit: 'Ranger', hair: ['Hair_Long', 'Eyebrows_Female'], hairCol: 0x7a4422, hold: [{ bone: 'hand_l', bow: true, rot: [0, 0, 0] }] },
   mage: { mx: 'mage_mx.glb', hold: [{ bone: 'RightHand', orb: 0.09, glow: 0x66aaff, file: null, orbAt: [0, 0.1, 0.03] }] },
   mage_old: { sex: 'Female', outfit: 'Peasant', hair: ['Hair_Buns', 'Eyebrows_Female'], hairCol: 0xe8dcc0, tint: { Body: 0x6a5fd0, Legs: 0x4a4098, Arms: 0x7a70e0, Feet: 0x3a2e28 },
     hold: [{ bone: 'hand_l', file: 'Book_7', h: 0.32 }, { bone: 'hand_r', bow: false, orb: 0.09, glow: 0x66aaff, file: null }] },
-  cleric: { sex: 'Male', outfit: 'Peasant', hair: ['Hair_SimpleParted', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0xd0c8b8, tint: { Body: 0xf4ecd8, Legs: 0xd8ccb0, Arms: 0xf4ecd8, Feet: 0x6a5038 },
+  cleric: { mx: 'cleric_mx.glb', hold: [{ bone: 'LeftHand', file: 'Book_5', h: 0.3, rot: [-Math.PI / 2, 0, 0] }, { bone: 'RightHand', orb: 0.08, glow: 0xffcc55, file: null, orbAt: [0, 0.1, 0.03] }] },
+  cleric_old: { sex: 'Male', outfit: 'Peasant', hair: ['Hair_SimpleParted', 'Hair_Beard', 'Eyebrows_Regular'], hairCol: 0xd0c8b8, tint: { Body: 0xf4ecd8, Legs: 0xd8ccb0, Arms: 0xf4ecd8, Feet: 0x6a5038 },
     hold: [{ bone: 'hand_l', file: 'Book_5', h: 0.3 }, { bone: 'hand_r', orb: 0.08, glow: 0xffcc55, file: null }] },
 };
 const HERO_A = { idle: 'Mx_Idle', walk: 'Mx_Walk', run: 'Jog_Fwd_Loop', crun: 'Sprint_Loop', hit: 'Hit_Chest', death: 'Death01', loot: 'PickUp_Table' };
@@ -542,7 +544,7 @@ const R3 = {
       if (w.orb) { const o = new THREE.Mesh(new THREE.SphereGeometry(w.orb, 16, 12), new THREE.MeshStandardMaterial({ color: w.glow, emissive: w.glow, emissiveIntensity: 3 })); o.position.set(...(w.orbAt || [0, 0, 0])); it.add(o); }
       const holder = new THREE.Group(); holder.add(it); const ws = new THREE.Vector3(); bone.getWorldScale(ws); holder.scale.setScalar(1 / ws.x); holder.rotation.set(...(w.rot || [0, 0, 0])); if (w.at) holder.position.set(...w.at); bone.add(holder);
     }
-    root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.material.map) m.material.map.anisotropy = 4; } });
+    root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.material.map) m.material.map.anisotropy = 4; if (spec.matte && m.material.metalness > 0.3) m.material.metalness = 0.1; } });
     const h = this.heightOf(body) || 1.8, wrap = new THREE.Group(); root.scale.setScalar(1 / h); wrap.add(root);
     this.gl[f] = { scene: wrap, animations: g.animations.map(c => { const k = c.clone(); k.name = c.name; return k; }) };
   },

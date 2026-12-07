@@ -114,7 +114,8 @@ for a in bpy.data.actions:
     if a.name.endswith('.001'): a.name = a.name[:-4]
 # lighter texture for phones
 for im in bpy.data.images:
-    if im.size[0] > 1024: im.scale(1024, 1024)
+    if 'lash' in im.name.lower() or 'lash' in im.filepath.lower(): im.scale(128, 128)
+    elif im.size[0] > 1024: im.scale(1024, 1024)
 for pb in tgt.pose.bones: pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0)
 bpy.ops.object.select_all(action='DESELECT'); tgt.select_set(True)
 for m in mesh: m.select_set(True)
