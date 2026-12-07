@@ -1,0 +1,38 @@
+{
+ "date": "2026-12-07",
+ "updatedAt": "2026-12-07T22:36:37.467Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 24975413,
+   "matchup": "MIA @ IND",
+   "status": "2026-12-08T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 24975414,
+   "matchup": "CHA @ TOR",
+   "status": "2026-12-08T00:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 24975415,
+   "matchup": "BKN @ CHI",
+   "status": "2026-12-08T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 24975416,
+   "matchup": "GSW @ NOP",
+   "status": "2026-12-08T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-08T00:00:00.000Z"
+}
