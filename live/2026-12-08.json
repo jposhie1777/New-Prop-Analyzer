@@ -1,0 +1,24 @@
+{
+ "date": "2026-12-08",
+ "updatedAt": "2026-12-08T22:36:29.228Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 25173183,
+   "matchup": "BOS @ ATL",
+   "status": "2026-12-09T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 25175305,
+   "matchup": "SAS @ MEM",
+   "status": "2026-12-09T02:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-09T00:00:00.000Z"
+}
