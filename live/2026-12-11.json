@@ -1,0 +1,17 @@
+{
+ "date": "2026-12-11",
+ "updatedAt": "2026-12-11T22:36:39.698Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 25248214,
+   "matchup": "SAS @ BOS",
+   "status": "2026-12-12T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-12T01:00:00.000Z"
+}
