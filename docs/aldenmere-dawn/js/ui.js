@@ -13,14 +13,15 @@ const UI = {
   panelOpen: null,
   build() {
     $('#hud').innerHTML = `
-      <div class="uf me" id="meframe" role="button" aria-label="Open menu"><b class="dot" id="taldot" hidden></b><span class="mehint">☰</span><div class="pt" id="mepic"></div><div class="bars"><span class="nm" id="mename"></span><div class="bar hp"><i id="mehp"></i><span id="mehpt"></span></div><div class="bar rage"><i id="merage"></i></div><div class="buffs" id="mebuffs"></div></div></div>
-      <div class="uf tg" id="tgframe" hidden><div class="pt" id="tgpic"></div><div class="bars"><span class="nm" id="tgname"></span><div class="bar ehp"><i id="tghp"></i><span id="tghpt"></span></div><div class="buffs" id="tgbuffs"></div></div></div>
+      <div class="status-stack"><div class="uf me" id="meframe" role="button" aria-label="Open menu"><b class="dot" id="taldot" hidden></b><span class="mehint">☰</span><div class="pt" id="mepic"></div><div class="bars"><span class="nm" id="mename"></span><div class="bar hp"><i id="mehp"></i><span id="mehpt"></span></div><div class="bar rage"><i id="merage"></i></div><div class="buffs" id="mebuffs"></div></div></div>
+      <div class="uf target" id="tgframe" hidden><div class="pt" id="tgpic"></div><div class="bars"><span class="nm" id="tgname"></span><div class="bar ehp"><i id="tghp"></i><span id="tghpt"></span></div><div class="buffs" id="tgbuffs"></div></div></div>
+      <button class="evbar" id="evbar"></button><div class="partyf" id="partyf"></div></div>
       <div class="mini" id="minibtn"><canvas id="mini" width="200" height="200"></canvas></div><div class="zoom"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">－</button></div><button class="leavebtn" id="leavebtn" hidden>🚪 Leave</button>
-      <button class="evbar" id="evbar"></button><div class="qtrack" id="qtrack"></div><div class="partyf" id="partyf"></div><div class="elist" id="elist"></div>
+      <div class="qtrack" id="qtrack"></div>
 
-      <div class="abar" id="abar"></div><div class="ubar" id="ubar"></div><button class="setbtn" id="setbtn" aria-label="Switch action bar set"><b>⇄</b><small id="setname"></small></button><div class="castbar" id="castbar" hidden><i></i><span></span></div><div class="hint" id="hint" hidden></div>
+      <div class="abar" id="abar"></div><div class="ubar" id="ubar"></div><button class="setbtn" id="setbtn" aria-label="Switch action bar set"><b>⇄</b><small id="setname"></small></button><div class="combat-dock"><div class="log" id="log"></div><div class="castbar" id="castbar" hidden><i></i><span></span></div><div class="hint" id="hint" hidden></div><div class="elist" id="elist"></div></div>
       <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
-      <div class="log" id="log"></div><div class="banner" id="banner"></div>
+      <div class="banner" id="banner"></div>
       <div class="death" id="death" hidden><h2>You have died</h2><button class="btn primary" id="release">Release spirit</button></div>`;
     $('#minibtn').onclick = () => this.worldMap(); $('#zin').onclick = () => R2.setZoom(R2.zoom * 1.15); $('#zout').onclick = () => R2.setZoom(R2.zoom / 1.15); $('#meframe').onclick = () => this.playerMenu();
     $('#release').onclick = () => { Sim.release(); Main.save(); };
@@ -28,6 +29,9 @@ const UI = {
     const ab = $('#abar'); ab.innerHTML = [16, 17, 18, 19, 20, 21, 22, 23, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7].map(i => `<button class="ab" data-slot="${i}"><span class="ic"></span><i class="cd"></i><small>${i < 10 ? i + 1 : ''}</small></button>`).join('');
     const ub = $('#ubar'); ub.innerHTML = [0, 1, 2, 3, 4].map(i => `<button class="ab" data-u="${i}"><span class="ic"></span><i class="cd"></i></button>`).join('');
     ub.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().util[+b.dataset.u]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } else Main.arrange(); }));
+    const target=$('#tgframe');
+    target.onclick=()=>this.selectFoe(Sim.player().target);
+    target.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();target.click();}};
     $('#evbar').onclick = () => { this.worldMap(); };
     $('#setbtn').onclick = () => { const p = Sim.player(), sp = p.specs[p.spec]; if (sp.sets.length > 1) Sim.nextBarSet(); else Main.arrange(); };
     ab.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); const k = Sim.player().bar[+b.dataset.slot]; if (k) { Main.press(k); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } }));
@@ -79,8 +83,7 @@ const UI = {
     $('#mehp').style.width = (p.hp / p.hpMax * 100) + '%'; $('#mehpt').textContent = `${Math.round(p.hp)} / ${p.hpMax}`;
     $('#merage').style.width = p.res + '%'; $('#merage').parentElement.dataset.res = CLASSES[p.cls].resource;
     const bh = p.buffs.map(b => this.buffCell(b)).join(''); if (bh !== this._bh) { this._bh = bh; $('#mebuffs').innerHTML = bh; }
-    // the target frame and event banner sit under the player frame, however tall its buff rows make it
-    { const me = $('#meframe'), h = me.offsetTop + me.offsetHeight; if (h !== this._meH && h > 0) { this._meH = h; const tg = $('#tgframe'), ev = $('#evbar'); if (tg) tg.style.top = (h + 6) + 'px'; if (ev) ev.style.top = (h + 6 + 56) + 'px'; } }
+
     const t = p.target ? Sim.ent(p.target) : null; const tf = $('#tgframe');
     if (t && (t.kind === 'ally' || (t.kind === 'player' && t !== p) || (t === p && p.target === p.id))) { tf.hidden = false; const isA = t.kind === 'ally';
       $('#tgpic').style.backgroundImage = `url(${ART}${isA ? ALLY_KIT[t.kit].portrait : CLASSES[p.cls].portrait})`; $('#tgname').innerHTML = `<b style="color:#9fd0ff">${esc(isA ? t.name : 'You')}</b>`;
@@ -93,6 +96,12 @@ const UI = {
       $('#tghp').parentElement.classList.toggle('fr', !isMob); $('#tghp').style.width = isMob ? (t.hp / t.hpMax * 100) + '%' : '100%'; $('#tghpt').textContent = isMob ? (t.state === 'dead' ? 'Dead' : `${Math.round(t.hp)} / ${t.hpMax}`) : NPCS[t.key].title;
       const tb = (t.buffs || []).map(b => this.buffCell(b)).join(''); if (tb !== this._tb) { this._tb = tb; $('#tgbuffs').innerHTML = tb; }
     } else tf.hidden = true;
+    const hostile=t?.kind==='mob' && t.hp>0;
+    if(tf.classList.contains('hostile')!==hostile){
+      tf.classList.toggle('hostile',hostile);
+      tf.tabIndex=hostile?0:-1;
+      if(hostile)tf.setAttribute('role','button');else tf.removeAttribute('role');
+    }
     const sp = p.specs[p.spec], sn = sp.sets.length > 1 ? `${sp.setIdx + 1}/${sp.sets.length}` : '+'; if ($('#setname').textContent !== sn) $('#setname').textContent = sn; $('#setbtn').title = sp.sets[sp.setIdx].name;
     document.querySelectorAll('#abar .ab, #ubar .ab').forEach(b => { const i = +b.dataset.slot, k = b.dataset.u !== undefined ? p.util[+b.dataset.u] : p.bar[i]; const ic = b.querySelector('.ic'), cd = b.querySelector('.cd');
       if (!k) { if (b.dataset.k) { ic.innerHTML = ''; b.dataset.k = ''; } b.classList.add('empty'); cd.style.background = 'none'; return; } b.classList.remove('empty');
@@ -111,7 +120,7 @@ const UI = {
     { const rows = p.bar.slice(16, 24).some(Boolean) ? 3 : p.bar.slice(8, 16).some(Boolean) ? 2 : 1;
       if (rows !== this._abRows) { this._abRows = rows; document.body.style.setProperty('--abrows', rows); document.querySelectorAll('#abar .ab').forEach(b => b.classList.toggle('gone', +b.dataset.slot >= rows * 8)); } }
     this.drawMini();
-    { const v = Sim.s.ev, eb = $('#evbar'); if (v) { const E = ZONE_EVENTS[v.key], left = Math.max(0, Math.ceil(v.endT - Sim.s.t)), txt = `⚔️ <b>${esc(E.name)}</b> ${v.kills}/${v.n} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; if (eb._t !== txt) { eb._t = txt; eb.innerHTML = txt; } eb.style.display = 'block'; } else if (eb.style.display !== 'none') eb.style.display = 'none'; }
+    { const v = Sim.s.ev, eb = $('#evbar'); if (v) { const E = ZONE_EVENTS[v.key], left = Math.max(0, Math.ceil(v.endT - Sim.s.t)), txt = `<b>${esc(E.name)}</b><span>${v.kills}/${v.n} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</span>`; if (eb._t !== txt) { eb._t = txt; eb.innerHTML = txt; } eb.style.display = 'flex'; } else if (eb.style.display !== 'none') eb.style.display = 'none'; }
     if (this._qtrackKey !== this.questKey(p)) { this._qtrackKey = this.questKey(p); this.renderTracker(p); }
   },
   questKey(p) { return JSON.stringify(p.quests); },
@@ -121,7 +130,7 @@ const UI = {
     const head = act.length ? `<button class="qhead" id="qhead">📜 Quests (${act.length}) <span>${open ? '▾' : '▸'}</span></button>` : '';
     $('#qtrack').innerHTML = head + (open ? act.slice(0, 4).map((k, i) => { const q = QUESTS[k], st = p.quests[k]; return `<button class="qt${k === this.focus ? ' on' : ''}" data-q="${k}"><b><i class="qn">${i + 1}</i>${this.qTag(k, true)}${esc(q.name)}<em class="pin">📍</em></b><span>${st.state === 'ready' ? `✅ Return to ${esc(NPCS[q.turnin].name)}` : this.objText(q, st)}</span></button>`; }).join('') + (act.length ? '<button class="qt qlogb" id="qlogb">📜 Open quest log ›</button>' : '') : '');
     const lb = $('#qlogb'); if (lb) lb.onclick = () => this.questLog();
-    const h = $('#qhead'); if (h) h.onclick = () => { try { localStorage.setItem('aldenmere-dawn-qopen', open ? '0' : '1'); } catch (e) { /* storage blocked */ } this._qtrackKey = null; };
+    const h = $('#qhead'); if (h) h.onclick = () => { if(this.inCombat) return this.questLog(); try { localStorage.setItem('aldenmere-dawn-qopen', open ? '0' : '1'); } catch (e) { /* storage blocked */ } this._qtrackKey = null; };
     $('#qtrack').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { this.focus = b.dataset.q; this._qtrackKey = null; this.worldMap(b.dataset.q); });
   },
   // the place a quest points to: its hand-in villager when done, otherwise the area where its objective is
@@ -162,7 +171,7 @@ const UI = {
     x.fillStyle = '#ffe28a'; x.strokeStyle = '#2a1a00'; x.lineWidth = 2; x.beginPath(); x.moveTo(100, 92); x.lineTo(106, 106); x.lineTo(94, 106); x.closePath(); x.fill(); x.stroke();
   },
   // ---------- messages
-  // party frames (left) and the list of enemies fighting you (right): who they attack, their health, your threat
+  // Party frames and enemy targeting strip: who they attack, their health, your threat
   renderCombatLists(p) {
     const allies = Sim.s.ents.filter(e => e.kind === 'ally');
     const row = (e, nm, ic) => `<div class="pm c${e.dead ? ' dead' : e.hp < e.hpMax * 0.35 ? ' low' : ''}${p.target === e.id ? ' sel' : ''}" data-pt="${e.id}"><i class="ri">${ic}</i><span class="pn">${esc(nm)}</span><b class="pb"><i style="width:${e.dead ? 0 : Math.round(e.hp / e.hpMax * 25) * 4}%"></i></b></div>`;
@@ -171,6 +180,13 @@ const UI = {
     if (ph + head !== this._ph) { this._ph = ph + head; const pf = $('#partyf'); pf.innerHTML = head + ph; pf.querySelectorAll('[data-pt]').forEach(r => r.onclick = () => { p.target = +r.dataset.pt; p.auto = false; this._ph = null; }); }
     const party = Sim.partyAlive(), ids = new Set(party.map(e => e.id));
     const foes = Sim.s.ents.filter(m => m.kind === 'mob' && m.state === 'chase' && m.hp > 0 && ids.has(m.target) && Math.hypot(m.x - p.x, m.y - p.y) < 25).sort((a, b) => a.id - b.id); const more = Math.max(0, foes.length - 5); foes.length = Math.min(foes.length, 5);
+    const fighting = foes.length > 0 || p.combatT > 0;
+    if (this.inCombat !== fighting) {
+      this.inCombat = fighting;
+      $('#hud').classList.toggle('fighting',fighting);
+    }
+    // A solo target already has its own status frame. Keep party threat controls.
+    if (!allies.length && foes.length===1 && foes[0].id===p.target) foes.length=0;
     const tank = p.partyRole === 'tank';
     const eh = foes.map(m => { const on = Sim.ent(m.target), th = m.threat || {}, top = Math.max(1, ...Object.values(th)), mine = Math.round((th[p.id] || 0) / top * 100);
       const who = on === p ? '<em class="you">YOU</em>' : on ? `${ROLE_ICON[on.role] || ''} ${esc(on.name)}` : '';
@@ -178,7 +194,19 @@ const UI = {
       return `<button class="er${m.id === p.target ? ' on' : ''}${loose ? ' loose' : ''}" data-e="${m.id}"><span class="en"><b style="color:${R2.conColor(m.level - p.level)}">${m.level}</b> ${esc(Sim.mobName(m))}</span><b class="eb${m.elite ? ' el' : ''}"><i style="width:${m.hp / m.hpMax * 100}%"></i></b>${on === p ? '' : `<span class="et">${loose ? '⚠ loose · ' : ''}${who}${allies.length && on !== p ? ` · <span class="${warn ? 'hot' : ''}">your threat ${mine}%</span>` : ''}</span>`}</button>`; }).join('') + (more ? `<div class="emore">+${more} more</div>` : '');
     const sig = eh.replace(/width:[\d.]+%/g, w => 'width:' + Math.round(parseFloat(w.slice(6)) / 4) * 4 + '%');
     if (sig !== this._eh) { this._eh = sig; const el = $('#elist'); el.innerHTML = foes.length ? `<div class="eh">Enemies ${foes.length + more > 1 ? `(${foes.length + more})` : ''}${tank ? '<small>keep them on you</small>' : ''}</div>${eh}` : '';
-      el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const m = Sim.ent(+b.dataset.e); if (m && m.hp > 0) { if (Main.armed) { const k = Main.armed; Main.disarm(); p.target = m.id; Sim.use(k); } else Sim.interact(m); this._eh = null; } }); }
+      el.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>this.selectFoe(+b.dataset.e));
+    }
+  },
+  selectFoe(id) {
+    const m=Sim.ent(id);
+    if(!m || m.kind!=='mob' || m.hp<=0)return;
+    if(Main.armed){
+      const k=Main.armed;
+      Main.disarm();
+      Sim.player().target=m.id;
+      Sim.use(k);
+    }else Sim.interact(m);
+    this._eh=null;
   },
   onEvent(ev) {
     if (ev.t === 'portal') { const e = Sim.ent(ev.id); if (e) this.portal(e); }
@@ -192,6 +220,8 @@ const UI = {
     if (ev.t === 'loot' || ev.t === 'equip') { if (this.panelOpen === 'char') this.character(); }
   },
   log(text, kind) {
+    const event=Sim.s.ev && ZONE_EVENTS[Sim.s.ev.key];
+    if(event && text.includes('Event: '+event.name+'.')) return;
     const el = document.createElement('div'); el.className = 'ln ' + (kind || ''); el.textContent = text; const L = $('#log'); L.appendChild(el);
     while (L.children.length > 5) L.firstChild.remove(); setTimeout(() => el.classList.add('fade'), 5000); setTimeout(() => el.remove(), 6500);
   },

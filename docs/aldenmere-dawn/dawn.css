@@ -79,3 +79,69 @@
 .ln{font:600 12px/1.23 Georgia,serif;border:1px solid #d4ab606e;padding:4px 7px;background:linear-gradient(110deg,#0c1524ed,#0c15249e);border-radius:7px}
 .tg.npc .nm{font:700 13px Georgia,serif;text-shadow:0 1px 2px #03160b,0 0 3px #07110b,0 0 6px #001906}
 .tg.wait .mk{color:#ffe688;text-shadow:0 0 9px #ffae27,0 2px 2px #703814}
+
+/* The world labels and the fixed target frame have separate layouts. */
+#hud .status-stack,#hud .combat-dock{
+ position:absolute;pointer-events:none;display:flex;flex-direction:column;gap:4px;
+}
+.status-stack{
+ top:calc(var(--safe-t) + 7px);left:calc(var(--safe-l) + 8px);
+ width:min(218px,calc(100vw - var(--safe-l) - var(--safe-r) - 124px));
+}
+#hud .status-stack>*{position:relative;inset:auto;margin:0}
+#hud .status-stack .uf{
+ width:100%;padding:4px 7px 4px 4px;gap:7px;border-radius:10px;
+ background:linear-gradient(115deg,#091420f5,#102133df);
+ border:1px solid #dcb3778a;box-shadow:0 2px 5px #04101a55;
+}
+#hud #tgframe{border-color:#e2a57a91}
+#hud .uf .pt{width:35px;height:35px;border:1px solid #eac083;border-radius:7px;image-rendering:auto}
+#hud #tgpic{width:30px;height:30px;background-size:cover;background-position:center}
+#hud .uf .bars{flex:1;width:auto;min-width:0;gap:3px}
+#hud #mename{font:700 12px/14px system-ui;color:#fff1d1}
+#hud #tgname{font:600 11px/14px system-ui;color:#fff1de}
+#hud .uf .bar:not(.rage){height:11px;outline:0;margin:0}
+#hud .uf .rage{height:4px}
+#hud .mehint{top:4px;bottom:auto;right:6px;font-size:10px}
+#hud .buffs:empty,#hud .partyf:empty,#hud .elist:empty,#hud .log:empty{display:none}
+#hud .buffs{gap:3px 8px;padding:1px 0 3px;max-height:43px;overflow:auto;scrollbar-width:none;touch-action:pan-y;pointer-events:auto}
+#hud .bf .aic{width:16px;height:16px}
+#hud .bf{font-size:12px;line-height:15px}
+#hud .bf i{font-size:8px;text-shadow:0 1px 2px black}
+#hud #evbar{
+ width:100%;max-width:none;pointer-events:auto;align-items:center;justify-content:space-between;
+ padding:5px 8px;gap:6px;border:1px solid #cb90475e;background:#231914dc;box-shadow:none;
+ font:600 11px/15px system-ui;border-radius:7px;color:#ffe9bf;font-variant-numeric:tabular-nums
+}
+#evbar b{overflow:hidden;text-overflow:ellipsis}
+#hud #evbar span{flex:none}
+#hud #minibtn{width:80px;height:80px;right:calc(var(--safe-r) + 10px);border:1px solid #ebc582;box-shadow:0 0 0 2px #142333,0 2px 6px #0006}
+#mini{width:100%;height:100%}
+#hud .zoom{top:calc(var(--safe-t) + 94px);gap:4px}
+#hud .zoom button{width:40px;height:29px;border:1px solid #b594627a;border-radius:8px}
+#hud .qtrack,#hud .leavebtn{top:calc(var(--safe-t) + 129px)}
+#hud .qhead{font:600 11px system-ui;padding:6px 7px;border-radius:8px}
+#hud.fighting .qt,#hud.fighting .qhead span{display:none}
+#hud .leavebtn:not([hidden])~.qtrack{top:calc(var(--safe-t) + 166px)}
+#hud .combat-dock{bottom:calc(var(--abtop) + 4px);left:calc(var(--safe-l) + 7px);right:calc(var(--safe-r) + 7px)}
+#hud .combat-dock>*{position:relative;inset:auto!important;transform:none;align-self:center;margin:0}
+#hud .combat-dock .log{width:100%;max-width:400px;gap:2px}
+#log .ln{padding:3px 7px;font:500 11px/14px system-ui;background:#071422d9;border:0;box-shadow:none;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#log .ln:not(:nth-last-child(-n+2)),#hud.fighting #log .ln:not(:last-child),#log .ln.fade{display:none}
+#hud .combat-dock .elist{width:100%;max-width:500px;display:grid;grid-template-columns:repeat(auto-fit,minmax(29%,1fr));gap:3px}
+#elist .eh{display:none}
+#elist .er{min-width:0;min-height:33px;justify-content:center;border-radius:7px;background:#101c2bea;border-color:#e3ad823d;padding:4px 6px}
+#elist .er.on{border-color:#efc168}
+#elist .er.loose{border-color:#ff6857}
+#elist .en{width:100%;font-size:10px}
+#elist .eb{width:100%;height:3px}
+#elist .et:empty{display:none}
+#hud .abar .ab,#hud .ubar .ab{border:1px solid #c1a17393;box-shadow:0 1px 3px #0009;background:#101a26;border-radius:8px}
+#hud .abar .ab.lit{border-color:#fff3b4;box-shadow:0 0 6px #ffb548}
+#hud .abar .ab.off{opacity:.82;filter:saturate(.6)}
+#hud .ab .ic,#hud .ab .ic .aic{border-radius:6px}
+#hud .ab .lbl{letter-spacing:0;font-weight:600}
+#hud #tgframe.hostile{pointer-events:auto!important;cursor:pointer}
+#hud .combat-dock .hint,#hud .combat-dock .castbar{max-width:100%}
+#hud .partyf{max-height:23dvh;overflow-y:auto;touch-action:pan-y}
+#hud #tgframe .bars .nm{line-height:15px}

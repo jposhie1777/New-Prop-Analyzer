@@ -166,7 +166,7 @@ export function mantle(obj,cls){
   const geo=new T.PlaneGeometry(1,1,16,12),p=geo.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),v=.5-p.getY(i);
-    p.setXYZ(i,x*(.44+.36*v),.085-v*(1.08-.32*x*x),-.125-.225*v+.044*Math.cos(26*x));
+    p.setXYZ(i,x*(.4+.23*v),.065-v*(.89-.25*x*x),-.115-.16*v+.026*Math.cos(26*x));
   }
   geo.computeVertexNormals();
   const cape=new T.Mesh(geo,mat);
@@ -179,25 +179,27 @@ export function mantle(obj,cls){
   const carried=obj.getObjectByName('TravelShield');
   let crest;
   if(carried){
-    crest=part(cape,'SunDisk',0,-.27,-.345,(o,t)=>{
-      o(0xe6a842,0,0,0,.346,.346,.068);
-      o(0x152541,0,0,-.026,.315,.315,.074);
-      for(let i=0;i<12;i++){
-        const a=i*Math.PI/6,x=Math.cos(a),y=Math.sin(a);
-        t(0xffc65f,[0,0,-.098],[x*(i%2 ? .182 : .284),y*(i%2 ? .182 : .284),-.084],.028);
-        o(0xf5cb82,.289*x,.289*y,-.059,.013,.013,.013);
-      }
-      o(0xffd479,0,0,-.104,.083,.083,.04);
-    });
-    crest.rotation.x=.16;
+    // Reuse the equipped model so its appearance and scale stay consistent.
+    crest=carried.clone(true);
+    crest.name='BackMount';
+    bone.add(crest);
+    crest.scale.setScalar(.95/s);
+    crest.position.set(0,-.19,-.154).multiplyScalar(1/s).applyQuaternion(q);
+    crest.quaternion.copy(q);
+    crest.rotateX(.18);
+    crest.rotateY(Math.PI);
   }
+  const up=new T.Vector3(), orientation=new T.Quaternion();
   const animate=(now,speed,riding,dead,fighting)=>{
     if(crest){carried.visible=fighting||riding||dead;crest.visible=!carried.visible;}
     cape.visible=!riding&&!dead;
     cape.quaternion.copy(q);
-    cape.rotateX(.03*Math.sin(now*.004)+Math.min(.47,speed*.09)*(.85+.15*Math.sin(now*.015)));
+    // Cancel most of the forward lean during attacks so the hem hangs down.
+    up.set(0,1,0).applyQuaternion(cape.getWorldQuaternion(orientation));
+    const angle=Math.atan2(up.x*Math.sin(obj.parent.rotation.y)+up.z*Math.cos(obj.parent.rotation.y),up.y);
+    cape.rotateX(-Math.max(-.55,Math.min(.95,angle))*.82+.018*Math.sin(now*.004)+Math.min(.18,speed*.04)*(.8+.2*Math.sin(now*.015)));
   };
-  animate.dispose=()=>{geo.dispose();crest?.geometry.dispose()};return animate;
+  animate.dispose=()=>{geo.dispose()};return animate;
 }
 
 // Fit a short mantle and metal brooch to the animated collar of villagers.

@@ -1,7 +1,7 @@
 // ===== 3D renderer for Aldenmere. Same interface as the 2D one (R2): it only draws the simulation's state. =====
 // World units are tiles: tile (x, y) maps to three.js (x, 0, y). North (-y) is "up" when the camera has not been turned.
 import { ground, finish, tailor, hearth, borders as wildflowers } from './valley.js?v=37';
-import { bestiary, mantle, regalia } from './dawn.js?v=37';
+import { bestiary, mantle, regalia } from './dawn.js?v=38';
 import * as THREE from 'three';
 import { GLTFLoader } from '../../aldenmere3d/lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../../aldenmere3d/lib/utils/SkeletonUtils.js';
@@ -637,7 +637,24 @@ const R3 = {
       const bone = bones[w.bone]; if (!bone) continue; let it = new THREE.Group();
       if (w.file) { const src = await this.heroGl(w.file + '.gltf'); if (src) { it = SkeletonUtils.clone(src.scene); const b = new THREE.Box3().setFromObject(it, true), v = b.getSize(new THREE.Vector3()); it.scale.multiplyScalar(w.h / Math.max(v.x, v.y, v.z)); it.traverse(m => { if (m.isMesh) m.castShadow = true; }); } }
       if (w.orb) { const o = new THREE.Mesh(new THREE.SphereGeometry(w.orb, 16, 12), new THREE.MeshStandardMaterial({ color: w.glow, emissive: w.glow, emissiveIntensity: 3 })); o.position.set(...(w.orbAt || [0, 0, 0])); it.add(o); }
-      const holder = new THREE.Group(); holder.add(it); const ws = new THREE.Vector3(); bone.getWorldScale(ws); holder.scale.setScalar(1 / ws.x); holder.rotation.set(...(w.rot || [0, 0, 0])); if(w.file==='Shield_Wooden')holder.name='TravelShield'; if (w.at) holder.position.set(...w.at); bone.add(holder);
+      const holder = new THREE.Group(); holder.add(it); const ws = new THREE.Vector3(); bone.getWorldScale(ws); holder.scale.setScalar(1 / ws.x); holder.rotation.set(...(w.rot || [0, 0, 0])); if (w.file==='Shield_Wooden' || w.file==='Sword_Bronze') {
+        // The hand bone starts at the wrist. Fit to this rig's palm, in bone units.
+        const finger=bones[w.bone+'Middle1'];
+        if(finger)holder.position.copy(finger.position).multiplyScalar(.79);
+        holder.position.z+=.025/ws.x;
+        if(w.file==='Shield_Wooden'){
+          holder.name='TravelShield';
+          holder.rotation.set(0,Math.PI,Math.PI/2);
+          holder.position.z-=.009/ws.x;
+          it.scale.multiplyScalar(.85);
+        }else{
+          holder.name='PalmSword';
+          holder.rotation.set(0,0,-Math.PI/2);
+          it.scale.multiplyScalar(.87);
+          it.position.y=.067;
+        }
+      }
+       if (w.at) holder.position.set(...w.at); bone.add(holder);
     }
     root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.material.map) m.material.map.anisotropy = 4; if (spec.matte && m.material.metalness > 0.3) m.material.metalness = 0.1; } });
     tailor(body,f);
@@ -841,7 +858,7 @@ const R3 = {
       const e = v.e, el = v.tag; if (!el) continue;
       const h = v.way ? 2.6 : v.portal ? 2.4 : v.node ? 1.0 : v.L.h * (e.wb ? 1.7 : e.boss && !v.L.size ? 1.3 : e.champ || e.rare ? 1.15 : 1) + (e.kind === 'player' && v.horse ? 0.78 : 0); const [sx, sy, sz] = this.screen(e.x, e.y, h + 0.15);
       const far = Math.hypot(e.x - p.x, e.y - p.y) > 30;
-      if (sz > 1 || far || e === p) { el.style.display = 'none'; continue; }
+      if (sz > 1 || far || e === p || (p.combatT>0 && (e.kind==='node'||e.kind==='waystone'||e.kind==='npc') && e!==tgt)) { el.style.display = 'none'; continue; }
       let name = '', mark = '', bar = null, color = '', show = true;
       if (e.kind === 'portal') { const D = ZONES[e.exit ? Sim.s.zoneId : e.dest], f = UI.dungeonFit(D, p.level); name = e.exit ? '🚪 Exit' : `🏰 ${D.name} · Lv ${D.levels}`; color = e.exit ? '#cfe6ff' : f.c; }
       else if (e.kind === 'ally') { name = e.name; color = '#9fd0ff'; bar = e.dead ? null : e.hp / e.hpMax; }
@@ -852,8 +869,9 @@ const R3 = {
         if (e.state === 'dead') { show = !!e.loot; mark = e.loot ? '✨' : ''; }
         else { const M = MOBS[e.type], t = e === tgt;
           if (t || e.elite || e.state === 'chase' || e.hp < e.hpMax) { bar = e.hp / e.hpMax; }
-          if (t || e.elite) { name = (e.champ ? 'Champion ' : e.rare ? '★ ' : '') + Sim.mobName(e) + (e.wb ? ' (World Boss)' : e.boss ? ' (Boss)' : e.rare ? ' (Rare)' : e.elite && !e.champ ? ' (Elite)' : ''); color = e.champ && !t ? '#ffcf5a' : e.rare && !t ? '#d58cff' : this.conColor(e.level - p.level); }
-          show = !!(bar !== null || name); }
+          if ((t || e.elite) && !(p.combatT>0 && t)) { name = (e.champ ? 'Champion ' : e.rare ? '★ ' : '') + Sim.mobName(e) + (e.wb ? ' (World Boss)' : e.boss ? ' (Boss)' : e.rare ? ' (Rare)' : e.elite && !e.champ ? ' (Elite)' : ''); color = e.champ && !t ? '#ffcf5a' : e.rare && !t ? '#d58cff' : this.conColor(e.level - p.level); }
+          // The fixed target frame already shows this mob's health under the top controls.
+          show = (bar !== null || !!name) && !(t && p.combatT>0 && sy<185); }
       }
       if (!show) { el.style.display = 'none'; continue; }
       el.style.display = ''; el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
