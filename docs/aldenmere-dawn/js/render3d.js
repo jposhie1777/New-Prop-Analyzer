@@ -1,5 +1,6 @@
 // ===== 3D renderer for Aldenmere. Same interface as the 2D one (R2): it only draws the simulation's state. =====
 // World units are tiles: tile (x, y) maps to three.js (x, 0, y). North (-y) is "up" when the camera has not been turned.
+import { bestiary, mantle, meadow, regalia } from './dawn.js?v=36';
 import * as THREE from 'three';
 import { GLTFLoader } from '../../aldenmere3d/lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../../aldenmere3d/lib/utils/SkeletonUtils.js';
@@ -262,7 +263,7 @@ const R3 = {
       }
     }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const gm = new THREE.MeshLambertMaterial({ map: tex }); patchMat(gm, { noise: NOISE.ground, detail: 0.17 });
+    const gm = new THREE.MeshLambertMaterial({ map: tex }); patchMat(gm, { noise: NOISE.ground, detail: 0.17 }); meadow(gm,rngFrom(381));
     const g = new THREE.Mesh(new THREE.PlaneGeometry(z.W, z.H), gm); g.rotation.x = -Math.PI / 2; g.position.set(z.W / 2, 0, z.H / 2); g.receiveShadow = true; g.renderOrder = -2; this.world.add(g);
     const om = new THREE.MeshLambertMaterial({ color: this.look().cave ? 0x15120f : 0x5d5a4e });
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), om); outer.rotation.x = -Math.PI / 2; outer.position.set(z.W / 2, -0.03, z.H / 2); outer.renderOrder = -1; this.world.add(outer);
@@ -343,6 +344,22 @@ const R3 = {
         if (this.look().snowAll && kind !== 'dead' && rnd() < 0.85) col = hd ? new THREE.Color(2.1, 2.25, 2.5) : new THREE.Color(1.25, 1.35, 1.45);
         const tx = x + 0.5 + (rnd() - 0.5) * 0.35, ty = y + 0.6 + (rnd() - 0.5) * 0.3;
         const c = put(hd ? kind + (kind === 'dead' ? 0 : kind === 'pine' ? (rnd() < 0.3 ? 0 : 1) : (rnd() < 0.35 ? 0 : 1)) : kind, tx, ty, s, s * (0.9 + rnd() * 0.25), rnd() * 6.28, col); const it = c.items[c.items.length - 1]; it.tree = true;
+      }
+    }
+    // Small sweeps of wildflowers and grass along paths, batched with the existing plants.
+    if(hd && this.hq && HZ.wild.length && !this.look().snowAll && !this.look().cave){
+      const r=rngFrom(368);
+      for(let i=z.W;i<z.W*(z.H-1);i++){
+        if(z.road[i] || z.obs[i] || z.terr[i]!=='grass')continue;
+        const verge=z.road[i-1]||z.road[i+1]||z.road[i-z.W]||z.road[i+z.W];
+        if(r()>(verge ? .51 : .045))continue;
+        const x=i%z.W+.25+r()*.5,y=Math.floor(i/z.W)+.25+r()*.5;
+        const flower=r()<.42?'fl1':'fl0';
+        for(let n=0;n<(verge?6:3);n++){
+          const size=.39+r()*.54;
+          const k=n===0?'fern':n<3&&HZ.wild.includes('fl0')?flower:'tuft';
+          put(k,x+r()*.54-.27,y+r()*.54-.27,size,size,r()*6.28,white,false);
+        }
       }
     }
     // a wall of peaks outside the valley so the edge of the world never shows
@@ -628,10 +645,10 @@ const R3 = {
 
   // ---------- animated characters ----------
   tintCache: new Map(),
-  spawnUnit(modelKey, look) {
-    const C = CHAR[modelKey], src = this.gl[C.file]; const obj = SkeletonUtils.clone(src.scene);
+  spawnUnit(modelKey, look, custom) {
+    const C = custom?.C || CHAR[modelKey], src = custom?.src || this.gl[C.file]; const obj = SkeletonUtils.clone(src.scene);
     const sz = look.size || [1, 1, 1]; obj.scale.set(C.s * sz[0] * CS, C.s * sz[1] * CS, C.s * sz[2] * CS);
-    const tk = look.tint ? modelKey + look.tint.join(',') : null;
+    const tk = !custom && look.tint ? modelKey + look.tint.join(',') : null;
     obj.traverse(o => {
       if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
       if (tk) { const key = tk + '|' + o.material.uuid; let m = this.tintCache.get(key); if (!m) { m = o.material.clone(); m.color.multiply(new THREE.Color(...look.tint)); this.tintCache.set(key, m); } o.material = m; }
@@ -658,14 +675,14 @@ const R3 = {
       const glow = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 40), new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.55, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.06; o.add(glow); o.userData.glow = glow;
       this.world.add(o); v = { e, node: o, portal: true, way: true, tag: this.makeTag(e) }; }
     else if (e.kind === 'node') { const o = e.gather ? this.gatherNode(e) : this.cloneAsset(e.m3 || 'crate'); if (!e.gather) o.scale.setScalar(e.m3 ? 0.3 : 0.55); this.scene.add(o); v = { e, node: o, tag: this.makeTag(e) }; }
-    else { const L = this.lookOf(e); if (!L) return null; if (!this.gl[CHAR[L.m].file]) { this.loadModel(CHAR[L.m].file); return null; } const u = this.spawnUnit(L.m, L); v = { e, u, L, tag: this.makeTag(e), px: e.x, py: e.y, spd: 0, hp: e.hp, deadShown: false, hitT: 0 };
+    else { const L = this.lookOf(e); if (!L) return null; const custom=bestiary(e,L); if (!custom && !this.gl[CHAR[L.m].file]) { this.loadModel(CHAR[L.m].file); return null; } const u = this.spawnUnit(L.m, L, custom); if(e.kind==="player")u.cloak=mantle(u.obj,e.cls); else if(!custom)regalia(u.obj,e,L); v = { e, u, L, tag: this.makeTag(e), px: e.x, py: e.y, spd: 0, hp: e.hp, deadShown: false, hitT: 0 };
       if (e.wb) u.g.scale.multiplyScalar(1.7); else if (e.champ || e.rare || (e.boss && !L.size)) u.g.scale.multiplyScalar(e.boss ? 1.3 : 1.15);
       u.heading = e.kind === 'npc' ? 0 : (e.facing < 0 ? -Math.PI / 2 : Math.PI / 2); this.playAnim(u, 'idle'); if (u.cur) u.cur.time = Math.random() * 2; }
     this.views.set(e.id, v); return v;
   },
   dropView(id) {
     const v = this.views.get(id); if (!v) return;
-    if (v.u) { this.scene.remove(v.u.g); v.u.mixer.stopAllAction(); } if (v.horse) { this.scene.remove(v.horse.g); v.horse = null; } if (v.node && v.node.parent) v.node.parent.remove(v.node);
+    if (v.u) { v.u.cloak?.dispose(); this.scene.remove(v.u.g); v.u.mixer.stopAllAction(); } if (v.horse) { this.scene.remove(v.horse.g); v.horse = null; } if (v.node && v.node.parent) v.node.parent.remove(v.node);
     if (v.tag) v.tag.remove(); this.views.delete(id);
   },
 
@@ -758,6 +775,7 @@ const R3 = {
     if (!riding && v.horse) { this.scene.remove(v.horse.g); v.horse.mixer.stopAllAction(); v.horse = null; }
     if (riding && !this.gl.horse) this.loadModel('horse');
     const dead = e.kind === 'mob' ? e.state === 'dead' : !!e.dead;
+    if(u.cloak)u.cloak(now,v.spd,riding,dead);
     if (u.lock > 0) u.lock -= dt;
     // heading: where it walks, else toward what it fights, villagers toward a nearby hero
     let want = null;
