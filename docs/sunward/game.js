@@ -1,4 +1,4 @@
-import {people} from './people.js?v=5';
+import {people} from './people.js?v=6';
 import * as T from '../aldenmere3d/lib/three.module.min.js';
 const $=id=>document.getElementById(id), PI=Math.PI, tau=2*PI, {sin,cos,abs,hypot,min,max}=Math;
 const clamp=(v,a,b)=>max(a,min(b,v)),vec=(...p)=>new T.Vector3(...p);
@@ -919,7 +919,7 @@ function touch(id,down,move,up){
 document.addEventListener('pointerdown',()=>{started=true;startAudio()},{capture:true});
 function stick(e){
  const r=$('stick').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
- const k=max(33,hypot(x,y));steer=x/k;push=-y/k;
+ const k=max(42,hypot(x,y));steer=driving?clamp(x/42,-1,1):x/k;push=-y/k;
  $('knob').style.transform='translate('+steer*32+'px,'+(-push*32)+'px)';
 }
 touch('stick',stick,stick,()=>{steer=push=0;$('knob').style.transform=''});
@@ -945,6 +945,9 @@ $('race').onclick=()=>{
 function mode(){
  player.visible=!driving;$('pedals').hidden=$('race').hidden= !driving;
  $('enter').textContent=driving?'Exit car':'Enter car';speed=0;pan=tilt=0;release();
+ vx=vz=rack=footSpeed=reverseHold=0;
+ viewYaw=heading=yaw;viewTilt=0;armLength=0;
+ player.rotation.y=-heading;auto.rotation.z=0;
 }
 function collision(x,z,r){
  if(x<-126+r||x>29-r||abs(z)>100-r)return true;
@@ -992,7 +995,7 @@ function menu(){
  $('full').hidden=!document.documentElement.requestFullscreen;
 }
 function pause(on){
- paused=on;release();persist();menu();$('shade').hidden=!on;
+ paused=on;prior=performance.now();frames=sampled=0;release();persist();menu();$('shade').hidden=!on;
  if(gain)gain.gain.value=0;
 }
 $('pause').onclick=()=>pause(true);$('resume').onclick=()=>pause(false);
@@ -1003,6 +1006,84 @@ $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();e
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
 window.addEventListener('pagehide',persist);
 window.addEventListener('blur',release);
+// Integrate small movement steps independently of the display refresh rate.
+const ease=(v,target,rate,dt)=>v+(target-v)*-Math.expm1(-rate*dt);
+const shortAngle=a=>Math.atan2(sin(a),cos(a));
+let vx=0,vz=0,rack=0,heading=yaw,viewYaw=yaw,viewTilt=0,armLength=0;
+let footSpeed=0,reverseHold=0;
+function travel(p,dt){
+ const r=driving?1.58:.29;
+ function blocked(x,z){
+  if(collision(x,z,r))return true;
+  if(!driving){
+   const a=x-auto.position.x,b=z-auto.position.z;
+   const across=a*cos(-auto.rotation.y)+b*sin(-auto.rotation.y);
+   const along=a*sin(-auto.rotation.y)-b*cos(-auto.rotation.y);
+   if(abs(across)<1.31&&abs(along)<2.53)return true;
+  }
+  return traffic.some(({obj})=>abs(x-obj.position.x)<r+.71&&abs(z-obj.position.z)<r+1.83);
+ }
+ const count=max(1,Math.ceil(dt*90)),h=dt/count;
+ let distance=0;
+ for(let i=0;i<count;i++){
+  let dx,dz;
+  if(driving){
+   const input=Math.sign(steer)*max(0,(abs(steer)-.045)/.955);
+   const target=input*(.51+.49*abs(input));
+   rack=ease(rack,target,target===0?14:10,h);
+   if(brake){
+    if(speed>.01){speed=max(0,speed-19*h);reverseHold=.22}
+    else if(reverseHold>0)reverseHold-=h;
+    else speed=max(-7,speed-h*5.5);
+   }else{
+    reverseHold=0;
+    if(gas)speed=min(27,speed+h*(speed<0?19:10-.18*speed));
+    else speed=Math.sign(speed)*max(0,abs(speed)-h*(1.6+.29*abs(speed)));
+   }
+   yaw+=rack*clamp(speed/4.5,-1,1)*h*2.25/(1+abs(speed)*.042);
+   auto.rotation.y=-yaw;
+   dx=sin(yaw)*speed*h;dz=-cos(yaw)*speed*h;
+  }else{
+   const input=clamp((hypot(steer,push)-.095)/.905,0,1);
+   const demand=input*(1.8+3.6*input);
+   const angle=yaw+pan+Math.atan2(steer,push);
+   const rate=input===0?22:13;
+   vx=ease(vx,sin(angle)*demand,rate,h);
+   vz=ease(vz,-cos(angle)*demand,rate,h);
+   if(!input&&hypot(vx,vz)<.035)vx=vz=0;
+   dx=vx*h;dz=vz*h;
+  }
+  const ox=p.x,oz=p.z;
+  if(!blocked(ox+dx,oz+dz)){p.x+=dx;p.z+=dz}
+  else{
+   // Preserve tangential motion when brushing a wall or a parked car.
+   if(abs(dx)>.00001&&!blocked(ox+dx,oz))p.x+=dx;
+   if(abs(dz)>.00001&&!blocked(p.x,oz+dz))p.z+=dz;
+   if(driving){
+    if(p.x===ox&&p.z===oz)speed=0;
+    else speed*=Math.exp(-h*3);
+   }else{
+    if(p.x===ox)vx=0;
+    if(p.z===oz)vz=0;
+   }
+  }
+  const moved=hypot(p.x-ox,p.z-oz);
+  distance+=moved;
+  if(!driving&&moved>1e-5){
+   const delta=shortAngle(Math.atan2(p.x-ox,oz-p.z)-heading);
+   heading+=clamp(delta*-Math.expm1(-19*h),-14*h,14*h);
+  }
+ }
+ if(driving){
+  for(const [wheel,s] of wheels)wheel.rotation.z+=s*Math.sign(speed)*distance/.385;
+  auto.rotation.z=ease(auto.rotation.z,rack*min(abs(speed)/15,1)*.035,9,dt);
+ }else{
+  speed=dt?distance/dt:0;
+  player.rotation.y=-heading;
+  footSpeed=ease(footSpeed,speed,20,dt);
+  player.userData.walk(distance,footSpeed,dt,clock.value);
+ }
+}
 function update(dt){
  clock.value+=dt;const time=clock.value;
  if((toastTime-=dt)<0)$('toast').hidden=true;
@@ -1011,36 +1092,11 @@ function update(dt){
  if(panId===null&&(panTime-=dt)<0){
   pan=Math.atan2(sin(pan),cos(pan))*Math.exp(-dt*4);tilt*=Math.exp(-dt*4);
  }
- let dx,dz;
  ruby.opacity=brake?1:.66;
  tail.color.setHex(brake?0xffb486:0xff1939);
- if(driving){
-  speed+=dt*(gas*(speed<0?17:9)-brake*(speed>.15?18:5));
-  speed=clamp(speed*Math.exp(-dt*(gas||brake?.15:1.12)),-7,27);
-  if(abs(speed)<.04&&!gas&&!brake)speed=0;
-  for(const [wheel,s] of wheels)wheel.rotation.z+=s*speed*dt/.385;
-  yaw+=steer*clamp(speed/4,-1,1)*dt*2.04/(1+abs(speed)*.035);
-  auto.rotation.y=-yaw;dx=sin(yaw)*speed*dt;dz=-cos(yaw)*speed*dt;
- }else{
-  const mag=hypot(steer,push);
-  speed=mag<.15?0:mag*5.4;
-  const angle=yaw+pan+Math.atan2(steer,push);
-  dx=sin(angle)*speed*dt;dz=-cos(angle)*speed*dt;
-  if(speed)player.rotation.y=-angle;
-  player.userData.step=(player.userData.step||0)+dt*(6.6+speed*.88);
-  const step=player.userData.step;
-  player.userData.stride(sin(step)*speed*.117,cos(step)*speed*.14,time);
- }
- const r=driving?1.68:.3;
- function blocked(x,z){
-  if(collision(x,z,r))return true;
-  if(!driving&&hypot(x-auto.position.x,z-auto.position.z)<1.46)return true;
-  return traffic.some(({obj})=>abs(x-obj.position.x)<r+.71&&abs(z-obj.position.z)<r+1.83);
- }
- if(!blocked(p.x+dx,p.z+dz)){p.x+=dx;p.z+=dz}
- else if(driving)speed*=-.15;
- else if(!blocked(p.x+dx,p.z))p.x+=dx;else if(!blocked(p.x,p.z+dz))p.z+=dz;
- p.y=xs.some(x=>abs(x-p.x)<6)&&abs(p.z)<90||zs.some(z=>abs(z-p.z)<6)&&p.x>=-118&&p.x<6?0:p.x>12?-.04:.14;
+ travel(p,dt);
+ const level=xs.some(x=>abs(x-p.x)<6)&&abs(p.z)<90||zs.some(z=>abs(z-p.z)<6)&&p.x>=-118&&p.x<6?0:p.x>12?-.04:.14;
+ p.y=ease(p.y,level,24,dt);
  for(const t of traffic){
   t.obj.visible=t.obj.position.distanceTo(p)<98;
   const q=t.obj.position;
@@ -1076,8 +1132,8 @@ function update(dt){
   w.obj.visible=w.obj.position.distanceTo(p)<(save.quality==="Eco"?32:55);
   const q=w.obj.position;
   if(abs(q.z)>91)w.s=-Math.sign(q.z);
-  q.z+=w.s*1.32*dt;q.y=q.x>12?-.04:zs.some(z=>abs(z-q.z)<6)&&q.x<0?0:.14;w.obj.rotation.y=w.s===1?PI:0;
-  if(w.obj.visible)w.obj.userData.stride(sin(time*6+q.x)*.37,cos(time*6+q.x)*.38,time);
+  q.z+=w.s*1.32*dt;q.y=q.x>12?-.04:zs.some(z=>abs(z-q.z)<6)&&q.x<0?0:.14;w.obj.rotation.y+=shortAngle((w.s===1?PI:0)-w.obj.rotation.y)*-Math.expm1(-10*dt);
+  if(w.obj.visible)w.obj.userData.walk(1.32*dt,1.32,dt,time+q.x);
  }
  tokens.forEach((t,i)=>{
   if(!t.visible)return;
@@ -1101,13 +1157,19 @@ function update(dt){
   engine.frequency.value=40+abs(speed)*3.55;
   gain.gain.setTargetAtTime(driving&&save.audio?(.045+.034*gas):0,audio.currentTime,.06);
  }
- cameraFollow(p);map(p);
+ cameraFollow(p,dt);
+ hudDelay-=dt;
+ if(hudDelay>0)return;
+ hudDelay=.05;
+ map(p);
  $('cash').textContent='$'+save.cash.toLocaleString();
  $('area').textContent=p.x>12?'Shell Beach':p.x>-34?'Coral Mile':p.x>-84?'Palm Square':'West Pier';
  $('speed').textContent=driving?(speed<0?'R  ':'')+Math.round(abs(speed)*2.237)+' mph':'';
 }
-function cameraFollow(p){
- const angle=yaw+pan,s=sin(angle),c=cos(angle);
+function cameraFollow(p,dt){
+ viewYaw+=shortAngle(yaw+pan-viewYaw)*-Math.expm1(-(driving&&panId===null?9:26)*dt);
+ viewTilt=ease(viewTilt,tilt,22,dt);
+ const angle=viewYaw,s=sin(angle),c=cos(angle);
  const height=driving?1.13:1.18;
  const dist=driving?(camera.aspect<.8?8.45+max(0,720-innerHeight)*.009:7.78):(camera.aspect>1.25?4.42:3.86);
  let arm=dist;
@@ -1115,7 +1177,9 @@ function cameraFollow(p){
   const x=p.x-j*s,z=p.z+j*c;
   if(walls.slice(0,12).some(([a,b,e,f])=>x>a-.5&&x<e+.5&&z>b-.5&&z<f+.5)){arm=max(.48,j-.32);break}
  }
- camera.position.set(p.x-s*arm,p.y+height+arm*(.294+tilt),p.z+c*arm);
+ armLength=armLength?min(arm,ease(armLength,arm,6,dt)):arm;
+ arm=armLength;
+ camera.position.set(p.x-s*arm,p.y+height+arm*(.294+viewTilt),p.z+c*arm);
  camera.lookAt(p.x+s*3,p.y+height+(camera.aspect<.8?.43:.72),p.z-c*3);
  sky.position.copy(camera.position);
  // Pull the lamp glow toward the eye just beyond its glass enclosure.
@@ -1158,7 +1222,7 @@ const ctx=$('map').getContext('2d');
 function map(p){
  const c=ctx;
  c.setTransform(1,0,0,1,0,0);c.fillStyle='#182038';c.fillRect(0,0,280,280);
- c.translate(140,140);c.rotate(-yaw);c.scale(1.78,1.78);c.translate(-p.x,-p.z);
+ c.translate(140,140);c.rotate(-viewYaw);c.scale(1.78,1.78);c.translate(-p.x,-p.z);
  c.fillStyle='#296b80';c.fillRect(30,-280,250,560);
  c.fillStyle='#b4886c';c.fillRect(12,-100,18,200);
  c.fillStyle='#62667e';for(const x of xs)c.fillRect(x-6,-90,12,180);for(const z of zs)c.fillRect(-118,z-6,124,12);
@@ -1172,15 +1236,19 @@ function map(p){
  }
  c.setTransform(1,0,0,1,140,140);c.beginPath();c.moveTo(0,-16);c.lineTo(12,13);c.lineTo(0,8);c.lineTo(-12,13);c.closePath();c.fillStyle='white';c.strokeStyle='#171328';c.lineWidth=5;c.stroke();c.fill();
 }
-let prior=performance.now(),lastSave=0,frames=0,sampled=0;
+let hudDelay=0,prior=performance.now(),lastSave=0,frames=0,sampled=0;
 function frame(now){
- const dt=min(.05,max(0,(now-prior)/1000));prior=now;
+ const dt=min(.1,max(0,(now-prior)/1000));prior=now;
  if(!paused){
   update(dt);polish(now);reflectRoad(now);renderer.render(scene,camera);
   if(now-lastSave>4500){lastSave=now;persist()}
-  if(save.quality==='Auto'&&started&&++frames>=90){
-   if(sampled&&now-sampled>3550&&ratio>.86){ratio=max(.85,ratio-.24);renderer.setPixelRatio(ratio)}
-   frames=0;sampled=now;
+  if(save.quality==='Auto'&&ratio>.86){
+   if(!sampled)sampled=now;
+   else frames++;
+   if(now-sampled>=1000){
+    if(frames*1000<32*(now-sampled)){ratio=max(.85,ratio-.24);renderer.setPixelRatio(ratio)}
+    frames=0;sampled=now;
+   }
   }
  }
  requestAnimationFrame(frame);

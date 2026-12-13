@@ -144,38 +144,50 @@ export function people(Tex,scene,shadow){
   }
   if(style>=0)group.scale.set(.86+(style%4)*.055,.91+.022*(style%6),.97);
   const rest=hips.position.clone();
-  const sole=new T.Vector3();
-  const feet=[5,8].map(i=>[point(i===5?102:-102,1219,-101),point(i===5?94:-94,1219,49)].map(p=>p.sub(origins[i])));
-  let last=0,amount=0;
-  group.userData.stride=(swing,phase=0,time=0)=>{
-   const power=Math.min(1,Math.hypot(swing,phase)*1.54);
-   const dt=Math.min(.05,Math.max(0,time-last));last=time;
-   amount+=(power-amount)*(1-Math.exp(-dt*22));
-   const idle=Math.sin(time*2.1+style)*(1-power);
-   hips.position.copy(rest);hips.position.x=.014*phase+.009*idle;
-   hips.rotation.y=-swing*.19;hips.rotation.z=.033*(1-power)+phase*.044;
-   spine.rotation.set(-.036-.14*power+idle*.012,swing*.41,-hips.rotation.z*.84);
-   head.rotation.set(.038+.12*power,-swing*.18+idle*.085,0);
+  let cycle=0;
+  // A planted foot moves backwards in local space at ground speed.
+  // The swing foot clears the ground before the next heel strike.
+  group.userData.walk=(distance,speed,dt,time)=>{
+   const run=smooth((speed-1.65)/3.25);
+   const active=smooth(speed/.7);
+   const length=1.02+.25*Math.min(2,speed)+1.9*run;
+   cycle=(cycle+distance/length)%1;
+   const stride=cycle*2*Math.PI;
+   const idle=Math.sin(time*1.8+style)*(1-active);
+   const sway=Math.sin(stride)*active;
+   hips.position.copy(rest);
+   hips.position.x=.022*sway+.007*idle;
+   hips.rotation.y=-.095*Math.cos(stride)*active;
+   hips.rotation.z=.022*(1-active)+.033*sway;
+   spine.rotation.set(-.044-.16*run+.011*idle,-hips.rotation.y*2.1,-hips.rotation.z*.75);
+   head.rotation.set(.041+.14*run,hips.rotation.y+.07*idle,0);
+   const duty=.54-.30*run;
+   const reach=length*duty*.5*active;
+   const step=Math.min((cycle*2)%1,1);
+   const bounce=.5+.5*Math.cos((step-.52)*2*Math.PI);
+   const drop=.751-active*(.058+.046*run)+(.033+.024*run)*bounce*active;
+   hips.position.y=.132+drop;
    for(const s of [1,-1]){
-    const i=s>0?3:6,a=i+6,t=swing*s;
-    const flex=Math.max(0,phase*s);
-    bones[i].rotation.x=t+.34*flex+.048;
-    bones[i+1].rotation.x=-.089-1.34*flex;
-    bones[i+2].rotation.x=.041-t+.61*flex;
-    bones[a].rotation.x=-t*.95-.09-amount*.15;
-    bones[a].rotation.z=-s*(.026-.062*amount);
-    bones[a+1].rotation.x=.109+amount*.84;
-    bones[a+2].rotation.x=-.064;
+    const i=s>0?3:6,a=i+6;
+    const u=(cycle+(s>0?0:.5))%1;
+    const swing=clamp((u-duty)/(1-duty));
+    const lift=Math.sin(swing*Math.PI);
+    const forward=reach*(u<duty?1-2*u/duty:2*smooth(swing)-1);
+    const down=drop-lift*active*(.13+.21*run);
+    // Two-link solution using the actual thigh and shin bind lengths.
+    const upper=.309,lower=.455;
+    const span=Math.max(.15,Math.min(.763,Math.hypot(forward,down)));
+    const knee=Math.acos(Math.max(-1,Math.min(1,(span*span-upper*upper-lower*lower)/(2*upper*lower))));
+    const hip=Math.atan2(forward,down)+Math.atan2(lower*Math.sin(knee),upper+lower*Math.cos(knee));
+    bones[i].rotation.x=hip-.043;
+    bones[i+1].rotation.x=.13-knee;
+    bones[i+2].rotation.x=knee-hip-.087-.36*lift*active;
+    bones[a].rotation.x=-.12-.65*forward-.23*run-.13*s*active*Math.cos(stride);
+    bones[a].rotation.z=-s*(.029-.07*active);
+    bones[a+1].rotation.x=.18+.23*active+.64*run;
+    bones[a+2].rotation.x=-.07;
    }
-   // Ground the planted heel or toe in local space through the full chain.
-   let floor=Infinity;
-   for(const i of [5,8])for(const sample of feet[i===5?0:1]){
-    sole.copy(sample);
-    for(const j of [i,i-1,i-2,0])sole.applyQuaternion(bones[j].quaternion).add(bones[j].position);
-    floor=Math.min(floor,sole.y);
-   }
-   hips.position.y-=floor-.003;
   };
-  group.userData.stride(0);return group;
+  group.userData.walk(0,0,0,0);return group;
  };
 }
