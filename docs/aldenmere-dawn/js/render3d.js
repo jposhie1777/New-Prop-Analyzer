@@ -1,11 +1,12 @@
 // ===== 3D renderer for Aldenmere. Same interface as the 2D one (R2): it only draws the simulation's state. =====
 // World units are tiles: tile (x, y) maps to three.js (x, 0, y). North (-y) is "up" when the camera has not been turned.
-import { bestiary, mantle, meadow, regalia } from './dawn.js?v=36';
+import { ground, finish, tailor, hearth, borders as wildflowers } from './valley.js?v=37';
+import { bestiary, mantle, regalia } from './dawn.js?v=37';
 import * as THREE from 'three';
 import { GLTFLoader } from '../../aldenmere3d/lib/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../../aldenmere3d/lib/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from '../../aldenmere3d/lib/utils/BufferGeometryUtils.js';
-import { installAtmos, patchMat } from './atmos.js?v=1796673619';
+import { installAtmos, patchMat } from './atmos.js?v=37';
 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
 const MODELS_DIR = '../aldenmere3d/models/';
@@ -104,7 +105,7 @@ const NOISE = { plaster: [1.2, 0.1], plaster2: [1.2, 0.1], timber: [3, 0.18], wo
 function addNoise(m, scale, amt) { return patchMat(m, { noise: [scale, amt] }); }
 
 const R3 = {
-  cam: { x: 0, y: 0 }, zoom: +store.get('aldenmere-dawn-zoom3d', 0.86), ring: null, yaw: +store.get('aldenmere-dawn-yaw', 0.35), pitch: 0.73,
+  cam: { x: 0, y: 0 }, zoom: +store.get('aldenmere-dawn-zoom3d', 0.67), ring: null, yaw: +store.get('aldenmere-dawn-yaw', 0.35), pitch: 0.56,
   views: new Map(), floats: [], fx: [], hq: store.get('aldenmere-dawn-hq', '1') === '1', townHD: store.get('aldenmere-dawn-town', '1') === '1', heroHD: store.get('aldenmere-dawn-hero', '1') === '1',
 
   async init(cv) {
@@ -136,14 +137,14 @@ const R3 = {
 
     // tags, floating text and the loading bar live in a layer over the canvas
     const layer = this.layer = document.createElement('div'); layer.className = 'tags3d'; cv.after(layer);
-    const ld = document.createElement('div'); ld.className = 'load3d'; ld.innerHTML = '<b>Thornvale</b><div class="lbar"><i></i></div><small>Loading the valley…</small>'; cv.parentElement.appendChild(ld);
+    const ld = document.createElement('div'); ld.className = 'load3d'; ld.innerHTML = '<b>'+ZONES[Sim.s.zoneId].name+'</b><div class="lbar"><i></i></div><small>Loading the valley…</small>'; cv.parentElement.appendChild(ld);
     this.ld = ld; const files = ['assets', ...this.filesForZone()], got = {}, tot = {};
     const loader = this.loader = new GLTFLoader(); this.gl = {}; this.loading = {};
     await Promise.all(files.map(f => new Promise((res, rej) => loader.load(`${MODELS_DIR}${f}.glb?v=5`, g => { this.gl[f] = g; res(); }, x => {
       got[f] = x.loaded; tot[f] = x.total || 6e5; const a = Object.values(got).reduce((s, v) => s + v, 0), b = files.reduce((s, k) => s + (tot[k] || 6e5), 0);
       ld.querySelector('i').style.width = Math.min(100, a / b * 100) + '%'; ld.querySelector('small').textContent = `Loading the valley… ${(a / 1e6).toFixed(1)} / ${(b / 1e6).toFixed(1)} MB`;
     }, rej))));
-    { const pc = Sim.player(), w = []; if (this.heroHD && pc && HERO[pc.cls]) w.push(this.loadModel('hero_' + pc.cls)); if (this.hdZone()) w.push(this.natureKit()); await Promise.all(w); }
+    { const pc = Sim.player(), w = []; if (this.heroHD && pc && HERO[pc.cls]) w.push(this.loadModel('hero_' + pc.cls)); if(this.heroHD && Sim.s.zoneId==='mirewood')w.push(this.loadModel('hero_ranger'),this.loadModel('hero_cleric')); if (this.hdZone()) w.push(this.natureKit()); await Promise.all(w); }
     this.assets = {}; for (const c of this.gl.assets.scene.children) this.assets[c.name] = c;
     this.allMats = new Set();
     const swap = new Map();
@@ -153,7 +154,9 @@ const R3 = {
         let n = m;
         if (m.metalness < 0.5 && !(m.emissiveIntensity > 0 && m.emissive && m.emissive.getHex()) && m.name !== 'water') {
           n = new THREE.MeshLambertMaterial({ color: m.color, name: m.name, side: m.name === 'banner' ? THREE.DoubleSide : THREE.FrontSide });
-          if (NOISE[m.name]) addNoise(n, ...NOISE[m.name]);
+          if (NOISE[m.name] || /^(stone2?|wood|door|bark|timber|cobble2?)$/.test(m.name)) {
+            addNoise(n, ...(NOISE[m.name]||[2,.13])); finish(n);
+          }
         } else m.envMapIntensity = 1;
         swap.set(m, n); this.allMats.add(n);
       }
@@ -204,10 +207,11 @@ const R3 = {
     for (const id of [...this.views.keys()]) this.dropView(id);
     for (const u of this.decoUnits || []) u.mixer.stopAllAction();
     this.clearGhosts(); this.treeAt = new Map(); this.trees = [];
-    this.scene.remove(this.world); this.world.traverse(o => { if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); });
+    this.scene.remove(this.world); this.world.traverse(o => { o.userData.cleanup?.();o.userData.disposeBed?.(); if (o.isMesh && o.material && o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); });
     this.world = new THREE.Group(); this.scene.add(this.world);
     const ld = document.createElement('div'); ld.className = 'load3d'; ld.innerHTML = `<b>${ZONES[Sim.s.zoneId].name}</b><div class="lbar"><i style="width:30%"></i></div><small>The caravan rolls on…</small>`; this.cv.parentElement.appendChild(ld);
-    await Promise.all(this.filesForZone().map(f => this.loadModel(f))); if (this.hdZone()) await this.natureKit();
+    await Promise.all(this.filesForZone().map(f => this.loadModel(f))); if(this.heroHD && Sim.s.zoneId==='mirewood')await Promise.all([this.loadModel('hero_ranger'),this.loadModel('hero_cleric')]);
+    if (this.hdZone()) await this.natureKit();
     ld.querySelector('i').style.width = '100%'; this.buildWorld(); this.cam.x = Sim.player().x; this.cam.y = Sim.player().y; this.camD = 0;
     ld.classList.add('done'); setTimeout(() => ld.remove(), 700);
   },
@@ -263,7 +267,7 @@ const R3 = {
       }
     }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const gm = new THREE.MeshLambertMaterial({ map: tex }); patchMat(gm, { noise: NOISE.ground, detail: 0.17 }); meadow(gm,rngFrom(381));
+    const gm = new THREE.MeshLambertMaterial({ map: tex }); patchMat(gm, { noise: NOISE.ground, detail: 0.17 }); ground(gm,['mirewood','thornvale'].includes(Sim.s.zoneId));
     const g = new THREE.Mesh(new THREE.PlaneGeometry(z.W, z.H), gm); g.rotation.x = -Math.PI / 2; g.position.set(z.W / 2, 0, z.H / 2); g.receiveShadow = true; g.renderOrder = -2; this.world.add(g);
     const om = new THREE.MeshLambertMaterial({ color: this.look().cave ? 0x15120f : 0x5d5a4e });
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), om); outer.rotation.x = -Math.PI / 2; outer.position.set(z.W / 2, -0.03, z.H / 2); outer.renderOrder = -1; this.world.add(outer);
@@ -273,7 +277,7 @@ const R3 = {
     for (let ty = 0; ty < z.H; ty++) for (let tx = 0; tx < z.W; tx++) if (z.obs[ty * z.W + tx] === OB.WATER) { m.beginPath(); m.arc((tx + 0.5) * 4, (ty + 0.5) * 4, 3.4, 0, 7); m.fill(); x0 = Math.min(x0, tx); y0 = Math.min(y0, ty); x1 = Math.max(x1, tx); y1 = Math.max(y1, ty); }
     if (x1 >= 0) {
       const at = new THREE.CanvasTexture(mk);
-      const wm = this.waterMat = new THREE.MeshStandardMaterial({ color: 0x23878e, roughness: 0.16, metalness: 0.3, transparent: true, alphaMap: at, opacity: 0.93, envMapIntensity: 1.2, normalMap: this.waterNormals(), normalScale: new THREE.Vector2(0.14, 0.14) });
+      const wm = this.waterMat = new THREE.MeshStandardMaterial({ color: 0x106371, roughness: 0.16, metalness: 0.3, transparent: true, alphaMap: at, opacity: 0.93, envMapIntensity: 1.2, normalMap: this.waterNormals(), normalScale: new THREE.Vector2(0.28, 0.28) });
       wm.normalMap.repeat.set(z.W / 1.6, z.H / 1.6);
       const bx0 = x0 - 2, by0 = y0 - 2, bx1 = x1 + 3, by1 = y1 + 3, wg = new THREE.PlaneGeometry(bx1 - bx0, by1 - by0), uv = wg.attributes.uv;
       for (let i = 0; i < uv.count; i++) { uv.setXY(i, (bx0 + uv.getX(i) * (bx1 - bx0)) / z.W, 1 - (by0 + (1 - uv.getY(i)) * (by1 - by0)) / z.H); }
@@ -346,6 +350,12 @@ const R3 = {
         const c = put(hd ? kind + (kind === 'dead' ? 0 : kind === 'pine' ? (rnd() < 0.3 ? 0 : 1) : (rnd() < 0.35 ? 0 : 1)) : kind, tx, ty, s, s * (0.9 + rnd() * 0.25), rnd() * 6.28, col); const it = c.items[c.items.length - 1]; it.tree = true;
       }
     }
+    if(hd && Sim.s.zoneId==='mirewood'){
+      // Tree line on the far bank beyond the north gate.
+      for(const [x,y,s] of [[89,76,1.38],[92,74,1.24],[96,74,1.36],[99,75,1.18],[102,74,1.1],[90,80,1.18],[105,77,1.42]]){
+        put('oak0',x,y,s,s,x,white);
+      }
+    }
     // Small sweeps of wildflowers and grass along paths, batched with the existing plants.
     if(hd && this.hq && HZ.wild.length && !this.look().snowAll && !this.look().cave){
       const r=rngFrom(368);
@@ -411,10 +421,10 @@ const R3 = {
     }
     c.beginPath(); c.arc(0,0,18,0,Math.PI*2); c.fill();
     const map=new THREE.CanvasTexture(cv); map.colorSpace=THREE.SRGBColorSpace;
-    const flag=new THREE.Mesh(new THREE.PlaneGeometry(.64,1.28),
+    const flag=new THREE.Mesh(new THREE.PlaneGeometry(.94,1.82),
       new THREE.MeshLambertMaterial({map,alphaTest:.5,side:THREE.DoubleSide}));
-    flag.position.set(center.x,box.min.y+size.y*.42,center.z+size.z*.45);
-    flag.rotation.x=.08; this.world.add(flag);
+    flag.position.set(center.x+.61,box.min.y+2.55,center.z+size.z*.43);
+    flag.rotation.y=.5;flag.rotation.x=.08; this.world.add(flag);
   },
   buildProps() {
     const z = Sim.s.zone; this.spin = []; this.fires = [];
@@ -429,6 +439,10 @@ const R3 = {
     for (const d of z.decos || []) {
       if (inTown(d.x, d.y) && NEWDECO.includes(d.m3)) { if (d.m3 === 'lamp') this.lightSpots.push({ x: d.x, y: d.y, h: 1.25, lamp: true }); continue; }
       if (d.m3 === 'horse') { if (!this.gl.horse) continue; const u = this.spawnUnit('horse', {}); this.scene.remove(u.g); this.world.add(u.g); u.g.position.set(d.x, 0, d.y); u.g.rotation.y = d.rot; this.playAnim(u, 'eat'); this.decoUnits.push(u); continue; }
+      if(d.m3==='campfire' && inTown(d.x,d.y)){
+        this.fires.push(hearth(this.world,d.x,d.y,d.s));
+        this.lightSpots.push({x:d.x,y:d.y,h:.72,big:true}); continue;
+      }
       const o = this.cloneAsset(d.m3); if (!o) continue; o.scale.setScalar(d.s); o.rotation.y = d.rot; o.position.set(d.x, 0, d.y); this.world.add(o);
       if (d.m3 === 'campfire' || d.m3 === 'torch') this.lightSpots.push({ x: d.x, y: d.y, h: d.m3 === 'torch' ? 1.6 : 1.0, big: d.m3 === 'campfire' });
       if (d.m3 === 'lamp') this.lightSpots.push({ x: d.x, y: d.y, h: 2.1 * d.s / 0.62, lamp: true });
@@ -469,9 +483,10 @@ const R3 = {
     const G = new THREE.Group(); G.name = 'townHD'; world.add(G);
     const inTown = (x, y) => Math.hypot(x - T.x, y - T.y) < HZ.reach;
 
+    if(this.hq && ['mirewood','thornvale'].includes(zid)) wildflowers(G,SX,SY,SR,rngFrom(271),z);
     // cobblestone square around the well, a stone road through town
     const tl = new THREE.TextureLoader(), tex = (f, srgb, rep) => { const t = tl.load(`${MODELS_DIR}town/${f}.jpg`); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 4; return t; };
-    const cob = new THREE.MeshStandardMaterial({ map: tex('grassy_cobblestone_diff', true, 5), normalMap: tex('grassy_cobblestone_nor_gl', false, 5), roughness: 0.95, envMapIntensity: 0.2, color: 0xd5d7dc });
+    const cob = new THREE.MeshStandardMaterial({ map: tex('grassy_cobblestone_diff', true, 3), normalMap: tex('grassy_cobblestone_nor_gl', false, 3), roughness: 0.95, envMapIntensity: 0.2, color: 0xd5d7dc });
     const sq = new THREE.Mesh(new THREE.CircleGeometry(SR, 48), cob); sq.rotation.x = -Math.PI / 2; sq.position.set(SX, 0.015, SY); sq.receiveShadow = true; G.add(sq);
     // Edge each town square with a double band of contrasting stone.
     const borders=[.08,.24].map((offset,i)=>new THREE.RingGeometry(SR-offset-(i ? .025 : .09),SR-offset,96));
@@ -521,7 +536,15 @@ const R3 = {
     }
     // smithy corner by the east houses, benches and banners on the square
     const free = (x, y) => { const i = Math.floor(y) * z.W + Math.floor(x); return !z.obs[i] && !z.road[i]; }, putF = (n, x, y, o) => { if (free(x, y)) put(n, x, y, o); };
-    if (zid === 'thornvale') {
+    if(zid==='mirewood'){
+      put('Bench',100.75,83.72,{ry:-.53,s:.51});
+      put('Crate_Wooden',101.62,83.3,{ry:-.22,s:.53});
+      put('Barrel',101.16,83.11,{s:.46});
+      put('Bush_Common_Flowers',94.3,80.6,{s:.82});
+      put('Bush_Common',94.5,79.2,{s:1});
+      put('Fern_1',94.8,80.1,{s:.6});
+      put('Prop_Vine2',93.72,77.85,{s:.67,y:1.18});
+    } else if (zid === 'thornvale') {
       put('Anvil_Log', 68.2, 85.6, { ry: 0.3 }); put('WeaponStand', 69.3, 85.4, { ry: -0.4 }); put('Dummy', 67.4, 86.4, { ry: -0.8 });
       put('Bench', 57.6, 87.8, { ry: Math.PI / 2 }); put('Bench', 64.0, 91.0, { ry: 0.2 }); put('Banner_1', 56.2, 85.4); put('Banner_2', 65.2, 81.4);
       // fences along the town edge
@@ -614,9 +637,10 @@ const R3 = {
       const bone = bones[w.bone]; if (!bone) continue; let it = new THREE.Group();
       if (w.file) { const src = await this.heroGl(w.file + '.gltf'); if (src) { it = SkeletonUtils.clone(src.scene); const b = new THREE.Box3().setFromObject(it, true), v = b.getSize(new THREE.Vector3()); it.scale.multiplyScalar(w.h / Math.max(v.x, v.y, v.z)); it.traverse(m => { if (m.isMesh) m.castShadow = true; }); } }
       if (w.orb) { const o = new THREE.Mesh(new THREE.SphereGeometry(w.orb, 16, 12), new THREE.MeshStandardMaterial({ color: w.glow, emissive: w.glow, emissiveIntensity: 3 })); o.position.set(...(w.orbAt || [0, 0, 0])); it.add(o); }
-      const holder = new THREE.Group(); holder.add(it); const ws = new THREE.Vector3(); bone.getWorldScale(ws); holder.scale.setScalar(1 / ws.x); holder.rotation.set(...(w.rot || [0, 0, 0])); if (w.at) holder.position.set(...w.at); bone.add(holder);
+      const holder = new THREE.Group(); holder.add(it); const ws = new THREE.Vector3(); bone.getWorldScale(ws); holder.scale.setScalar(1 / ws.x); holder.rotation.set(...(w.rot || [0, 0, 0])); if(w.file==='Shield_Wooden')holder.name='TravelShield'; if (w.at) holder.position.set(...w.at); bone.add(holder);
     }
     root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (m.material.map) m.material.map.anisotropy = 4; if (spec.matte && m.material.metalness > 0.3) m.material.metalness = 0.1; } });
+    tailor(body,f);
     const h = this.heightOf(body) || 1.8, wrap = new THREE.Group(); root.scale.setScalar(1 / h); wrap.add(root);
     this.gl[f] = { scene: wrap, animations: g.animations.map(c => { const k = c.clone(); k.name = c.name; return k; }) };
   },
@@ -638,7 +662,7 @@ const R3 = {
       if (size < 0) geo.translate(0, -0.12, 0);
       const n = geo.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = 0.22; col[i * 3 + 1] = 0.36; col[i * 3 + 2] = 0.2; } geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       const tree = /^(oak|pine|dead)/.test(k);
-      const ms = mats.map(m => { const c = m.clone(); c.envMapIntensity = 0.5; if (c.map) c.map.anisotropy = 4; if (c.alphaTest || c.transparent) { c.alphaTest = 0.45; c.transparent = false; c.side = THREE.DoubleSide; } return patchMat(c, { sway: tree ? 0.004 : k === 'fern' || k.startsWith('fl') || k === 'plant' ? 0.3 : 0 }); });
+      const ms = mats.map(m => { const c = m.clone(); c.vertexColors=false; c.envMapIntensity = 0.65; if (c.map) c.map.anisotropy = 4; if (c.alphaTest || c.transparent) { c.alphaTest = 0.45; c.transparent = false; c.side = THREE.DoubleSide; } return patchMat(c, { sway: tree ? 0.004 : k === 'fern' || k.startsWith('fl') || k === 'plant' ? 0.3 : 0 }); });
       res([k, { geo, mats: ms }]);
     }, undefined, () => res([k, null]))))).then(list => { const o = {}; for (const [k, v] of list) if (v) o[k] = v; this.nat = o; return o; });
   },
@@ -667,7 +691,13 @@ const R3 = {
     if (u.cur && u.cur !== a) a.crossFadeFrom(u.cur, fade, false);
     a.play(); u.cur = a; u.curRole = role; return a.getClip().duration / speed;
   },
-  lookOf(e) { return e.kind === 'player' && this.heroHD && HERO[e.cls] && (this.gl['hero_' + e.cls] || (this.loadModel('hero_' + e.cls), false)) ? { m: 'hero_' + e.cls, h: 1.95 } : e.kind === 'player' ? (LOOK['player_' + e.cls] || LOOK.player) : e.kind === 'npc' ? LOOK[e.key] : e.kind === 'mob' ? LOOK[e.type] : e.kind === 'ally' ? LOOK['ally_' + e.kit] : null; },
+  lookOf(e) {
+    if(this.heroHD && e.kind==='npc' && (e.key==='tess'||e.key==='oriel')){
+      const model=e.key==='tess'?'hero_ranger':'hero_cleric';
+      if(this.gl[model])return {m:model,h:1.71,size:[.91,.91,.91]};
+      this.loadModel(model);
+    }
+    return e.kind === 'player' && this.heroHD && HERO[e.cls] && (this.gl['hero_' + e.cls] || (this.loadModel('hero_' + e.cls), false)) ? { m: 'hero_' + e.cls, h: 1.95 } : e.kind === 'player' ? (LOOK['player_' + e.cls] || LOOK.player) : e.kind === 'npc' ? LOOK[e.key] : e.kind === 'mob' ? LOOK[e.type] : e.kind === 'ally' ? LOOK['ally_' + e.kit] : null; },
   viewFor(e) {
     let v = this.views.get(e.id); if (v) return v;
     if (e.kind === 'portal') { const o = this.cloneAsset(e.exit ? 'dungeon_exit' : 'cave_entrance'); o.scale.setScalar(e.exit ? 0.62 : 0.72); this.world.add(o); v = { e, node: o, portal: true, tag: this.makeTag(e) }; }
@@ -714,15 +744,16 @@ const R3 = {
     const tw = want + (full - want) * this.camLift * 0.8; this.camD = this.camD ? this.camD + (tw - this.camD) * Math.min(1, dt * 6) : tw; const dist = this.camD;
     this.camera.position.set(cx + Math.sin(this.yaw) * Math.cos(pitch) * dist, 0.75 + Math.sin(pitch) * dist, cz + Math.cos(this.yaw) * Math.cos(pitch) * dist);
     if (this.shake > 0.001) { const k = this.shake; this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k * 0.7; this.camera.position.z += (Math.random() - 0.5) * k; this.shake = Math.max(0, this.shake - dt * 1.8); }
-    this.camera.lookAt(cx, 0.75, cz); this.camera.updateMatrixWorld();
+    this.camera.lookAt(cx, inCave ? .75 : .96, cz); this.camera.updateMatrixWorld();
     this.updateAtmos(dt, now, p);
-    if (this.waterMat) { const o = this.waterMat.normalMap.offset; o.x = (o.x + dt * 0.012) % 1; o.y = (o.y + dt * 0.007) % 1; this.waterMat.envMapIntensity = 0.35 + 0.9 * (this.sun.intensity / 3.1); }
+    if (this.waterMat) { const o = this.waterMat.normalMap.offset; o.x = (o.x + dt * 0.012) % 1; o.y = (o.y + dt * 0.007) % 1; this.waterMat.envMapIntensity = 0.18 + 0.43 * (this.sun.intensity / 3.1); }
     this.sky.position.copy(this.camera.position);
     this.sun.position.set(cx, 0, cz).addScaledVector(this.sunDir, 50); this.sun.target.position.set(cx, 0, cz);
+    for(const tick of this.fires) tick(now,this.yaw);
     for (const b of this.spin) b.rotateZ(dt * 0.5);
     if (!this._lt || now - this._lt > 300) { this._lt = now; const near = (this.lightSpots || []).filter(sp => !sp.lamp || this.lampK > 0.05).map(sp => [sp, Math.hypot(sp.x - p.x, sp.y - p.y)]).filter(a => a[1] < 30).sort((a, b) => a[1] - b[1]).slice(0, this.lightPool.length);
       this.lightPool.forEach((l, i) => { const sp = near[i] && near[i][0]; l.userData.sp = sp; if (sp) l.position.set(sp.x, sp.h, sp.y); else l.intensity = 0; }); }
-    for (const [i, l] of this.lightPool.entries()) { const sp = l.userData.sp; if (sp) { if (sp.lamp) { l.intensity = 6 * this.lampK; l.distance = 9; l.color.setHex(0xffc27a); } else { l.intensity = ((sp.big ? 7 : 5) + Math.sin(now / 90 + i) * 1.1 + Math.sin(now / 37 + i * 3) * 0.7) * this.fireK; l.distance = sp.big ? 10 : 8; l.color.setHex(0xff9a48); if (Math.random() < dt * (sp.big ? 9 : 3)) this.burst(sp.x, sp.y, sp.h * 0.9, { n: 1, color: 0xff8a3a, bright: 4, speed: 0.4, up: 1, grav: 0.9, life: 1.4, size: 0.09, drag: 0.4 }); } } }
+    for (const [i, l] of this.lightPool.entries()) { const sp = l.userData.sp; if (sp) { if (sp.lamp) { l.intensity = 6 * this.lampK; l.distance = 9; l.color.setHex(0xffc27a); } else { l.intensity = ((sp.big ? 7 : 5) + Math.sin(now / 90 + i) * 1.1 + Math.sin(now / 37 + i * 3) * 0.7) * Math.max(this.fireK,sp.big ? .72 : .21); l.distance = sp.big ? 10 : 8; l.color.setHex(0xff9a48); if (Math.random() < dt * (sp.big ? 9 : 3)) this.burst(sp.x, sp.y, sp.h * 0.9, { n: 1, color: 0xff8a3a, bright: 4, speed: 0.4, up: 1, grav: 0.9, life: 1.4, size: 0.09, drag: 0.4 }); } } }
     for (const u of this.decoUnits || []) u.mixer.update(dt);
 
     // entities near the player get a model; far ones are skipped
@@ -775,7 +806,7 @@ const R3 = {
     if (!riding && v.horse) { this.scene.remove(v.horse.g); v.horse.mixer.stopAllAction(); v.horse = null; }
     if (riding && !this.gl.horse) this.loadModel('horse');
     const dead = e.kind === 'mob' ? e.state === 'dead' : !!e.dead;
-    if(u.cloak)u.cloak(now,v.spd,riding,dead);
+    if(u.cloak)u.cloak(now,v.spd,riding,dead,e.combatT>0 || !!e.auto);
     if (u.lock > 0) u.lock -= dt;
     // heading: where it walks, else toward what it fights, villagers toward a nearby hero
     let want = null;

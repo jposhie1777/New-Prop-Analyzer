@@ -55,3 +55,27 @@
 #title .newchar{background:linear-gradient(#132538ed,#081423ed);border-color:#9d8259}
 #title .clsb small{color:#c7d4df}
 #title .clsb.on{background:linear-gradient(150deg,#24556b,#143041)}
+
+/* Painted portraits and action frames */
+#mepic,.clsb[data-cls] span{
+ background-image:url(art/faces.webp);background-size:200% 200%;background-repeat:no-repeat;
+}
+#mepic[data-cls=warrior],.clsb[data-cls=warrior] span{background-position:0 0}
+#mepic[data-cls=ranger],.clsb[data-cls=ranger] span{background-position:100% 0}
+#mepic[data-cls=mage],.clsb[data-cls=mage] span{background-position:0 100%}
+#mepic[data-cls=cleric],.clsb[data-cls=cleric] span{background-position:100% 100%}
+#meframe{padding:4px 10px 4px 4px;background:linear-gradient(120deg,#06101f,#192c40ed);border-color:#f4bf6b}
+#mename,.qhead{font:700 14px Georgia,serif;color:#fff0c9}
+#meframe .bar.hp{height:13px;outline:1px solid #ab833c;margin:1px}
+#meframe .bars{width:clamp(114px,32vw,155px)}
+#minibtn{box-shadow:0 0 0 2px #131f2c,0 0 0 3px #d89b4c,0 4px 12px #0c0a08ab}
+.zoom button,.qhead{border-color:#dab270;box-shadow:inset 0 1px 1px #ffe2aa42,0 3px 4px #0006}
+.abar .ab,.ubar .ab{background:linear-gradient(135deg,#fff3ad,#996133 32%,#563a2a 68%,#ffce70);border:1px solid #291b17;box-shadow:0 1px 4px #080c14,0 0 0 1px #f7d37b77}
+.abar .ab .ic,.ubar .ab .ic{background:#0d1728;inset:1px}
+.abar .ab.lit{box-shadow:0 0 0 2px #ffdf75,0 0 11px #ff9b13}
+.abar .ab.off{opacity:.88;filter:saturate(.78) brightness(.82)}
+.abar .ab .lbl{background:linear-gradient(transparent,#040810da 52%);padding-bottom:2px;font-weight:700;letter-spacing:-.2px}
+.log{width:min(86vw,390px)}
+.ln{font:600 12px/1.23 Georgia,serif;border:1px solid #d4ab606e;padding:4px 7px;background:linear-gradient(110deg,#0c1524ed,#0c15249e);border-radius:7px}
+.tg.npc .nm{font:700 13px Georgia,serif;text-shadow:0 1px 2px #03160b,0 0 3px #07110b,0 0 6px #001906}
+.tg.wait .mk{color:#ffe688;text-shadow:0 0 9px #ffae27,0 2px 2px #703814}

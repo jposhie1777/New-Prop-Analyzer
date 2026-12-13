@@ -40,7 +40,26 @@ const UI = {
     for (let i = 0; i < z.W * z.H; i++) { let c3 = col[z.terr[i]] || col.grass; const o = z.obs[i];
       if (z.road[i]) c3 = [176, 150, 105]; if (o === OB.TREE) c3 = [44, 78, 36]; if (o === OB.MOUNTAIN) c3 = [110, 104, 98]; if (o === OB.WATER) c3 = [52, 104, 150]; if (o === OB.BUILDING) c3 = [220, 200, 160];
       img.data.set([...c3, 255], i * 4); }
-    x.putImageData(img, 0, 0); return c;
+    x.putImageData(img, 0, 0);
+    const paper=document.createElement('canvas'),ctx=paper.getContext('2d');
+    paper.width=c.width*5;paper.height=c.height*5;
+    ctx.drawImage(c,0,0,paper.width,paper.height);
+    let seed=139;const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    for(let i=0;i<z.obs.length;i++){
+      const a=i%z.W*5,b=Math.floor(i/z.W)*5;
+      ctx.fillStyle='rgba(255,218,123,'+random()*.15+')';
+      ctx.fillRect(a,b,5,5);
+      if(z.obs[i]===OB.TREE){
+        ctx.fillStyle='#213e2d';ctx.beginPath();ctx.arc(a+3,b+3,3.4,0,7);ctx.fill();
+        ctx.fillStyle=random()<.5?'#567633':'#739340';ctx.beginPath();ctx.arc(a+2,b+1,2.4,0,7);ctx.fill();
+      }else if(z.obs[i]===OB.BUILDING){
+        ctx.fillStyle='#995538';ctx.fillRect(a,b,5,5);
+        ctx.fillStyle='#f5c27b';ctx.fillRect(a,b,5,1);
+      }else if(z.road[i]){
+        ctx.fillStyle='#edd395';ctx.beginPath();ctx.arc(a+2,b+2,3.6,0,7);ctx.fill();
+      }
+    }
+    return paper;
   },
   npcMark(k) {
     const p = Sim.player(); if (!p) return null; let mark = null;
@@ -55,7 +74,7 @@ const UI = {
   // ---------- per-frame refresh (cheap DOM updates)
   update() {
     const p = Sim.player(); if (!p) return; this.renderCombatLists(p);
-    $('#mepic').style.backgroundImage = `url(${ART}${CLASSES[p.cls].portrait})`;
+    $('#mepic').dataset.cls = p.cls;
     $('#mename').textContent = `${p.name} · Lv ${p.level}`;
     $('#mehp').style.width = (p.hp / p.hpMax * 100) + '%'; $('#mehpt').textContent = `${Math.round(p.hp)} / ${p.hpMax}`;
     $('#merage').style.width = p.res + '%'; $('#merage').parentElement.dataset.res = CLASSES[p.cls].resource;
@@ -128,7 +147,7 @@ const UI = {
   drawMini() {
     const c = $('#mini'), x = c.getContext('2d'), p = Sim.player(), R = 22; // tiles shown from centre to edge
     x.clearRect(0, 0, 200, 200); x.save(); x.beginPath(); x.arc(100, 100, 100, 0, 7); x.clip();
-    x.imageSmoothingEnabled = false; x.drawImage(this.miniBase, p.x - R, p.y - R, R * 2, R * 2, 0, 0, 200, 200);
+    x.imageSmoothingEnabled = true; x.drawImage(this.miniBase, (p.x - R)*5, (p.y - R)*5, R * 10, R * 10, 0, 0, 200, 200);
     const k = 100 / R, k2 = () => k, dot = (e, col, r) => { const dx = (e.x - p.x) * k + 100, dy = (e.y - p.y) * k + 100; x.fillStyle = col; x.beginPath(); x.arc(dx, dy, r, 0, 7); x.fill(); };
     for (const e of Sim.s.ents) { if (Math.abs(e.x - p.x) > R || Math.abs(e.y - p.y) > R) continue;
       if (e.kind === 'mob' && e.state !== 'dead') dot(e, e.elite ? '#ff9a3a' : '#ff5a4a', 3.5);

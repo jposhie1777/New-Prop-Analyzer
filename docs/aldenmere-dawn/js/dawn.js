@@ -152,7 +152,7 @@ export function mantle(obj,cls){
   if(!mat){
     const cv=document.createElement('canvas');cv.width=256;cv.height=384;
     const c=cv.getContext('2d');
-    c.fillStyle=({warrior:'#174798',ranger:'#17644c',mage:'#682f91',cleric:'#ebdba7'})[cls]||'#334668';
+    c.fillStyle=({warrior:'#0d3584',ranger:'#17644c',mage:'#682f91',cleric:'#ebdba7'})[cls]||'#334668';
     c.fillRect(0,0,256,384);
     c.strokeStyle=cls==='cleric'?'#ac652b':'#ffd47c';c.lineWidth=7;c.strokeRect(10,8,236,364);
     c.translate(128,168);
@@ -176,51 +176,28 @@ export function mantle(obj,cls){
   cape.quaternion.copy(bone.getWorldQuaternion(new T.Quaternion()).invert());
   bone.add(cape);
   const q=cape.quaternion.clone();
-  const animate=(now,speed,riding,dead)=>{
+  const carried=obj.getObjectByName('TravelShield');
+  let crest;
+  if(carried){
+    crest=part(cape,'SunDisk',0,-.27,-.345,(o,t)=>{
+      o(0xe6a842,0,0,0,.346,.346,.068);
+      o(0x152541,0,0,-.026,.315,.315,.074);
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6,x=Math.cos(a),y=Math.sin(a);
+        t(0xffc65f,[0,0,-.098],[x*(i%2 ? .182 : .284),y*(i%2 ? .182 : .284),-.084],.028);
+        o(0xf5cb82,.289*x,.289*y,-.059,.013,.013,.013);
+      }
+      o(0xffd479,0,0,-.104,.083,.083,.04);
+    });
+    crest.rotation.x=.16;
+  }
+  const animate=(now,speed,riding,dead,fighting)=>{
+    if(crest){carried.visible=fighting||riding||dead;crest.visible=!carried.visible;}
     cape.visible=!riding&&!dead;
     cape.quaternion.copy(q);
     cape.rotateX(.03*Math.sin(now*.004)+Math.min(.47,speed*.09)*(.85+.15*Math.sin(now*.015)));
   };
-  animate.dispose=()=>geo.dispose();return animate;
-}
-
-// Tile a high-frequency hand-drawn detail layer over the world colour map.
-let detail;
-export function meadow(mat,random){
-  if(!detail){
-    const cv=document.createElement('canvas');cv.width=cv.height=512;
-    const c=cv.getContext('2d');
-    c.fillStyle='#808080';c.fillRect(0,0,512,512);
-    for(let i=0;i<17000;i++){
-      const x=random()*512,y=random()*512,r=random();
-      c.strokeStyle=random()<.5?'rgba(35,44,48,.42)':'rgba(245,235,195,.43)';
-      c.lineWidth=.7+random()*1.6;
-      c.beginPath();c.moveTo(x,y);c.lineTo(x+random()*5-2.5,y-r*6);c.stroke();
-    }
-    for(let i=0;i<570;i++){
-      const x=random()*512,y=random()*512,r=1+random()**3*6;
-      c.beginPath();c.ellipse(x,y,r,r*.65,random()*3,0,Math.PI*2);
-      c.fillStyle='rgba(40,34,42,.52)';c.fill();
-      c.beginPath();c.ellipse(x,y-1,r*.9,r*.55,0,0,Math.PI*2);
-      c.fillStyle='rgba(231,221,188,.65)';c.fill();
-    }
-    detail=new T.CanvasTexture(cv);detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.anisotropy=4;
-  }
-  const prev=mat.onBeforeCompile;
-  mat.onBeforeCompile=shader=>{
-    prev(shader);
-    shader.uniforms.uFiber={value:detail};
-    shader.fragmentShader='uniform sampler2D uFiber;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-    vec2 groundUV=vWP.xz*.205;
-    vec3 grain=texture2D(uFiber,groundUV).rgb;
-    float moss=smoothstep(.0,.09,diffuseColor.g-diffuseColor.r);
-    float shade=vn(vWP*.88);
-    diffuseColor.rgb *= mix(vec3(.77,.75,.79),vec3(1.19,1.15,1.03),shade);
-    diffuseColor.rgb *= .28+1.44*grain;
-    diffuseColor.rgb *= mix(vec3(1.),mix(vec3(.67,.89,.99),vec3(1.18,1.07,.74),shade),moss);
-    `);
-  };
-  mat.customProgramCacheKey=()=> 'dawnMeadow36';
+  animate.dispose=()=>{geo.dispose();crest?.geometry.dispose()};return animate;
 }
 
 // Fit a short mantle and metal brooch to the animated collar of villagers.

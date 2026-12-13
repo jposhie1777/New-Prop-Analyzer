@@ -42,8 +42,8 @@ ${sway ? `{ vec3 io = vec3(0.0);
 diffuseColor.rgb *= 1.0 + nAmt * (fbm(vWP * nScale) * 2.0 - 1.0);
 ${detail ? `diffuseColor.rgb *= 1.0 + ${detail.toFixed(3)} * (vn(vWP * 10.0) * 2.0 - 1.0);` : ''}
 diffuseColor.rgb *= 1.0 - uWet * 0.22;`)
-      .replace('#include <aomap_fragment>', `${clouds ? `{ float cs = fbm(vec3(vWP.x * 0.03 + uTime * 0.018, 0.0, vWP.z * 0.03 + uTime * 0.011));
-  reflectedLight.directDiffuse *= 1.0 - uCloud * 0.67 * smoothstep(0.48, 0.72, cs); }` : ''}
+      .replace('#include <aomap_fragment>', `${clouds ? `{ float cs = fbm(vec3(vWP.x * 0.64 + uTime * 0.013, 0.0, vWP.z * 0.86 + uTime * 0.011));
+  reflectedLight.directDiffuse *= 1.0 - uCloud * 0.92 * smoothstep(0.46, 0.65, cs); }` : ''}
 #include <aomap_fragment>`);
   };
   m.customProgramCacheKey = () => `pm${scale}_${amt}_${detail}_${sway}_${clouds}`;
@@ -228,6 +228,7 @@ export function installAtmos(R) {
       this.rainK = (this.rainK || 0) + (rain - (this.rainK || 0)) * Math.min(1, dt * 0.8); const wet = this.rainK;
       // sun direction swings east to west; at night the moon takes over the shadows
       const az = 0.9 + t * 2.2; const sd = new THREE.Vector3(Math.cos(az) * Math.cos(ang), Math.max(0.12, Math.abs(el)) , Math.sin(az) * 0.6 + 0.35).normalize();
+      if(!this.dayNight && !cave)sd.set(-.72,.93,-.38).normalize();
       if (el < 0) { sd.x = -sd.x; sd.z = Math.abs(sd.z); }
       this.sunDir.lerp(sd, Math.min(1, dt * 2)).normalize();
       const skyTop = C(L.skyTop), skyBot = C(L.skyBot);
@@ -238,11 +239,11 @@ export function installAtmos(R) {
         const su = this.sky.material.uniforms; su.top.value.copy(top); su.bot.value.copy(bot); su.sunDir.value.copy(this.sunDir); su.moon.value = el < 0 ? 1 : 0; su.night.value = night;
         su.sunCol.value.set(el < 0 ? 0xcfd8ff : 0xffe2b8).lerp(C(0xff8a4a), dusk * 0.7); su.cover.value = 0.35 + wet * 0.65; su.cloudCol.value.set(0xffffff).lerp(C(0xffb08a), dusk * 0.7).lerp(C(0x3a4258), night).lerp(C(0x8a9098), wet * 0.7);
         this.scene.fog.color.copy(bot).lerp(C(L.fog), 0.35 * (1 - night)); this.scene.fog.near = mix(L.fogNear || 30, 14, wet * 0.7 + night * 0.25); this.scene.fog.far = mix(L.fogFar || 95, 60, wet * 0.6 + night * 0.3);
-        this.sun.color.set(el < 0 ? 0x9fb2ff : 0xfff1dc).lerp(C(0xffa060), dusk * 0.75); this.sun.intensity = (el < 0 ? 0.75 * night : 3.5 * (0.35 + 0.65 * day)) * (1 - wet * 0.5);
-        this.hemi.color.set(0xc2d8ff).lerp(C(0xffc6a0), dusk * 0.4).lerp(C(0x5a6fa8), night); this.hemi.groundColor.set(L.snowAll ? 0xb8c4d2 : 0x55663a).lerp(C(0x1c2230), night); this.hemi.intensity = mix(1.18, 0.87, night) + wet * 0.15;
+        this.sun.color.set(el < 0 ? 0x9fb2ff : 0xffe1aa).lerp(C(0xffa060), dusk * 0.75); this.sun.intensity = (el < 0 ? 0.75 * night : 5.35 * (0.35 + 0.65 * day)) * (1 - wet * 0.5);
+        this.hemi.color.set(0xbad6ff).lerp(C(0xffc6a0), dusk * 0.4).lerp(C(0x5a6fa8), night); this.hemi.groundColor.set(L.snowAll ? 0xb8c4d2 : 0x55663a).lerp(C(0x1c2230), night); this.hemi.intensity = mix(1.04, 0.87, night) + wet * 0.15;
         this.renderer.toneMappingExposure = mix(1.27, 1.62, night) - wet * 0.05;
       }
-      U.uCloud.value = cave ? 0 : (0.55 + wet * 0.3) * day; U.uSway.value = 1 + wet * 1.2 + (zid === 'emberreach' ? 0.4 : 0); U.uWet.value = wet * 0.8;
+      U.uCloud.value = cave ? 0 : (0.85 + wet * 0.1) * day; U.uSway.value = 1 + wet * 1.2 + (zid === 'emberreach' ? 0.4 : 0); U.uWet.value = wet * 0.8;
       // windows and lamps light up as the sun sets
       const glowK = cave ? 1.2 : mix(0.5, 3.2, Math.max(night, dusk * 0.6));
       for (const m of this.allMats || []) if (m.name === 'glow') m.emissiveIntensity = glowK; else if (m.name === 'fire') m.emissiveIntensity = cave ? 2.5 : mix(2, 3, night);
