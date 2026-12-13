@@ -1,3 +1,4 @@
+import { mushroomGrove, dressFungus } from './fungi.js?v=39';
 // ===== 3D renderer for Aldenmere. Same interface as the 2D one (R2): it only draws the simulation's state. =====
 // World units are tiles: tile (x, y) maps to three.js (x, 0, y). North (-y) is "up" when the camera has not been turned.
 import { ground, finish, tailor, hearth, borders as wildflowers } from './valley.js?v=37';
@@ -431,7 +432,7 @@ const R3 = {
     const HZ = this.hdZone(), hd = !!HZ, T = HZ ? AREAS[HZ.town] : AREAS.town, inTown = (x, y) => hd && Math.hypot(x - T.x, y - T.y) < HZ.reach;
     const HOUSES = ['house_inn', 'house_green', 'house_blue'], NEWDECO = ['plaza', 'props', 'lamp', 'crate', 'cart'];
     for (const p of z.props) {
-      if (!p.m3 || (inTown(p.x, p.y) && HOUSES.includes(p.m3))) continue; const o = this.cloneAsset(p.m3); if (!o) continue;
+      if (!p.m3 || (inTown(p.x, p.y) && HOUSES.includes(p.m3))) continue; const o = p.m3==='giant_mushroom' ? mushroomGrove(p.x,p.y) : this.cloneAsset(p.m3); if (!o) continue;
       o.scale.setScalar(p.s); o.rotation.y = p.rot || 0; o.position.set(p.x, 0, p.y - p.fd / 2); this.world.add(o);
       if (hd && p.m3 === 'mage_tower') this.standard(o);
       if (p.m3 === 'windmill') { const b = this.cloneAsset('windmill_blades'); b.scale.setScalar(p.s); const off = new THREE.Vector3(0, 6.6, 2.62).multiplyScalar(p.s).applyAxisAngle(new THREE.Vector3(0, 1, 0), o.rotation.y); b.position.copy(o.position).add(off); b.rotation.y = o.rotation.y; this.world.add(b); this.spin.push(b); }
@@ -443,7 +444,7 @@ const R3 = {
         this.fires.push(hearth(this.world,d.x,d.y,d.s));
         this.lightSpots.push({x:d.x,y:d.y,h:.72,big:true}); continue;
       }
-      const o = this.cloneAsset(d.m3); if (!o) continue; o.scale.setScalar(d.s); o.rotation.y = d.rot; o.position.set(d.x, 0, d.y); this.world.add(o);
+      const o = d.m3==='giant_mushroom' ? mushroomGrove(d.x,d.y) : this.cloneAsset(d.m3); if (!o) continue; o.scale.setScalar(d.s); o.rotation.y = d.rot; o.position.set(d.x, 0, d.y); this.world.add(o);
       if (d.m3 === 'campfire' || d.m3 === 'torch') this.lightSpots.push({ x: d.x, y: d.y, h: d.m3 === 'torch' ? 1.6 : 1.0, big: d.m3 === 'campfire' });
       if (d.m3 === 'lamp') this.lightSpots.push({ x: d.x, y: d.y, h: 2.1 * d.s / 0.62, lamp: true });
     }
@@ -693,6 +694,7 @@ const R3 = {
     obj.traverse(o => {
       if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
       if (tk) { const key = tk + '|' + o.material.uuid; let m = this.tintCache.get(key); if (!m) { m = o.material.clone(); m.color.multiply(new THREE.Color(...look.tint)); this.tintCache.set(key, m); } o.material = m; }
+      if(modelKey==='mushking')dressFungus(o);
       o.material.envMapIntensity = o.material.metalness > 0.5 ? 1 : 0.45;
     });
     const g = new THREE.Group(); g.add(obj); this.scene.add(g);
