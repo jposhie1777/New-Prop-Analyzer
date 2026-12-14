@@ -6,3 +6,9 @@ resized, recoloured or combined into seamless textures) from Battle for Wesnoth
 They are licensed under the GNU General Public License, version 2 or later
 (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).
 Source: https://github.com/wesnoth/wesnoth (data/core/images)
+
+Royal artwork update
+The 18 atlas files are relit versions of the unit, hero, terrain and decal
+sources above, retaining their license. Rebuild with tools/bake.cjs and
+tools/light.js. New menu painting, faction landscapes, character portraits
+skill, spell and resource icons and crown app icon were generated with OpenAI image generation for Emberfall.

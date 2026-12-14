@@ -204,8 +204,8 @@ const Campaign = {
     const m = document.getElementById('menu'); m.hidden = false;
     const M = C.missions[sel], unlocked = sel <= P.done;
     const objText = M.obj.map(o => this.scaleObj(o)).map(o => ({ towns: `Hold ${o.n} towns`, boss: `Defeat ${o.name}`, relic: `Recover ${o.name}`, gold: `Amass ${U.fmt(o.n || 0)} gold`, level: `Reach hero level ${o.n}`, survive: `Hold your town until day ${o.days}`, forts: 'Capture every fort', conquer: `Conquer the ${FACTIONS[M.enemy].name}` }[o.t])).concat(['Defeat monster groups, raise a key building and grow your hero', ...(M.by ? [`Before day ${Math.round(M.by * 1.5) + 1}`] : [])]);
-    m.innerHTML = `<div class="menu-inner camp">
-      <div class="camp-head"><button class="btn icon" id="c-back" aria-label="Back">←</button><div><span class="t-small">${F.crest} ${F.name} campaign</span><h2>${C.name}</h2></div></div>
+    m.innerHTML = `<div class="menu-inner camp" style="--city:url(art/royal/${fid}-city.webp)">
+      <div class="camp-head"><button class="btn icon" id="c-back" aria-label="Back">←</button><div><span class="t-small">${F.name} campaign</span><h2>${C.name}</h2></div></div>
       <p class="camp-intro">${C.intro}</p>
       ${P.roster && P.roster.length ? `<div class="roster">${P.roster.map(d => `<span class="ros">${heroKeyImg(d.key, 'tiny')} ${d.name} <b>Lv ${d.level}</b></span>`).join('')}</div>` : ''}
       <ol class="mission-list">${C.missions.map((x, i) => `<li><button class="mis${i === sel ? ' on' : ''}${i < P.done ? ' done' : ''}" data-i="${i}" ${i > P.done ? 'disabled' : ''}><span class="mis-n">${i < P.done ? '✓' : i > P.done ? '🔒' : i + 1}</span><span class="mis-t">${x.name}</span><span class="mis-d">${this.diffFor(fid, x)}</span></button></li>`).join('')}</ol>

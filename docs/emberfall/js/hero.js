@@ -184,14 +184,14 @@ function openHeroPanel(h, tab = 'hero') {
   const lineCard = id => {
     const L = SKILL_LINES[id], r = skRank(h, id), n = nextLine(h, id), max = L.lv.length;
     const can = human && h.points > 0 && n && n.ok;
-    return `<div class="sk-card${r ? ' has' : ''}${L.faction ? ' fac' : ''}"><div class="sk-top"><span class="sk-ic">${L.icon}</span><b>${L.name}${r ? ' ' + RANK_NAME[r] : ''}</b>${pips(r, max)}</div>
+    return `<div class="sk-card${r ? ' has' : ''}${L.faction ? ' fac' : ''}"><div class="sk-top"><span class="sk-ic">${Royal.ability(id)}</span><b>${L.name}${r ? ' ' + RANK_NAME[r] : ''}</b>${pips(r, max)}</div>
       <div class="sk-now">${r ? rankText(id, r) : '<span class="muted">Not learned</span>'}</div>
       ${n ? `<div class="sk-next"><span>${r ? 'Next' : 'Rank I'}: ${rankText(id, n.rank)}</span>${can ? `<button class="btn primary sm" data-learn="${id}">Learn ${RANK_NAME[n.rank]}</button>` : `<small class="muted">${n.ok ? (human ? 'No points' : '') : 'Level ' + n.lvl}</small>`}</div>` : '<div class="sk-next"><small class="muted">Mastered</small></div>'}</div>`;
   };
   const spellCard = id => {
     const sp = SPELLS[id], r = spellRank(h, id), n = nextSpell(h, id);
     const can = human && h.points > 0 && n && n.ok;
-    return `<div class="sk-card spell${r ? ' has' : ''}${sp.faction ? ' fac' : ''}"><div class="sk-top"><span class="sk-ic">${sp.icon}</span><b>${sp.name}${r > 1 ? ' ' + RANK_NAME[r] : ''}</b>${pips(r, 3)}<span class="tag magic">${spellCost(h, id)} mana</span></div>
+    return `<div class="sk-card spell${r ? ' has' : ''}${sp.faction ? ' fac' : ''}"><div class="sk-top"><span class="sk-ic">${Royal.ability(id)}</span><b>${sp.name}${r > 1 ? ' ' + RANK_NAME[r] : ''}</b>${pips(r, 3)}<span class="tag magic">${spellCost(h, id)} mana</span></div>
       <div class="sk-now">${sp.desc}${r ? ` <b>${spellText(h, id, r)}.</b>` : ''}</div>
       ${n ? `<div class="sk-next"><span>${r ? 'Rank ' + RANK_NAME[n.rank] + ': ' + spellText(h, id, n.rank) : 'Learn: ' + spellText(h, id, 1)}</span>${can ? `<button class="btn primary sm" data-learn="${id}">${r ? 'Improve' : 'Learn'}</button>` : `<small class="muted">${n.ok ? (human ? 'No points' : '') : 'Level ' + n.lvl}</small>`}</div>` : '<div class="sk-next"><small class="muted">Mastered</small></div>'}</div>`;
   };
@@ -200,15 +200,15 @@ function openHeroPanel(h, tab = 'hero') {
     const nxt = XP_TABLE[h.level + 1] || h.xp, cur = XP_TABLE[h.level] || 0;
     const pct2 = Math.min(100, (h.xp - cur) / Math.max(1, nxt - cur) * 100);
     let body = '';
-    if (tab === 'hero') body = `<div class="stat-row">${['atk', 'def', 'sp', 'kn'].map(k => `<div class="stat"><span>${STAT_ICON[k]}</span><b>${heroTotal(h, k)}</b><small>${STAT_NAME[k]}</small></div>`).join('')}</div>
+    if (tab === 'hero') body = `<div class="stat-row">${['atk', 'def', 'sp', 'kn'].map(k => `<div class="stat"><span>${Royal.icon({atk:6,def:11,sp:5,kn:10}[k])}</span><b>${heroTotal(h, k)}</b><small>${STAT_NAME[k]}</small></div>`).join('')}</div>
       <div class="stat-row small">
         <div class="stat"><span>🔷</span><b>${h.mana}/${maxMana(h)}</b><small>Mana</small></div>
         <div class="stat"><span>🐎</span><b>${Math.round(h.mp / 100)}/${Math.round(maxMp(h) / 100)}</b><small>Moves</small></div>
         <div class="stat"><span>🚩</span><b>${fmtSigned(heroMorale(h))}</b><small>Morale</small></div>
         <div class="stat"><span>🍀</span><b>${fmtSigned(heroLuck(h))}</b><small>Luck</small></div></div>
       ${repBar(h)}
-      <h3>Strengths</h3><div class="chips">${Object.keys(h.sk).filter(k => h.sk[k] && SKILL_LINES[k]).map(k => `<span class="chip${SKILL_LINES[k].faction ? ' art' : ''}">${SKILL_LINES[k].icon} ${SKILL_LINES[k].name} ${RANK_NAME[h.sk[k]]}</span>`).join('') || '<span class="muted">None yet</span>'}
-        ${heroSpellList(h).map(k => `<span class="chip magic">${SPELLS[k].icon} ${SPELLS[k].name}${spellRank(h, k) > 1 ? ' ' + RANK_NAME[spellRank(h, k)] : ''}</span>`).join('')}</div>`;
+      <h3>Strengths</h3><div class="chips">${Object.keys(h.sk).filter(k => h.sk[k] && SKILL_LINES[k]).map(k => `<span class="chip${SKILL_LINES[k].faction ? ' art' : ''}">${Royal.ability(k)} ${SKILL_LINES[k].name} ${RANK_NAME[h.sk[k]]}</span>`).join('') || '<span class="muted">None yet</span>'}
+        ${heroSpellList(h).map(k => `<span class="chip magic">${Royal.ability(k)} ${SPELLS[k].name}${spellRank(h, k) > 1 ? ' ' + RANK_NAME[spellRank(h, k)] : ''}</span>`).join('')}</div>`;
     const only = Settings.onlyUpgradable !== false;
     const toggle = `<label class="toggle sk-toggle"><input type="checkbox" id="sk-only" ${only ? 'checked' : ''}> Show only what I can learn or upgrade now</label>`;
     if (tab === 'skills') {
@@ -224,12 +224,12 @@ function openHeroPanel(h, tab = 'hero') {
       const ids = Object.keys(SPELLS).filter(k => spellAllowed(h, k));
       const known = ids.filter(k => spellRank(h, k) && (!only || (nextSpell(h, k) || {}).ok)), avail = ids.filter(k => !spellRank(h, k) && (!only || (nextSpell(h, k) || {}).ok));
       body = toggle + `<h3>${only ? 'Spells you can improve' : 'Known spells'}</h3><div class="sk-grid">${known.map(spellCard).join('') || '<p class="muted">No spells yet.</p>'}</div>
-        ${heroSpellList(h).filter(k => SPELLS[k].rep).map(k => `<div class="chip magic">${SPELLS[k].icon} ${SPELLS[k].name}: ${SPELLS[k].desc}</div>`).join('')}
+        ${heroSpellList(h).filter(k => SPELLS[k].rep).map(k => `<div class="chip magic">${Royal.ability(k)} ${SPELLS[k].name}: ${SPELLS[k].desc}</div>`).join('')}
         <h3>Spells to learn</h3><div class="sk-grid">${avail.sort((a2, b2) => (SPELLS[b2].faction ? 1 : 0) - (SPELLS[a2].faction ? 1 : 0) || SPELLS[a2].lvl - SPELLS[b2].lvl).map(spellCard).join('')}</div>`;
     }
     if (tab === 'gear') body = `<h3>Army</h3><div class="army-row" id="hp-army">${h.army.map((a, i) => slotHtml(a, i)).join('')}</div>
-      <h3>Artifacts</h3><div class="chips">${h.arts.map(k => `<span class="chip art${ARTIFACTS[k].set ? ' setp' : ''}">${ARTIFACTS[k].icon} ${ARTIFACTS[k].name} <small>${ARTIFACTS[k].desc}${ARTIFACTS[k].set ? ` · ${ART_SETS[ARTIFACTS[k].set].name}` : ''}</small></span>`).join('') || '<span class="muted">None</span>'}</div>
-      ${heroSets(h).map(s => `<div class="setbox${s.on.length ? ' on' : ''}"><b>${s.S.name}</b> <span class="muted">${s.n}/3 worn</span><ul>${[['2 pieces', s.S.b2, s.n >= 2], ['3 pieces', s.S.b3, s.n >= 3]].map(([l, b, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '✅' : '▫️'} ${l}: ${b.desc}</li>`).join('')}</ul><small class="muted">${s.S.items.map(k => `${ARTIFACTS[k].icon} ${h.arts.includes(k) ? '<b>' + ARTIFACTS[k].name + '</b>' : ARTIFACTS[k].name}`).join(' · ')}</small></div>`).join('')}`;
+      <h3>Artifacts</h3><div class="chips">${h.arts.map(k => `<span class="chip art${ARTIFACTS[k].set ? ' setp' : ''}">${Royal.thumb('art_'+k)} ${ARTIFACTS[k].name} <small>${ARTIFACTS[k].desc}${ARTIFACTS[k].set ? ` · ${ART_SETS[ARTIFACTS[k].set].name}` : ''}</small></span>`).join('') || '<span class="muted">None</span>'}</div>
+      ${heroSets(h).map(s => `<div class="setbox${s.on.length ? ' on' : ''}"><b>${s.S.name}</b> <span class="muted">${s.n}/3 worn</span><ul>${[['2 pieces', s.S.b2, s.n >= 2], ['3 pieces', s.S.b3, s.n >= 3]].map(([l, b, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '✅' : '▫️'} ${l}: ${b.desc}</li>`).join('')}</ul><small class="muted">${s.S.items.map(k => `${Royal.thumb('art_'+k)} ${h.arts.includes(k) ? '<b>' + ARTIFACTS[k].name + '</b>' : ARTIFACTS[k].name}`).join(' · ')}</small></div>`).join('')}`;
     return `<div class="hero-head"><div class="portrait">${himg(h)}</div><div class="hh-text"><h2>${h.name}</h2>
       <div class="muted">Level ${h.level} ${CLASS_NAME[h.faction][h.cls]} · ${FACTIONS[h.faction].name}</div>
       <div class="xpbar"><div style="width:${pct2}%"></div><span>${U.fmt(h.xp)} / ${U.fmt(nxt)} XP</span></div></div>${h.points > 0 ? `<div class="pts-badge"><b>${h.points}</b><small>skill point${h.points > 1 ? 's' : ''}</small></div>` : ''}</div>
@@ -299,7 +299,7 @@ async function heroMeet(a, b) {
     <div class="modal-actions"><button class="btn primary" data-act="close">Done</button></div>`, 'wide');
   armyExchange(pnl.el.querySelector('#meetx'), [{ label: a.name, army: a.army, keepOne: true }, { label: b.name, army: b.army, keepOne: true }], () => Game.refreshHud());
   const drawArts = () => {
-    const col = (h, other) => `<div class="ta-col"><div class="xlabel">${h.name}</div><div class="chips">${h.arts.map((k, i) => `<button class="chip art ta" data-h="${h.id}" data-i="${i}">${ARTIFACTS[k].icon} ${ARTIFACTS[k].name} <small>${ARTIFACTS[k].desc} → ${other.name}</small></button>`).join('') || '<span class="muted">No artifacts</span>'}</div></div>`;
+    const col = (h, other) => `<div class="ta-col"><div class="xlabel">${h.name}</div><div class="chips">${h.arts.map((k, i) => `<button class="chip art ta" data-h="${h.id}" data-i="${i}">${Royal.thumb('art_'+k)} ${ARTIFACTS[k].name} <small>${ARTIFACTS[k].desc} → ${other.name}</small></button>`).join('') || '<span class="muted">No artifacts</span>'}</div></div>`;
     const box = pnl.el.querySelector('#meeta'); box.innerHTML = col(a, b) + col(b, a);
     box.querySelectorAll('.ta').forEach(btn => btn.onclick = () => {
       const from = btn.dataset.h === a.id ? a : b, to = from === a ? b : a; const k = from.arts[+btn.dataset.i];

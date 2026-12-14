@@ -8,7 +8,13 @@ function emojiSprite(e, px) {
   const key = e + '|' + px; let c = _emojiCache.get(key); if (c) return c;
   c = document.createElement('canvas'); const s = Math.ceil(px * 1.35); c.width = c.height = s;
   const x = c.getContext('2d'); x.font = `${px}px ${EMOJI_FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(e, s / 2, s / 2 + px * 0.06); _emojiCache.set(key, c); return c;
+  const slot=RES.findIndex(r=>RES_ICON[r]===e);
+  if(slot>=0&&Royal.icons){
+    const unit=Royal.icons.width/4;
+    x.beginPath();x.arc(s/2,s/2,s*.48,0,Math.PI*2);x.clip();
+    x.drawImage(Royal.icons,slot*unit,0,unit,unit,0,0,s,s);
+  }else x.fillText(e, s / 2, s / 2 + px * 0.06);
+  _emojiCache.set(key, c); return c;
 }
 function drawEmoji(ctx, e, cx, cy, size) { const sp = emojiSprite(e, 64); const s = size * 1.35; ctx.drawImage(sp, cx - s / 2, cy - s / 2, s, s); }
 function shade(rgb, f) { return `rgb(${U.clamp(rgb[0] * f, 0, 255) | 0},${U.clamp(rgb[1] * f, 0, 255) | 0},${U.clamp(rgb[2] * f, 0, 255) | 0})`; }
@@ -18,7 +24,12 @@ function drawFlag(ctx, x, y, color, s) {
   ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, y - s * 0.55); ctx.lineTo(x + s * 0.32, y - s * 0.47); ctx.lineTo(x, y - s * 0.37); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = s * 0.02; ctx.stroke();
 }
-function drawShadow(ctx, cx, cy, rx, ry) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+function drawShadow(ctx, cx, cy, rx, ry) {
+  ctx.save();ctx.translate(cx,cy);ctx.scale(rx*1.28,ry*1.45);
+  const shadow=ctx.createRadialGradient(0,0,0,0,0,1);
+  shadow.addColorStop(0,'#09121d9e');shadow.addColorStop(.48,'#10182368');shadow.addColorStop(1,'#10182300');
+  ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);ctx.restore();
+}
 
 function drawTower(ctx, x, by, w, h, stone, roof) {
   const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, stone); g.addColorStop(1, 'rgba(60,50,40,1)');

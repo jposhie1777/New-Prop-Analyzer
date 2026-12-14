@@ -168,8 +168,8 @@ const TownUI = {
     const v = Town.visitor(t);
     const tabs = [['build', 'Build'], ['recruit', 'Recruit'], ['army', 'Army'], ['market', 'Market'], ['tavern', 'Tavern']];
     this.el.innerHTML = `<div class="town-top"><button class="btn icon" data-act="close" aria-label="Back to map">←</button>
-      <div class="town-title"><h2>${F.crest} ${t.name}</h2><small>${F.name}${t.builtToday ? ' · Built today' : ' · Can build today'}</small></div>
-      <div class="town-res">${RES.map(r => `<span>${RES_ICON[r]} ${U.fmt(p.res[r])}</span>`).join('')}</div></div>
+      <div class="town-title"><h2>${t.name}</h2><small>${F.name}${t.builtToday ? ' · Built today' : ' · Can build today'}</small></div>
+      <div class="town-res">${RES.map(r => `<span>${Royal.icon(r)} ${U.fmt(p.res[r])}</span>`).join('')}</div></div>
       <canvas class="town-view" id="townview"></canvas>
       <nav class="tabs">${tabs.map(([k, l]) => `<button class="tab${this.tab === k ? ' on' : ''}" data-tab="${k}">${l}</button>`).join('')}</nav>
       <div class="town-body" id="townbody"></div>`;
@@ -181,13 +181,13 @@ const TownUI = {
   },
   // compact cost: gold first, then other resources as small chips
   costMini(cost, res) {
-    const parts = RES.filter(r => cost[r]).map(r => `<span class="cm${(res[r] || 0) < cost[r] ? ' short' : ''}">${RES_ICON[r]}${cost[r] >= 1000 ? (cost[r] / 1000).toFixed(cost[r] % 1000 ? 1 : 0) + 'k' : cost[r]}</span>`);
+    const parts = RES.filter(r => cost[r]).map(r => `<span class="cm${(res[r] || 0) < cost[r] ? ' short' : ''}">${Royal.icon(r)}${cost[r] >= 1000 ? (cost[r] / 1000).toFixed(cost[r] % 1000 ? 1 : 0) + 'k' : cost[r]}</span>`);
     return parts.join('') || '<span class="cm">Free</span>';
   },
   bIconHtml(t, b) {
     const B = BUILDINGS[b];
     if (B.utier) return pimg(t.built[b] ? Town.defaultUnit(t, B.utier) : Town.upgOptions(t, B.utier)[0]) + '<span class="up-badge">⬆</span>';
-    return B.tier ? pimg(Town.unitFor(t, B.tier)) : `<span class="t-emo">${Town.bIcon(t, b)}</span>`;
+    return B.tier ? pimg(Town.unitFor(t, B.tier)) : Royal.building(t.faction,b) || `<span class="t-emo">${Town.bIcon(t, b)}</span>`;
   },
   // compact stats with changes relative to the base unit
   statLine(uid, base) {
@@ -239,7 +239,7 @@ const TownUI = {
     const unit = B.tier ? Town.unitFor(t, B.tier) : B.utier ? Town.upgOptions(t, B.utier)[0] : null;
     const v = await UI.dialog({
       title: Town.bName(t, b), cls: 'sheet',
-      body: `<div class="sheet-top"><span class="sheet-ic">${unit ? pimg(unit, 'big') : `<span class="t-emo big">${Town.bIcon(t, b)}</span>`}</span><div><p>${Town.bDesc(t, b)}</p>${built ? '' : `<p>${U.costStr(B.cost, p.res)}</p>`}${why ? `<p class="muted">${why}</p>` : ''}</div></div>`,
+      body: `<div class="sheet-top"><span class="sheet-ic">${unit ? pimg(unit, 'big') : this.bIconHtml(t,b)}</span><div><p>${Town.bDesc(t, b)}</p>${built ? '' : `<p>${U.costStr(B.cost, p.res)}</p>`}${why ? `<p class="muted">${why}</p>` : ''}</div></div>`,
       buttons: [...(unit ? [{ label: 'Creature info', value: 'info' }] : []), { label: 'Close', value: 0 }, ...(built ? [] : [{ label: '🔨 Build', value: 'build', primary: true, disabled: !can }])],
     });
     if (v === 'info') { await showUnitInfo(unit); return this.buildSheet(t, b); }
@@ -342,7 +342,7 @@ const TownUI = {
   tab_market(body, t, p) {
     const own = Object.values(G.objs).some(o => o.type === 'town' && o.owner === t.owner && o.built.market);
     if (!own) { body.innerHTML = '<p class="muted pad">Build a Marketplace in any of your towns to trade.</p>'; return; }
-    body.innerHTML = `<div class="market">${['wood', 'ore', 'crystal'].map(r => `<div class="mk-row"><span class="mk-res">${RES_ICON[r]} ${RES_NAME[r]} <small class="muted">you have ${p.res[r]}</small></span>
+    body.innerHTML = `<div class="market">${['wood', 'ore', 'crystal'].map(r => `<div class="mk-row"><span class="mk-res">${Royal.icon(r)} ${RES_NAME[r]} <small class="muted">you have ${p.res[r]}</small></span>
       <button class="btn" data-buy="${r}" data-n="1">Buy 1 · ${Town.rates(t.owner).buy(r)}g</button><button class="btn" data-buy="${r}" data-n="5">Buy 5</button>
       <button class="btn" data-sell="${r}" data-n="1">Sell 1 · ${Town.rates(t.owner).sell(r)}g</button><button class="btn" data-sell="${r}" data-n="5">Sell 5</button></div>`).join('')}</div>`;
     body.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const r = b.dataset.buy, n = +b.dataset.n; const pr = Town.rates(t.owner).buy(r); if (p.res.gold >= pr * n) { p.res.gold -= pr * n; p.res[r] += n; this.render(); } else UI.toast('Not enough gold.'); });
@@ -384,6 +384,14 @@ function drawTownView(cv, t) {
   if (Art.ok) {
     const f = t.faction; const D = k => Art.get('d:' + k);
     const scale = Math.min(1.05, h / 165, w / 430);
+    const city=Royal[f];
+    if(city){
+      const band=Math.min(city.height,city.width*h/w);
+      ctx.drawImage(city,0,(city.height-band)*.45,city.width,band,0,0,w,h);
+      const haze=ctx.createLinearGradient(0,0,0,h);
+      haze.addColorStop(0,'#10213700');haze.addColorStop(1,'#091727bb');
+      ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);
+    }
     // ground texture strip
     const pat = Art.pattern(ctx, F.terrain, 0.8); if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, h * 0.78, w, h * 0.22); }
     const back = [], front = [];

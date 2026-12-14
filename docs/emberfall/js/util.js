@@ -31,7 +31,7 @@ const U = {
     const parts = [];
     for (const r of RES) if (cost[r]) {
       const short = have && (have[r] || 0) < cost[r];
-      parts.push(`<span class="cost${short ? ' short' : ''}">${RES_ICON[r]} ${U.fmt(cost[r])}</span>`);
+      parts.push(`<span class="cost${short ? ' short' : ''}">${Royal.icon(r)} ${U.fmt(cost[r])}</span>`);
     }
     return parts.join(' ') || '<span class="cost">Free</span>';
   },

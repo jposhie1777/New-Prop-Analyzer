@@ -15,8 +15,8 @@ const BattleView = {
       <div class="b-info" id="binfo">&nbsp;</div>
       <div class="b-queue" id="bqueue" aria-label="Turn order"></div>
       <div class="b-actions">
-        <button class="btn" data-b="hero">✨ Hero</button><button class="btn" data-b="wait">⏳ Wait</button><button class="btn" data-b="defend">🛡️ Defend</button>
-        <button class="btn" data-b="auto">⚙️ Auto</button><button class="btn danger" data-b="retreat">🏳️ Flee</button></div>`;
+        <button class="btn" data-b="hero">${Royal.icon(10)} Hero</button><button class="btn" data-b="wait">${Royal.icon(7)} Wait</button><button class="btn" data-b="defend">${Royal.icon(11)} Defend</button>
+        <button class="btn" data-b="auto">${Royal.icon(14)} Auto</button><button class="btn danger" data-b="retreat">${Royal.icon(15)} Flee</button></div>`;
     this.cv = this.el.querySelector('#bcv'); this.ctx = this.cv.getContext('2d');
     this.el.querySelector('#btitle').textContent = this.title;
     for (const st of b.stacks) { st.vx = st.x; st.vy = st.y; st.shown = st.count; st.dying = 0; }
@@ -487,7 +487,7 @@ const BattleView = {
     const s = this.pending ? b.sides[this.pending.st.side] : null;
     this.el.querySelectorAll('[data-b]').forEach(btn => {
       const k = btn.dataset.b;
-      if (k === 'auto') { btn.disabled = false; btn.classList.toggle('on', this.auto); btn.textContent = this.auto ? '⏩ Fast' : '⚙️ Auto'; return; }
+      if (k === 'auto') { btn.disabled = false; btn.classList.toggle('on', this.auto); btn.innerHTML = this.auto ? Royal.icon(13)+' Fast' : Royal.icon(14)+' Auto'; return; }
       if (k === 'hero') { btn.disabled = !human || !b.canHeroAct(this.pending.st.side); return; }
       if (k === 'wait') { btn.disabled = !human || this.pending.st.waited; return; }
       if (k === 'retreat') { btn.disabled = !human || !s.canFlee; return; }
@@ -557,9 +557,9 @@ const BattleView = {
     const spells = this.b.heroSpells(side);
     const sd = this.b.strikeDamage(side);
     const pnl = UI.panel(`<h2>${himg(h, 'inline')} ${h.name} <span class="muted">🔷 ${h.mana} mana</span></h2><div class="pick-grid">
-      <button class="pick" data-s="strike"><span class="pick-ic">🗡️</span><span class="pick-tx"><b>Hero Strike</b><br><small>Deal ${sd} damage to one enemy stack.</small></span></button>
+      <button class="pick" data-s="strike"><span class="pick-ic">${Royal.icon(6)}</span><span class="pick-tx"><b>Hero Strike</b><br><small>Deal ${sd} damage to one enemy stack.</small></span></button>
       ${spells.map(id => { const sp = SPELLS[id]; const pw = sp.base !== undefined ? this.b.spellPower(side, sp) : 0; const cost = spellCost(h, id); const ok = h.mana >= cost; const rk = spellRank(h, id);
-        return `<button class="pick" data-s="${id}" ${ok ? '' : 'disabled'}><span class="pick-ic">${sp.icon}</span><span class="pick-tx"><b>${sp.name}${rk > 1 ? ' ' + RANK_NAME[rk] : ''}</b> <span class="tag magic">${cost} mana</span><br><small>${sp.desc} ${spellText(h, id, Math.max(1, rk))}.</small></span></button>`; }).join('')}
+        return `<button class="pick" data-s="${id}" ${ok ? '' : 'disabled'}><span class="pick-ic">${Royal.ability(id)}</span><span class="pick-tx"><b>${sp.name}${rk > 1 ? ' ' + RANK_NAME[rk] : ''}</b> <span class="tag magic">${cost} mana</span><br><small>${sp.desc} ${spellText(h, id, Math.max(1, rk))}.</small></span></button>`; }).join('')}
       </div><div class="modal-actions"><button class="btn" data-s="">Cancel</button></div>`, 'wide');
     pnl.el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => pnl.close(b.dataset.s));
     const pick = await pnl.promise; if (!pick || this.pending !== p) return;

@@ -545,7 +545,7 @@ const Game = {
   async weekReport(growth) {
     Sound.play('week');
     const w = this.wlog(); G.wk = null;
-    const res = RES.filter(r => w.res[r]).map(r => `<span class="r">${RES_ICON[r]} +${U.fmt(w.res[r])}</span>`).join(' ');
+    const res = RES.filter(r => w.res[r]).map(r => `<span class="r">${Royal.icon(r)} +${U.fmt(w.res[r])}</span>`).join(' ');
     const gr = Object.entries(growth).map(([u, n]) => `<span class="loss">${pimg(u, 'tiny')} +${n}</span>`).join(' ');
     const me = { towns: AI.townsOf(0).filter(t => t.type === 'town').length, forts: AI.townsOf(0).filter(t => t.type === 'fort').length, mines: Object.values(G.objs).filter(o => o.type === 'mine' && o.owner === 0).length };
     const foe = { towns: AI.townsOf(1).filter(t => t.type === 'town').length, heroes: this.heroesOf(1).length };
@@ -675,15 +675,15 @@ const Game = {
   refreshHud() {
     if (!G) return; const p = G.players[0];
     const wk = Math.ceil(G.day / 7), dy = (G.day - 1) % 7 + 1;
-    document.getElementById('res').innerHTML = RES.map(r => `<span class="r"><i>${RES_ICON[r]}</i>${U.fmt(p.res[r])}</span>`).join('') + `<span class="r date">Week ${wk} · Day ${dy}</span>`;
+    document.getElementById('res').innerHTML = RES.map(r => `<span class="r"><i>${Royal.icon(r)}</i>${U.fmt(p.res[r])}</span>`).join('') + `<span class="r date">Week ${wk} · Day ${dy}</span>`;
     const hs = this.heroesOf(0);
     document.getElementById('heroes').innerHTML = hs.map(h => `<button class="hbtn${h === this.sel ? ' on' : ''}" data-h="${h.id}" aria-label="${U.esc(h.name)}">${himg(h)}<i style="width:${Math.min(100, h.mp / maxMp(h) * 100)}%"></i>${h.points ? '<b class="pt">+</b>' : ''}</button>`).join('')
-      + AI.townsOf(0).filter(t => t.type === 'town').map(t => `<button class="hbtn town" data-t="${t.id}" aria-label="${U.esc(t.name)}"><span>${FACTIONS[t.faction].crest}</span>${!t.builtToday ? '<b class="pt">●</b>' : ''}</button>`).join('');
+      + AI.townsOf(0).filter(t => t.type === 'town').map(t => `<button class="hbtn town" data-t="${t.id}" aria-label="${U.esc(t.name)}">${Royal.building(t.faction,'hall3')}${!t.builtToday ? '<b class="pt">●</b>' : ''}</button>`).join('');
     document.querySelectorAll('#heroes [data-h]').forEach(b => b.onclick = () => { const h = G.heroes[b.dataset.h]; if (h === this.sel) openHeroPanel(h).then(() => this.refreshHud()); else this.selectHero(h); });
     document.querySelectorAll('#heroes [data-t]').forEach(b => b.onclick = () => { if (this.busy) return; const t = G.objs[b.dataset.t]; MapView.centerOn(t.x, t.y, true); TownUI.open(t); });
     const sh = this.sel && this.sel.alive ? this.sel : null;
     const rb = document.getElementById('routebtn'); if (rb) { const n = this.travellers().length; rb.hidden = !n || G.cur !== 0; rb.textContent = `🚶 Continue ${n > 1 ? n + ' journeys' : 'journey'}`; }
-    document.getElementById('selhero').innerHTML = sh ? `<b>${sh.name}</b> <small>Lv ${sh.level} · 🐎 ${Math.floor(sh.mp / 100)} · 🔷 ${sh.mana} · ⚔️ ${U.fmt(armyPower(sh.army, sh))}</small>` : '<small>No hero selected</small>';
+    document.getElementById('selhero').innerHTML = sh ? `<b>${sh.name}</b> <small>Lv ${sh.level} · ${Royal.icon(4,'Movement')} ${Math.floor(sh.mp / 100)} · ${Royal.icon(5,'Mana')} ${sh.mana} · ${Royal.icon(6,'Army strength')} ${U.fmt(armyPower(sh.army, sh))}</small>` : '<small>No hero selected</small>';
     MapView.dirty = true;
   },
   // ---------- save / load
@@ -741,8 +741,8 @@ const Overview = {
     const inc = this.income(pi);
     const side = `<div class="ov-legend"><span><i style="background:${PLAYER_COLORS[0]}"></i>Yours</span><span><i style="background:${PLAYER_COLORS[1]}"></i>Enemy</span><span><i style="background:${NEUTRAL_COLOR}"></i>Unclaimed</span><span>■ town · ◆ fort · ● mine · ▲ hero · ▢ your view</span></div>
       <div class="ov-stats">
-        <div class="ov-stat"><b>Holdings</b><span>🏰 ${towns.length} town${towns.length === 1 ? '' : 's'} · 🚩 ${forts.length} fort${forts.length === 1 ? '' : 's'}</span><span>⛏️ ${mines.length} mine${mines.length === 1 ? '' : 's'}: ${RES.map(r => `${RES_ICON[r]}${byRes(r)}`).join(' ')}</span></div>
-        <div class="ov-stat"><b>Daily income</b><span>${RES.filter(r => inc[r]).map(r => `${RES_ICON[r]} +${U.fmt(inc[r])}`).join(' · ') || 'None'}</span></div>
+        <div class="ov-stat"><b>Holdings</b><span>🏰 ${towns.length} town${towns.length === 1 ? '' : 's'} · 🚩 ${forts.length} fort${forts.length === 1 ? '' : 's'}</span><span>⛏️ ${mines.length} mine${mines.length === 1 ? '' : 's'}: ${RES.map(r => `${Royal.icon(r)}${byRes(r)}`).join(' ')}</span></div>
+        <div class="ov-stat"><b>Daily income</b><span>${RES.filter(r => inc[r]).map(r => `${Royal.icon(r)} +${U.fmt(inc[r])}`).join(' · ') || 'None'}</span></div>
         <div class="ov-stat"><b>Heroes</b><span>${Game.heroesOf(pi).map(h => `${U.esc(h.name)} (Lv ${h.level})`).join(', ') || 'None'}</span></div>
       </div><p class="muted" style="margin:0;font-size:12px">Tap the map to jump there.</p>`;
     const pnl = UI.panel(`<h2>Kingdom map</h2><div class="ov-wrap"><canvas id="ovcv" aria-label="Overview of the whole map"></canvas></div><div class="ov-side">${side}<div class="modal-actions"><button class="btn primary" data-x>Close</button></div></div>`, 'ov');
@@ -973,13 +973,13 @@ const Menu = {
     const m = document.getElementById('menu'); m.hidden = false;
     const found = Store.found;
     const has = !!found;
-    m.innerHTML = `<div class="menu-inner"><div class="title"><span class="t-small">Crowns of</span><span class="t-big">Emberfall</span><span class="t-sub">A turn-based fantasy strategy game</span></div>
+    m.innerHTML = `<div class="menu-inner"><div class="title"><span class="t-small">Crowns of</span><span class="t-big">Emberfall</span></div>
       <div class="menu-card">
         <div id="m-contwrap">${has ? `<button class="btn primary big" id="m-cont">Continue <small class="cont-day">${U.esc(found.label || 'Saved game')} · Week ${Math.ceil(found.day / 7)}, day ${(found.day - 1) % 7 + 1}</small></button>${(Store.all || []).length ? `<button class="btn big" id="m-load">📂 Saved games (${Store.all.length}): load or delete</button>` : ''}` : found === undefined ? '<p class="muted m-check">Looking for your saved games…</p>' : ''}</div>
         <h3>Campaigns</h3>
-        <div class="camp-grid">${FACTION_IDS.map(f => { const P = (Campaign.progress || {})[f] || { done: 0 }; const n = CAMPAIGNS[f].missions.length; return `<button class="camp-tile" data-c="${f}"><span class="ct-crest">${FACTIONS[f].crest}</span><span class="ct-t"><b>${CAMPAIGNS[f].name}</b><small>${FACTIONS[f].name} · ${P.done >= n ? '✓ Complete' : `${P.done}/${n}`}</small></span><i style="width:${P.done / n * 100}%"></i></button>`; }).join('')}</div>
+        <div class="camp-grid">${FACTION_IDS.map(f => { const P = (Campaign.progress || {})[f] || { done: 0 }; const n = CAMPAIGNS[f].missions.length; return `<button class="camp-tile" data-c="${f}" style="--city:url(art/royal/${f}-city.webp)">${heroKeyImg(f+":0","leader")}<span class="ct-t"><b>${CAMPAIGNS[f].name}</b><small>${FACTIONS[f].name} · ${P.done >= n ? '✓ Complete' : `${P.done}/${n}`}</small></span><i style="width:${P.done / n * 100}%"></i></button>`; }).join('')}</div>
         <h3>Skirmish: choose your faction</h3>
-        <div class="fac-grid">${FACTION_IDS.map(f => `<button class="fac${this.opts.faction === f ? ' on' : ''}" data-f="${f}"><span class="fac-crest">${FACTIONS[f].crest}</span><b>${FACTIONS[f].name}</b><small>${FACTIONS[f].blurb}</small><small class="trait">🗺️ ${MAP_TRAITS[f].desc}</small><span class="fac-units">${FACTIONS[f].units.map(u => pimg(u, 'tiny')).join('')}</span></button>`).join('')}</div>
+        <div class="fac-grid">${FACTION_IDS.map(f => `<button class="fac${this.opts.faction === f ? ' on' : ''}" data-f="${f}">${heroKeyImg(f+":1","leader")}<b>${FACTIONS[f].name}</b><small>${FACTIONS[f].blurb}</small><small class="trait">${MAP_TRAITS[f].desc}</small><span class="fac-units">${FACTIONS[f].units.map(u => pimg(u, 'tiny')).join('')}</span></button>`).join('')}</div>
         <div class="opt-row"><h3>Map size</h3><div class="seg">${[[32, 'Small'], [40, 'Medium'], [52, 'Large']].map(([s, l]) => `<button class="${this.opts.size === s ? 'on' : ''}" data-s="${s}">${l}</button>`).join('')}</div></div>
         <div class="opt-row"><h3>Difficulty</h3><div class="seg">${DIFF_IDS.map(d => `<button class="${this.opts.difficulty === d ? 'on' : ''}" data-d="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div><p class="muted diff-note">${DIFF_INFO[this.opts.difficulty]}</p></div>
         <button class="btn primary big" id="m-new">Start skirmish</button>
@@ -990,7 +990,7 @@ const Menu = {
           <li><b>Battle:</b> tap a tile to move, tap an enemy to attack. Each tap shows a preview; tap again to confirm. Your hero can strike or cast once per round.</li>
           <li><b>Reputation:</b> mercy and cruelty both lead to power. Reach 150 on either path for a hero ability.</li>
           <li><b>Win</b> by defeating every enemy hero and taking every enemy town.</li></ul></details>
-        <p class="credits">Unit, portrait and terrain art by the artists of <a href="https://www.wesnoth.org" target="_blank" rel="noopener">Battle for Wesnoth</a>, used under the GNU GPL v2 or later.</p>
+        <p class="credits">Original sprite and terrain art by the artists of <a href="https://www.wesnoth.org" target="_blank" rel="noopener">Battle for Wesnoth</a>, used under the GNU GPL v2 or later.</p>
       </div></div>`;
     m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { this.opts.faction = b.dataset.f; this.show(); });
     m.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { this.opts.size = +b.dataset.s; this.show(); });
@@ -1023,26 +1023,6 @@ const Menu = {
       b.closest('.slot-row').remove(); await Store.remove(b.dataset.del); Store.found = undefined; Store.all = null;
     });
     const how = await pnl.promise; Store.found = undefined; Store.all = null; if (how !== 'game') this.show();
-  },
-  // a painted dusk scene behind the main menu, made from the game's own art
-  backdrop() {
-    if (!Art.ok) return;
-    const w = 900, h = 640, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); const rng = U.seeded(2024);
-    const sky = x.createLinearGradient(0, 0, 0, h * 0.62); sky.addColorStop(0, '#1b1530'); sky.addColorStop(0.55, '#6b3a3a'); sky.addColorStop(1, '#e0915a');
-    x.fillStyle = sky; x.fillRect(0, 0, w, h);
-    const sun = x.createRadialGradient(w * 0.5, h * 0.6, 4, w * 0.5, h * 0.6, h * 0.5); sun.addColorStop(0, 'rgba(255,214,140,0.9)'); sun.addColorStop(0.25, 'rgba(255,170,90,0.35)'); sun.addColorStop(1, 'rgba(255,170,90,0)');
-    x.fillStyle = sun; x.fillRect(0, 0, w, h);
-    for (let k = 0; k < 60; k++) { x.fillStyle = `rgba(255,240,220,${0.2 + rng() * 0.5})`; x.fillRect(rng() * w, rng() * h * 0.3, 1.5, 1.5); }
-    const ridge = (base, amp, col, seed) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, h); for (let px = 0; px <= w + 10; px += 10) { const t = px / w; x.lineTo(px, base - amp * (0.5 + 0.5 * Math.sin(t * 6.1 + seed) * Math.sin(t * 2.3 + seed * 3) + 0.15 * Math.sin(t * 29 + seed))); } x.lineTo(w, h); x.closePath(); x.fill(); };
-    ridge(h * 0.62, h * 0.22, '#4a2f3c', 1.1); ridge(h * 0.7, h * 0.16, '#2f1f2a', 3.7);
-    const ground = x.createLinearGradient(0, h * 0.68, 0, h); ground.addColorStop(0, '#2a1d18'); ground.addColorStop(1, '#0d0806'); x.fillStyle = ground; x.fillRect(0, h * 0.7, w, h * 0.3);
-    const D = k => Art.get('d:' + k);
-    drawImg(x, D('town_dawn2') || D('town_dawn'), w * 0.5, h * 0.8, 300, 230);
-    drawImg(x, D('town_grave2'), w * 0.14, h * 0.76, 170, 130); drawImg(x, D('town_iron2'), w * 0.86, h * 0.77, 170, 130);
-    for (let k = 0; k < 16; k++) { const px = rng() * w, py = h * (0.82 + rng() * 0.2); drawImg(x, D(`tree_${U.pick(['grass', 'dead', 'dirt'])}${1 + Math.floor(rng() * 3)}`), px, py, 90 + rng() * 50, 100 + rng() * 60); }
-    const fade = x.createLinearGradient(0, 0, 0, h); fade.addColorStop(0, 'rgba(11,8,6,0.15)'); fade.addColorStop(0.55, 'rgba(11,8,6,0.25)'); fade.addColorStop(1, 'rgba(11,8,6,1)'); x.fillStyle = fade; x.fillRect(0, 0, w, h);
-    const url = c.toDataURL('image/jpeg', 0.82); c.width = c.height = 0;
-    document.getElementById('menu').style.backgroundImage = `url(${url}), radial-gradient(ellipse at 50% 0%, #4a2a16 0%, #1a110b 55%, #0b0806 100%)`;
   },
   async exportSave(id, entry) {
     const json = await Store.loadSlot(id); if (!json) { UI.toast('That save could not be read.'); return; }
@@ -1099,8 +1079,10 @@ const Menu = {
 async function boot(data) {
   const m = document.getElementById('menu'); m.hidden = false; m.innerHTML = '<div class="loading">Gathering the armies… <span id="ldp">0%</span></div>';
   await Art.load(p => { const el = document.getElementById('ldp'); if (el) el.textContent = Math.round(p * 100) + '%'; });
+  document.getElementById('mapbtn').innerHTML=Royal.icon(8);
+  document.getElementById('centerbtn').innerHTML=Royal.icon(9);
+  document.getElementById('endday').innerHTML='End day '+Royal.icon(7);
   MapView.init(document.getElementById('map'));
-  try { Menu.backdrop(); } catch (e) { Diag.report('menu art', e, true); }
   document.getElementById('endday').onclick = () => Game.endDay();
   document.getElementById('menubtn').onclick = () => Menu.gameMenu();
   document.getElementById('gobtn').onclick = () => Game.go();
