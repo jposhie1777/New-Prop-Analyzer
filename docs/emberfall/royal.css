@@ -65,3 +65,16 @@ html,body {background:var(--bg)}
  .bar-row {gap:5px}
  #endday {padding-inline:9px}
 }
+
+/* Battle controls share a single dark surface below the playing field. */
+#battle {background:#08131e}
+.b-info,.b-queue,.b-actions {background:#0b1c29}
+.b-info {font-size:13px;line-height:1.3;color:#cfdee5;border-top:1px solid #94744b}
+.b-info b {color:#ffe0a3}
+.b-info .acting {display:flex;gap:10px;align-items:center}
+.acting .pimg {flex:none;width:34px;height:34px;border:1px solid #efc47d}
+.acting b {display:block;font-size:14px}
+.b-queue {border-block:1px solid #d9c9a21a;align-items:center}
+.b-top {background:linear-gradient(#182f40,#0d1e2c);border-bottom:1px solid #bfa16a66}
+.b-actions .btn {border-color:#e8c57840;background:linear-gradient(#213748,#122432)}
+.b-actions .danger {background:#452831}

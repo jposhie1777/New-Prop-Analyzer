@@ -20,6 +20,14 @@ const BattleView = {
     this.cv = this.el.querySelector('#bcv'); this.ctx = this.cv.getContext('2d');
     this.el.querySelector('#btitle').textContent = this.title;
     for (const st of b.stacks) { st.vx = st.x; st.vy = st.y; st.shown = st.count; st.dying = 0; }
+    this.landscape = null;
+    BattleArt.load(b);
+    BattleArt.image(b.terrain).then(img => {
+      if (img && this.b === b && this.running) {
+        this.landscape = img;
+        this.bg = this.paintBg();
+      }
+    });
     this.layout(); this._onResize = () => this.layout(); window.addEventListener('resize', this._onResize);
     if (window.ResizeObserver) { this._ro = new ResizeObserver(() => this.layout()); this._ro.observe(this.el.querySelector('.b-field')); }
     this.el.querySelectorAll('[data-b]').forEach(btn => btn.onclick = () => this.button(btn.dataset.b));
@@ -39,8 +47,8 @@ const BattleView = {
     if (r.width < 2 || r.height < 2) return;
     const dc = this.portrait ? BROWS : BCOLS, dr = this.portrait ? BCOLS : BROWS;
     // columns fill the width; rows may grow taller (up to 1.8x) to use the screen on tall phones
-    this.cw = Math.floor(Math.min(r.width / (dc + 0.8), r.height / dr * 1.4));
-    this.ch = Math.floor(Math.min(r.height / (dr + 1.5), this.cw * 1.8)); // headroom above the top row for tall figures
+    this.cw = Math.floor(Math.min(r.width / (dc + 1.05), r.height / dr * 1.4));
+    this.ch = Math.floor(Math.min(r.height / (dr + 2.05), this.cw * 2.15)); // headroom above the top row for tall figures
     this.cell = Math.round(Math.min(this.cw * 1.3, this.ch));
     this.gw = this.cw * dc; this.gh = this.ch * dr;
     this.cv.style.width = r.width + 'px'; this.cv.style.height = r.height + 'px';
@@ -62,42 +70,27 @@ const BattleView = {
     const x = c.getContext('2d'); x.scale(this.dpr, this.dpr);
     const base = TERRAIN[this.b.terrain].base; const rng = U.seeded(42);
     x.fillStyle = shade(base, 0.55); x.fillRect(0, 0, this.w, this.h);
-    const pat = Art.ok ? Art.pattern(x, this.b.terrain, Math.max(0.5, this.cell / 90)) : null;
-    if (pat) {
-      x.fillStyle = pat; x.fillRect(0, 0, this.w, this.h);
-      x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(0, 0, this.w, this.h);
-      x.fillStyle = pat; x.fillRect(this.ox - 6, this.oy - 6, this.gw + 12, this.gh + 12);
-      const embs = { grass: ['emb_grass1', 'emb_grass2', 'emb_grass3'], dirt: ['emb_dirt1', 'emb_dirt2'], snow: ['emb_snow1', 'emb_snow2'], dead: ['emb_dead1', 'emb_dead2'], waste: ['emb_waste1', 'emb_waste2'], sand: ['emb_waste1', 'emb_waste2'] }[this.b.terrain] || ['emb_grass1'];
-      for (let k = 0; k < 26; k++) drawImg(x, Art.get('d:' + embs[k % embs.length]), this.ox + rng() * this.gw, this.oy + rng() * this.gh, this.cell * 0.9, this.cell * 0.7);
+    if (this.landscape) {
+      x.drawImage(this.landscape, 0, 0, this.w, this.h);
     } else {
-      x.fillStyle = shade(base, 0.95); x.fillRect(this.ox - 6, this.oy - 6, this.gw + 12, this.gh + 12);
-      for (let k = 0; k < 900; k++) { x.fillStyle = shade(base, 0.75 + rng() * 0.5); const px = this.ox + rng() * this.gw, py = this.oy + rng() * this.gh; x.fillRect(px, py, 2 + rng() * 3, 2 + rng() * 3); }
-      for (let k = 0; k < 120; k++) { x.strokeStyle = shade(base, rng() < 0.5 ? 0.7 : 1.3); x.lineWidth = 1.4; const px = this.ox + rng() * this.gw, py = this.oy + rng() * this.gh; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (rng() - 0.5) * 4, py - 4 - rng() * 5); x.stroke(); }
+      const pat = Art.ok && Art.pattern(x, this.b.terrain, Math.max(.5,this.cell/90));
+      if (pat) { x.fillStyle = pat; x.fillRect(0,0,this.w,this.h); }
+      this.paintHorizon(x, rng);
     }
-    this.paintHorizon(x, rng);
-    // ground falls into shade towards the edges of the field
-    { const g = x.createRadialGradient(this.ox + this.gw / 2, this.oy + this.gh * 0.45, this.gh * 0.2, this.ox + this.gw / 2, this.oy + this.gh * 0.45, Math.max(this.gw, this.gh) * 0.75);
-      g.addColorStop(0, 'rgba(255,240,200,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0.28)'); x.fillStyle = g; x.fillRect(this.ox - 8, this.oy - 8, this.gw + 16, this.gh + 16); }
-    // patches of sun and shade across the ground
-    { const R = 6, mw = Math.ceil(this.w / R), mh = Math.ceil(this.h / R), nz = U.noise(rng, mw, mh, 9), nz2 = U.noise(rng, mw, mh, 4);
-      const pc = document.createElement('canvas'); pc.width = mw; pc.height = mh; const px = pc.getContext('2d'); const img = px.createImageData(mw, mh);
-      for (let yy = 0; yy < mh; yy++) for (let xx = 0; xx < mw; xx++) { const v = nz(xx, yy) * 0.75 + nz2(xx, yy) * 0.25, i = (yy * mw + xx) * 4;
-        if (v > 0.5) { img.data[i] = 255; img.data[i + 1] = 236; img.data[i + 2] = 180; img.data[i + 3] = Math.min(255, (v - 0.5) * 150); } else { img.data[i] = 10; img.data[i + 1] = 12; img.data[i + 2] = 20; img.data[i + 3] = Math.min(255, (0.5 - v) * 210); } }
-      px.putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(pc, 0, 0, this.w, this.h); pc.width = pc.height = 0; }
-    // only the faintest checkerboard keeps the cells readable
-    for (let gy = 0; gy < BROWS; gy++) for (let gx = 0; gx < BCOLS; gx++) if ((gx + gy) % 2) { x.fillStyle = 'rgba(0,0,0,0.04)'; x.fillRect(this.ox + gx * this.cw, this.oy + gy * this.ch, this.cw, this.ch); }
-    for (const [col, off] of []) {
-      x.strokeStyle = col; x.lineWidth = 1;
-      for (let gx = 0; gx <= BCOLS; gx++) { x.beginPath(); x.moveTo(this.ox + gx * this.cw + off, this.oy); x.lineTo(this.ox + gx * this.cw + off, this.oy + this.gh); x.stroke(); }
-      for (let gy = 0; gy <= BROWS; gy++) { x.beginPath(); x.moveTo(this.ox, this.oy + gy * this.ch + off); x.lineTo(this.ox + this.gw, this.oy + gy * this.ch + off); x.stroke(); }
+    // One continuous painting, with fine cross marks at cell intersections.
+    x.fillStyle = 'rgba(7,16,26,.14)';
+    x.fillRect(0,0,this.w,this.h);
+    x.lineWidth = 1;
+    x.strokeStyle = '#ffeec841';
+    x.beginPath();
+    for (let gy=0; gy<=BROWS; gy++) for (let gx=0; gx<=BCOLS; gx++) {
+      const px=this.ox+gx*this.cw, py=this.oy+gy*this.ch;
+      x.moveTo(px-2.5,py); x.lineTo(px+2.5,py);
+      x.moveTo(px,py-2.5); x.lineTo(px,py+2.5);
     }
-    // scenery framing the field (outside the grid)
+    x.stroke();
     if (Art.ok) {
-      const td = TER_DECAL[this.b.terrain] || 'grass';
       const deco = k => Art.get('d:' + k);
-      const place = (px, py, big) => { const r2 = rng(); const im = r2 < 0.55 ? deco(`tree_${td}${1 + Math.floor(rng() * 3)}`) : r2 < 0.8 ? deco(`rock${1 + Math.floor(rng() * 3)}`) : deco(`mtn_${td === 'dirt' ? 'grass' : td}${1 + Math.floor(rng() * 3)}`); drawImg(x, im, px, py, this.cw * (big ? 1.8 : 1.3), this.ch * (big ? 1.8 : 1.3)); };
-      if (this.oy > this.ch * 0.4) for (let k = 0; k < BCOLS + 2; k++) place(this.ox + (k - 0.5 + rng() * 0.6) * this.cw, this.oy - this.ch * 0.05, rng() < 0.4);
-      const below = this.h - (this.oy + this.gh); if (below > this.ch * 0.4) for (let k = 0; k < BCOLS + 2; k++) place(this.ox + (k - 0.5 + rng() * 0.6) * this.cw, this.oy + this.gh + Math.min(below, this.ch * 1.1), rng() < 0.4);
       if (this.siege) { // castle wall and towers behind the defenders
         const wx = this.ox + this.gw + this.cw * 0.05, ww = Math.max(10, this.w - wx);
         if (ww > 6) { const g = x.createLinearGradient(wx, 0, wx + ww, 0); g.addColorStop(0, '#8f877a'); g.addColorStop(1, '#5d564c'); x.fillStyle = g; x.fillRect(wx, this.oy - this.ch * 0.5, ww, this.gh + this.ch); x.fillStyle = 'rgba(0,0,0,0.25)'; for (let yy = this.oy - this.ch * 0.5; yy < this.oy + this.gh + this.ch * 0.5; yy += 12) x.fillRect(wx, yy, ww, 1.5); }
@@ -116,6 +109,7 @@ const BattleView = {
     for (const i of this.b.obstacles) {
       const [px, py] = this.toScreen(i % BCOLS, (i / BCOLS) | 0);
       const t = this.b.terrain;
+      drawShadow(x,px,py+this.ch*.3,this.cw*.52,this.ch*.14);
       if (Art.ok) { const k = rng() < 0.5 ? `d:rock${1 + Math.floor(rng() * 3)}` : `d:tree_${TER_DECAL[t] || 'grass'}${1 + Math.floor(rng() * 3)}`; drawImg(x, Art.get(k), px, py + this.cell * 0.45, this.cell * 1.15, this.cell * 1.2); }
       else if (rng() < 0.5) drawRock(x, px, py + this.cell * 0.3, this.cell * 0.7, t, rng);
       else drawTree(x, px, py + this.cell * 0.35, this.cell * 0.55, t, rng);
@@ -147,9 +141,15 @@ const BattleView = {
   // the movement area as one soft region with a clean outline around its edge
   drawReach(ctx, reach, pulse) {
     const set = new Set(reach instanceof Map ? reach.keys() : [...reach].map(r => Array.isArray(r) ? r[0] : r)); const cw = this.cw, ch = this.ch;
-    ctx.fillStyle = `rgba(255,236,170,${0.17 * pulse})`;
-    for (const i of set) { const [sx, sy] = this.toScreen(i % BCOLS, (i / BCOLS) | 0); ctx.fillRect(sx - cw / 2 + 1, sy - ch / 2 + 1, cw - 2, ch - 2); }
-    ctx.strokeStyle = `rgba(255,242,200,${0.75 * pulse})`; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.save();
+    ctx.fillStyle = `rgba(34,186,241,${.235*pulse})`;
+    for (const i of set) {
+      const [sx,sy]=this.toScreen(i%BCOLS,Math.floor(i/BCOLS));
+      roundRect(ctx,sx-cw/2+1,sy-ch/2+1,cw-2,ch-2,4);
+      ctx.fill();
+    }
+    ctx.strokeStyle = `rgba(161,246,255,${.95*pulse})`;
+    ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
     for (const i of set) {
       const gx = i % BCOLS, gy = (i / BCOLS) | 0; const [sx, sy] = this.toScreen(gx, gy); const l = sx - cw / 2 + 1, r = sx + cw / 2 - 1, t = sy - ch / 2 + 1, b = sy + ch / 2 - 1;
       const has = (x2, y2) => x2 >= 0 && y2 >= 0 && x2 < BCOLS && y2 < BROWS && set.has(y2 * BCOLS + x2);
@@ -159,9 +159,12 @@ const BattleView = {
       if (!has(gx + 1, gy)) { ctx.moveTo(r, t); ctx.lineTo(r, b); }
     }
     ctx.stroke();
-    // small corner marks inside the region keep cells readable without a heavy grid
-    ctx.fillStyle = `rgba(255,245,210,${0.35 * pulse})`;
-    for (const i of set) { const [sx, sy] = this.toScreen(i % BCOLS, (i / BCOLS) | 0); ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3); }
+    ctx.fillStyle = '#ddfbffae';
+    for (const i of set) {
+      const [sx,sy]=this.toScreen(i%BCOLS,Math.floor(i/BCOLS));
+      ctx.beginPath(); ctx.arc(sx,sy,1.35,0,7); ctx.fill();
+    }
+    ctx.restore();
   },
   // ---------- drawing
   draw() {
@@ -200,6 +203,20 @@ const BattleView = {
         const ix = Math.max(0, Math.min(r[0] + r[2], q[0] + q[2]) - Math.max(r[0], q[0])), iy = Math.max(0, Math.min(r[1] + r[3], q[1] + q[3]) - Math.max(r[1], q[1])); cover = Math.max(cover, ix * iy / (r[2] * r[3])); }
       if (cover > 0.2) { ctx.globalAlpha = 0.6; this.drawStack(ctx, st, now, true); ctx.globalAlpha = 1; }
     });
+    // Keep the selection chevron clear of the previous row's count.
+    const active = this.cur;
+    if (active && active.alive && active._head !== undefined) {
+      const [x] = this.toScreen(active.vx,active.vy);
+      const y = Math.max(10,active._head - c*.08 + Math.sin(now/200)*2);
+      const clear = list.every(other => other===active ||
+        Math.abs(this.toScreen(other.vx,other.vy)[0]-x)>this.cw*.65 ||
+        Math.abs(this.groundY(other)+5-y)>18);
+      if (clear) {
+        ctx.fillStyle='#ffe495';ctx.strokeStyle='#251909';ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.moveTo(x-5,y-6);ctx.lineTo(x+5,y-6);ctx.lineTo(x,y);
+        ctx.closePath();ctx.fill();ctx.stroke();
+      }
+    }
     for (const st of list) this.drawOverlay(ctx, st, now);  // counts and status always on top
     this.drawAmbient(ctx, now);
     // fx
@@ -274,11 +291,15 @@ const BattleView = {
     const col = this.colors[st.side]; const r = c * 0.42;
     const active = this.cur === st && st.alive;
     const tc = st.side === 1 && this.b.sides[1].owner < 0 ? NEUTRAL_TC : col;
-    const spr = Art.ok ? Art.tinted('u:' + st.u, tc) : null;
+    const spr = st.figure || (Art.ok ? Art.tinted('u:' + st.u, tc) : null);
     if (spr) {
       const fy = sy + Math.min(this.ch * 0.4, c * 0.45);
-      const tier = UNITS[st.u].tier; const hh = c * (1.5 + tier * 0.16);
-      const mw = Math.min(this.cw * 1.75, Math.max(this.cw * 1.45, c * (1.3 + tier * 0.12)));
+      // Allow large silhouettes in open space, tighten ranks in a crowd.
+      const tier = UNITS[st.u].tier;
+      const crowded = this.b.stacks.some(o => o!==st && o.alive &&
+        Math.abs(o.vx-st.vx)<1.2 && Math.abs(o.vy-st.vy)<1.2);
+      const size = Math.min(this.cw*(1.56+tier*.078), this.ch*(crowded?1.06:1.6));
+      const hh = size, mw = size;
       const flip = st.side === 1;
       let frame = 0, rot = 0, sink = 0;
       if (st.act) {
@@ -292,10 +313,10 @@ const BattleView = {
         else { frame = 0; rot = (flip ? 1 : -1) * Math.PI / 2 * U.ease(t); sink = t * c * 0.12; }
         const f2 = U.clamp((now - st.dying - 750) / 900, 0, 1); alpha = 1 - f2 * 0.45;
         ctx.globalAlpha = alpha; if (f2 > 0) ctx.filter = `grayscale(${(f2 * 0.8).toFixed(2)}) brightness(${(1 - f2 * 0.35).toFixed(2)})`;
-        drawUnit(ctx, st.u, tc, frame, sx, fy + sink, mw, hh, flip, rot);
+        drawUnit(ctx, st.u, tc, frame, sx, fy + sink, mw, hh, flip, rot, spr);
         ctx.filter = 'none'; ctx.globalAlpha = 1; return;
       }
-      { const m = unitMeta(st.u); let w = mw, h = hh; if (m) { const bw = m.bb[2] - m.bb[0], bh = m.bb[3] - m.bb[1], k = Math.min(mw / bw, hh / bh); w = bw * k; h = bh * k; }
+      { const m = unitMeta(st.u); let w = Math.min(mw,hh*spr.width/spr.height), h = Math.min(hh,mw*spr.height/spr.width); if (m) { const bw = m.bb[2] - m.bb[0], bh = m.bb[3] - m.bb[1], k = Math.min(mw / bw, hh / bh); w = bw * k; h = bh * k; }
         st._rect = [sx - w * 0.42, fy - h, w * 0.84, h]; st._head = fy - h; }
       const breathe = st.act ? 0 : Math.sin(now / 420 + st.id * 1.7) * c * 0.012;
       // painted stills have no animation frames: lean into a strike, rock back when shooting
@@ -305,17 +326,21 @@ const BattleView = {
         pose = st.act.kind === 'melee' ? dir * 0.2 * k : st.act.kind === 'ranged' ? -dir * 0.09 * k : dir * -0.06 * k;
       } else if (!unitMeta(st.u)) pose = Math.sin(now / 900 + st.id) * 0.012;
       if (!ghost) {
-        const gy = fy + c * 0.04, rw = mw * 0.34, rh = c * 0.1;
-        const sh = ctx.createRadialGradient(sx + c * 0.06, gy, 1, sx + c * 0.06, gy, rw * 1.25); sh.addColorStop(0, 'rgba(0,0,0,0.45)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.save(); ctx.translate(0, gy); ctx.scale(1, rh / rw); ctx.translate(0, -gy); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(sx + c * 0.06, gy, rw * 1.25, 0, 7); ctx.fill(); ctx.restore();
-        const pulse = active ? 0.65 + 0.35 * Math.sin(now / 260) : 0.45;
-        ctx.globalAlpha = pulse; ctx.strokeStyle = col; ctx.lineWidth = active ? 2.5 : 1.6; ctx.beginPath(); ctx.ellipse(sx, gy, rw, rh, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+        // A projected silhouette and a close contact shadow anchor each pose.
+        const mask = st.shade || spr;
+        ctx.save();
+        ctx.translate(sx,fy);
+        ctx.transform(1,0,-.34,-.23,0,0);
+        ctx.globalAlpha=.35;
+        ctx.globalCompositeOperation="multiply";
+        drawUnit(ctx,st.u,tc,frame,0,0,mw,hh,flip,pose,mask);
+        ctx.restore();
       }
-      drawUnit(ctx, st.u, tc, frame, sx, fy + c * 0.04 + breathe, mw, hh, flip, pose);
+      drawUnit(ctx, st.u, tc, frame, sx, fy + c * 0.04 + breathe, mw, hh, flip, pose, spr);
       if (ghost) return;
       if (st.flash) {
         const t = (now - st.flash) / 260;
-        if (t >= 1) st.flash = 0; else { ctx.globalAlpha = 0.75 * (1 - t); drawUnit(ctx, st.u, tc, frame, sx, fy + c * 0.04, mw, hh, flip, pose, Art.silhouette(st.u, tc)); ctx.globalAlpha = 1; }
+        if (t >= 1) st.flash = 0; else { ctx.globalAlpha = 0.75 * (1 - t); drawUnit(ctx, st.u, tc, frame, sx, fy + c * 0.04, mw, hh, flip, pose, st.mask || Art.silhouette(st.u, tc)); ctx.globalAlpha = 1; }
       }
       sx = bx0; sy = by0;
     } else {
@@ -336,7 +361,13 @@ const BattleView = {
   drawGround(ctx, st, now) {
     if (!Art.ok) return;
     const c = this.cell; const [sx] = this.toScreen(st.vx, st.vy); const gy = this.groundY(st);
-    const col = this.colors[st.side]; const active = this.cur === st;
+    const col = st.side ? '#ff8073' : '#63ccff'; const active = this.cur === st;
+    drawShadow(ctx,sx,gy,this.cw*.65,c*.21);
+    if(active){
+      const glow=ctx.createRadialGradient(sx,gy,0,sx,gy,c);
+      glow.addColorStop(0,'#ffe49980');glow.addColorStop(1,'#ffc34200');
+      ctx.fillStyle=glow;ctx.fillRect(sx-c,gy-c,c*2,c*2);
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(sx, gy, this.cw * 0.42, c * 0.13, 0, 0, 7); ctx.fill();
     ctx.strokeStyle = active ? '#ffd76a' : col; ctx.lineWidth = active ? 3 : 2; ctx.beginPath(); ctx.ellipse(sx, gy, this.cw * 0.44, c * 0.14, 0, 0, 7); ctx.stroke();
     if (active) { ctx.strokeStyle = `rgba(255,215,106,${0.35 + 0.3 * Math.sin(now / 180)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(sx, gy, this.cw * 0.5, c * 0.18, 0, 0, 7); ctx.stroke(); }
@@ -358,20 +389,19 @@ const BattleView = {
   drawOverlay(ctx, st, now) {
     const c = this.cell; const [sx, sy] = this.toScreen(st.vx, st.vy); const col = this.colors[st.side];
     const gy = Art.ok ? this.groundY(st) : sy + c * 0.3;
-    // count badge sits on the unit's own ground ring, never covered by neighbours
-    const txt = U.fmt(st.shown ?? st.count); ctx.font = `800 ${Math.max(11, c * 0.24)}px "Alegreya Sans",sans-serif`;
-    const tw = ctx.measureText(txt).width + c * 0.16, th = Math.max(15, c * 0.28);
-    const bx = U.clamp(sx + this.cw * 0.12, 2, this.w - tw - 2), by = gy - th * 0.35;
-    ctx.fillStyle = 'rgba(20,14,8,0.92)'; roundRect(ctx, bx, by, tw, th, th * 0.35); ctx.fill();
-    ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
-    ctx.fillStyle = '#fff3d6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + tw / 2, by + th / 2 + 1);
+    const txt=U.fmt(st.shown ?? st.count);
+    const font=U.clamp(c*.28,11,17);
+    ctx.font=`bold ${font}px system-ui,sans-serif`;
+    const tw=Math.min(this.cw-1,Math.max(font*1.7,ctx.measureText(txt).width+10));
+    const th=font+5, bx=U.clamp(sx-tw/2,1,this.w-tw-1), by=Math.min(this.h-th-1,gy-th*.14);
+    ctx.fillStyle=st.side?'#341820':'#092640';
+    ctx.strokeStyle=st===this.cur?'#ffdc80':st.side?'#fc9182':'#78cfff';
+    ctx.lineWidth=1.4;roundRect(ctx,bx,by,tw,th,5);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(txt,bx+tw/2,by+th/2,tw-4);
     const icons = []; if (st.defending) icons.push('🛡️'); for (const f of st.fx) icons.push({ atk: f.amt > 0 ? '💪' : '🥀', def: '🪨', spd: f.amt > 0 ? '💨' : '🐌', poison: '🧪', dmgMul: '🩸' }[f.stat] || '');
-    [...new Set(icons.filter(Boolean))].slice(0, 3).forEach((e, k) => drawEmoji(ctx, e, sx - this.cw * 0.32 + k * c * 0.24, gy - c * 0.02, c * 0.22));
-    if (this.cur === st && st._head !== undefined) { // bobbing marker above the active unit
-      const y = Math.max(8, st._head - c * 0.12 + Math.sin(now / 200) * 3);
-      ctx.fillStyle = '#ffd76a'; ctx.strokeStyle = '#2a1d0e'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(sx - c * 0.12, y - c * 0.12); ctx.lineTo(sx + c * 0.12, y - c * 0.12); ctx.lineTo(sx, y); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
+    [...new Set(icons.filter(Boolean))].slice(0, 3).forEach((e, k) => drawEmoji(ctx, e, sx - this.cw * 0.32 + k * c * 0.24, gy - c * 0.29, c * 0.22));
+
   },
   float(st, text, color, big) { const [x, y] = this.toScreen(st.vx, st.vy); this.fxs.push({ kind: 'float', x, y: y - this.cell * (big ? 0.9 : 0.5), text, color, big, t0: performance.now(), dur: big ? 1400 : 1100 }); },
   spellFx(sp, e, tx, ty) {
@@ -501,7 +531,8 @@ const BattleView = {
       this.pending.targets = this.targetsFor(st, this.pending.reach);
       this.preview = null;
       const u = UNITS[st.u];
-      this.setInfo(`${u.icon} <b>${u.name}</b> × ${U.fmt(st.count)} — ${this.b.canShoot(st) ? `tap an enemy to shoot (${st.shots} shots left)` : 'tap a tile to move, or an enemy to attack'}.`);
+      const hint = this.b.canShoot(st) ? `Tap an enemy to shoot · ${st.shots} shots left` : 'Tap a blue tile to move or an enemy to attack.';
+      this.setInfo(`<div class="acting">${pimg(st.u,'tiny')}<div><b>${u.name} × ${U.fmt(st.count)}</b>${hint}</div></div>`);
       this.updateHud();
     });
   },

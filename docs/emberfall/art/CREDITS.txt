@@ -12,3 +12,8 @@ The 18 atlas files are relit versions of the unit, hero, terrain and decal
 sources above, retaining their license. Rebuild with tools/bake.cjs and
 tools/light.js. New menu painting, faction landscapes, character portraits
 skill, spell and resource icons and crown app icon were generated with OpenAI image generation for Emberfall.
+
+Battlefield update
+The six terrain paintings and eight combat sprite sheets in art/battle
+were generated with OpenAI image generation for Crowns of Emberfall.
+The original art remains available for the adventure map and as a fallback.
