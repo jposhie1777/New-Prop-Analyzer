@@ -1,0 +1,24 @@
+{
+ "date": "2026-12-15",
+ "updatedAt": "2026-12-15T22:38:15.959Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 21718275,
+   "matchup": "SAS @ CLE",
+   "status": "2026-12-16T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718276,
+   "matchup": "DEN @ POR",
+   "status": "2026-12-16T04:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-16T01:00:00.000Z"
+}
