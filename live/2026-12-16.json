@@ -1,0 +1,101 @@
+{
+ "date": "2026-12-16",
+ "updatedAt": "2026-12-16T22:35:49.012Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 21718277,
+   "matchup": "WAS @ BOS",
+   "status": "2026-12-17T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718278,
+   "matchup": "LAC @ CHA",
+   "status": "2026-12-17T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718279,
+   "matchup": "PHX @ DET",
+   "status": "2026-12-17T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718280,
+   "matchup": "GSW @ IND",
+   "status": "2026-12-17T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718281,
+   "matchup": "CLE @ ORL",
+   "status": "2026-12-17T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718282,
+   "matchup": "DAL @ BKN",
+   "status": "2026-12-17T00:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718283,
+   "matchup": "SAS @ TOR",
+   "status": "2026-12-17T00:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718284,
+   "matchup": "UTA @ CHI",
+   "status": "2026-12-17T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718285,
+   "matchup": "MIA @ MEM",
+   "status": "2026-12-17T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718286,
+   "matchup": "NYK @ NOP",
+   "status": "2026-12-17T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718288,
+   "matchup": "SAC @ OKC",
+   "status": "2026-12-17T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718289,
+   "matchup": "MIL @ HOU",
+   "status": "2026-12-17T01:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718290,
+   "matchup": "LAL @ MIN",
+   "status": "2026-12-17T02:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-17T00:00:00.000Z"
+}
