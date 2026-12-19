@@ -1,0 +1,38 @@
+{
+ "date": "2026-12-19",
+ "updatedAt": "2026-12-19T22:35:18.290Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 21718307,
+   "matchup": "POR @ CHA",
+   "status": "2026-12-19T23:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718308,
+   "matchup": "ORL @ ATL",
+   "status": "2026-12-20T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718309,
+   "matchup": "CHI @ DAL",
+   "status": "2026-12-20T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718310,
+   "matchup": "LAL @ DEN",
+   "status": "2026-12-20T02:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-19T23:00:00.000Z"
+}
