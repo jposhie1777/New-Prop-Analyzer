@@ -1,0 +1,80 @@
+{
+ "date": "2026-12-21",
+ "updatedAt": "2026-12-21T22:36:07.261Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 21718321,
+   "matchup": "PHI @ CHA",
+   "status": "2026-12-22T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718322,
+   "matchup": "NYK @ CLE",
+   "status": "2026-12-22T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718324,
+   "matchup": "SAC @ ORL",
+   "status": "2026-12-22T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718325,
+   "matchup": "POR @ BKN",
+   "status": "2026-12-22T00:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718326,
+   "matchup": "CHI @ MIA",
+   "status": "2026-12-22T00:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718327,
+   "matchup": "PHX @ MIN",
+   "status": "2026-12-22T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718328,
+   "matchup": "MEM @ NOP",
+   "status": "2026-12-22T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718329,
+   "matchup": "MIL @ SAS",
+   "status": "2026-12-22T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718330,
+   "matchup": "IND @ LAL",
+   "status": "2026-12-22T03:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718331,
+   "matchup": "DEN @ LAC",
+   "status": "2026-12-22T03:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-22T00:00:00.000Z"
+}
