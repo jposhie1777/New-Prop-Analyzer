@@ -1,0 +1,31 @@
+{
+ "date": "2026-12-22",
+ "updatedAt": "2026-12-22T22:36:27.087Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 21718332,
+   "matchup": "TOR @ WAS",
+   "status": "2026-12-23T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718333,
+   "matchup": "DET @ OKC",
+   "status": "2026-12-23T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718334,
+   "matchup": "DAL @ GSW",
+   "status": "2026-12-23T03:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-23T00:00:00.000Z"
+}
