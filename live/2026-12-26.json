@@ -1,0 +1,66 @@
+{
+ "date": "2026-12-26",
+ "updatedAt": "2026-12-26T16:34:31.997Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 21718355,
+   "matchup": "POR @ WAS",
+   "status": "2026-12-26T18:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718356,
+   "matchup": "CHA @ ATL",
+   "status": "2026-12-26T20:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718357,
+   "matchup": "IND @ UTA",
+   "status": "2026-12-26T22:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718358,
+   "matchup": "NOP @ BKN",
+   "status": "2026-12-26T23:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718359,
+   "matchup": "TOR @ ORL",
+   "status": "2026-12-27T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718361,
+   "matchup": "DET @ CHI",
+   "status": "2026-12-27T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718362,
+   "matchup": "PHX @ DAL",
+   "status": "2026-12-27T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718363,
+   "matchup": "MEM @ LAC",
+   "status": "2026-12-27T03:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-26T18:00:00.000Z"
+}
