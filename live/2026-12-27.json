@@ -1,0 +1,94 @@
+{
+ "date": "2026-12-27",
+ "updatedAt": "2026-12-27T16:34:40.609Z",
+ "state": "waiting",
+ "games": [
+  {
+   "gameId": 21718364,
+   "matchup": "OKC @ HOU",
+   "status": "2026-12-27T20:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718365,
+   "matchup": "WAS @ CLE",
+   "status": "2026-12-27T23:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718366,
+   "matchup": "CHA @ MIA",
+   "status": "2026-12-27T23:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718367,
+   "matchup": "BKN @ NYK",
+   "status": "2026-12-27T23:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718368,
+   "matchup": "MIL @ ORL",
+   "status": "2026-12-27T23:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718369,
+   "matchup": "UTA @ SAC",
+   "status": "2026-12-27T23:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718370,
+   "matchup": "POR @ DET",
+   "status": "2026-12-28T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718371,
+   "matchup": "ATL @ SAS",
+   "status": "2026-12-28T00:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718372,
+   "matchup": "IND @ DEN",
+   "status": "2026-12-28T01:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718373,
+   "matchup": "MIN @ GSW",
+   "status": "2026-12-28T01:30:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718374,
+   "matchup": "PHI @ LAC",
+   "status": "2026-12-28T02:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  },
+  {
+   "gameId": 21718375,
+   "matchup": "MEM @ LAL",
+   "status": "2026-12-28T02:00:00Z",
+   "homeScore": 0,
+   "visitorScore": 0
+  }
+ ],
+ "picks": [],
+ "calls": 1,
+ "note": "First tip-off 2026-12-27T20:30:00.000Z"
+}
